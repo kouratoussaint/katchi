@@ -63,7 +63,7 @@ jobs:
             resultat: KATCHI-macOS.zip
           # Sans signature : prouve la compilation, non installable sur iPhone.
           - cible: iOS
-            machine: macos-latest
+            machine: macos-15-intel
             commande: flutter build ios --release --no-codesign
             resultat: ""
     steps:
