@@ -9,6 +9,7 @@ Référence : dossier technique KATCHI v1 et pack de références visuelles v1.
 - Barre inférieure mobile : Accueil, Envoyer, Recevoir, Transferts, Réglages.
 - Icône d'application : symbole du logo sur fond blanc.
 - Le logo PNG fourni est conservé comme source.
+- Couleur d'erreur : #C81E1E, rouge des planches (#FE080B, #E60809) assombri pour rester lisible (5,7:1 sur blanc, 4,9:1 sur son fond teinté).
 - Barre latérale dès 840 px de large, avec « Appareils » en plus.
 
 ## États des écrans
@@ -33,5 +34,4 @@ L'essai avec TalkBack, VoiceOver et le Narrateur sur de vrais appareils reste à
 
 ## À valider ou à fournir
 
-- Couleur d'erreur **proposée : #C81E1E**. Rouge des planches (#FE080B, #E60809) assombri pour rester lisible : 5,7:1 sur blanc, 4,9:1 sur son fond teinté. Une seule constante à changer : `KatchiColors.danger`.
 - Cloche et recherche : présentes sur une planche, absentes du dossier, non reprises.

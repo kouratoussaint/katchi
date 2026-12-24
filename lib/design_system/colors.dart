@@ -9,8 +9,8 @@ abstract final class KatchiColors {
   static const white = Color(0xFFFFFFFF);
   static const success = Color(0xFF16A36A);
 
-  /// PROPOSITION, à valider : la palette officielle n'a pas de couleur
-  /// d'erreur. Rouge des planches, assombri pour rester lisible.
+  /// Couleur d'erreur, absente du dossier technique et validée au Lot 02 :
+  /// rouge des planches, assombri pour rester lisible.
   static const danger = Color(0xFFC81E1E);
 
   // Nuances obtenues par transparence sur les couleurs officielles.
