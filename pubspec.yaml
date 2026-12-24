@@ -1,0 +1,48 @@
+name: katchi
+description: "KATCHI - Le transfert de fichiers sans frontières"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Composants d'interface, distribués à part du SDK depuis Flutter 3.47.
+  material_ui: ^1.5.0
+  # Gestion d'état, choix du dossier technique.
+  flutter_riverpod: ^3.5.0
+  # Navigation, choix du dossier technique.
+  go_router: ^18.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/branding/katchi_symbole.png
+    - assets/branding/katchi_nom.png
+    - assets/branding/katchi_logo_signature.png
+    - assets/fonts/OFL-Inter.txt
+    - assets/fonts/OFL-Poppins.txt
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Poppins-Bold.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
