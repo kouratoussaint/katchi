@@ -55,9 +55,11 @@ jobs:
             machine: windows-latest
             commande: flutter build windows --release
             resultat: build/windows/x64/runner/Release
+          # Machine Intel : les machines ARM sont souvent saturées. L'application
+          # produite reste universelle, ce que l'étape lipo vérifie.
           - cible: macOS
-            machine: macos-latest
-            commande: flutter build macos --release && ditto -c -k --keepParent build/macos/Build/Products/Release/KATCHI.app KATCHI-macOS.zip
+            machine: macos-15-intel
+            commande: flutter build macos --release && lipo build/macos/Build/Products/Release/KATCHI.app/Contents/MacOS/KATCHI -verify_arch arm64 x86_64 && ditto -c -k --keepParent build/macos/Build/Products/Release/KATCHI.app KATCHI-macOS.zip
             resultat: KATCHI-macOS.zip
           # Sans signature : prouve la compilation, non installable sur iPhone.
           - cible: iOS

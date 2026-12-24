@@ -8,7 +8,7 @@ Une compilation réussie ne vaut pas validation sur un appareil.
 
 | Plateforme | Compilation | Essai sur appareil |
 |---|---|---|
-| Android | En attente | Non testé |
-| iOS (sans signature) | En attente | Non testé |
-| Windows | En attente | Non testé |
+| Android | Réussie le 24/12/2026 | Non testé |
+| iOS (sans signature) | Réussie le 24/12/2026 | Non testé |
+| Windows | Réussie le 24/12/2026 | Non testé |
 | macOS | En attente | Non testé |
