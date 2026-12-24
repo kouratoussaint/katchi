@@ -7,7 +7,25 @@ Référence : dossier technique KATCHI v1 et pack de références visuelles v1.
 - Accueil mobile : « Envoyer » et « Recevoir » côte à côte.
 - Texte bleu nuit sur l'orange : contraste de 6,8:1, contre 2,4:1 en blanc.
 - Barre inférieure mobile : Accueil, Envoyer, Recevoir, Transferts, Réglages.
+- Icône d'application : symbole du logo sur fond blanc.
+- Le logo PNG fourni est conservé comme source.
 - Barre latérale dès 840 px de large, avec « Appareils » en plus.
+
+## États des écrans
+
+Chaque écran lit son état dans un fournisseur Riverpod. Dans l'application livrée, ces fournisseurs sont vides ; les lots 03 à 05 y brancheront les vraies données. Une action non fournie laisse sa commande désactivée ou masquée.
+
+`catalogue/` présente tous les états avec des données d'exemple, sous un bandeau « DONNÉES D'EXEMPLE ». Il se lance à part, n'entre pas dans l'application livrée, et un test le vérifie :
+
+```bash
+flutter run -t catalogue/main.dart
+```
+
+## Accessibilité
+
+Vérifié par les tests, pour chaque état : contraste des textes, zones tactiles d'au moins 48 px, libellés pour lecteur d'écran. L'affichage est contrôlé sur six formats, dont un petit téléphone avec texte agrandi à 160 %. Sur ordinateur, tout est accessible au clavier avec un repère visible.
+
+L'essai avec TalkBack, VoiceOver et le Narrateur sur de vrais appareils reste à faire.
 
 ## Logo
 
@@ -15,7 +33,5 @@ Référence : dossier technique KATCHI v1 et pack de références visuelles v1.
 
 ## À valider ou à fournir
 
-- Icône d'application : version provisoire, le pack n'en définit pas.
-- Fichier vectoriel du logo et version pour fond sombre.
-- Couleur d'erreur : absente de la palette, nécessaire pour « Annuler ».
+- Couleur d'erreur **proposée : #C81E1E**. Rouge des planches (#FE080B, #E60809) assombri pour rester lisible : 5,7:1 sur blanc, 4,9:1 sur son fond teinté. Une seule constante à changer : `KatchiColors.danger`.
 - Cloche et recherche : présentes sur une planche, absentes du dossier, non reprises.

@@ -1,21 +1,57 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/app/app.dart';
-import 'package:material_ui/material_ui.dart';
 
 const phone = Size(390, 844);
 const desktop = Size(1280, 800);
+
+/// Formats contrôlés : (nom, taille, agrandissement du texte).
+const formats = [
+  ('téléphone', phone, 1.0),
+  ('petit téléphone, texte agrandi', Size(320, 568), 1.6),
+  ('téléphone en paysage', Size(780, 360), 1.0),
+  ('tablette', Size(768, 1024), 1.0),
+  ('petite fenêtre d’ordinateur', Size(860, 420), 1.3),
+  ('ordinateur', desktop, 1.0),
+];
 
 Future<void> pumpKatchi(
   WidgetTester tester, {
   required Size size,
   double textScale = 1,
+  List<Override> overrides = const [],
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  await tester.pumpWidget(const ProviderScope(child: KatchiApp()));
-  await tester.pumpAndSettle();
+  await tester.pumpWidget(
+    ProviderScope(overrides: overrides, child: const KatchiApp()),
+  );
+  await settle(tester);
+}
+
+/// Comme pumpAndSettle, mais accepte un indicateur d'attente animé.
+Future<void> settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 600));
+  await tester.pump(const Duration(milliseconds: 600));
+}
+
+/// Charge Poppins et Inter : les largeurs mesurées sont alors les vraies.
+Future<void> loadFonts() async {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  for (final MapEntry(key: family, value: styles) in {
+    'Poppins': ['Medium', 'SemiBold', 'Bold'],
+    'Inter': ['Regular', 'Medium', 'SemiBold'],
+  }.entries) {
+    final loader = FontLoader(family);
+    for (final style in styles) {
+      loader.addFont(rootBundle.load('assets/fonts/$family-$style.ttf'));
+    }
+    await loader.load();
+  }
 }

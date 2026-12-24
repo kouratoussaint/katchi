@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../colors.dart';
 import '../layout.dart';
 
 /// Page type : titre centré avec retour sur mobile, titre à gauche et contenu
@@ -11,6 +12,7 @@ class KatchiPage extends StatelessWidget {
     required this.title,
     this.onBack,
     this.backOnWide = false,
+    this.footer,
     required this.children,
   }) : body = null;
 
@@ -22,7 +24,8 @@ class KatchiPage extends StatelessWidget {
     this.onBack,
     this.backOnWide = false,
     required Widget this.body,
-  }) : children = const [];
+  }) : children = const [],
+       footer = null;
 
   final String title;
   final VoidCallback? onBack;
@@ -30,12 +33,19 @@ class KatchiPage extends StatelessWidget {
   /// Vrai pour les sous-pages, absentes de la barre latérale.
   final bool backOnWide;
   final List<Widget> children;
+
+  /// Reste visible sous le contenu, ou défile avec lui si l'écran est bas.
+  final Widget? footer;
   final Widget? body;
 
   @override
   Widget build(BuildContext context) {
     final wide = context.isWide;
     final side = context.pageMargin;
+    final pinFooter =
+        footer != null &&
+        MediaQuery.sizeOf(context).height >= 640 &&
+        MediaQuery.textScalerOf(context).scale(1) < 1.4;
     Widget constrain(Widget child) => Align(
       alignment: wide ? Alignment.topLeft : Alignment.topCenter,
       child: ConstrainedBox(
@@ -69,12 +79,30 @@ class KatchiPage extends StatelessWidget {
                         padding: EdgeInsets.fromLTRB(side, 8, side, 28),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: children,
+                          children: [
+                            ...children,
+                            if (footer != null && !pinFooter) ...[
+                              const SizedBox(height: 20),
+                              footer!,
+                            ],
+                          ],
                         ),
                       ),
                     ),
                   ),
           ),
+          if (pinFooter)
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: KatchiColors.border)),
+              ),
+              child: constrain(
+                Padding(
+                  padding: EdgeInsets.fromLTRB(side, 12, side, 14),
+                  child: footer,
+                ),
+              ),
+            ),
         ],
       ),
     );

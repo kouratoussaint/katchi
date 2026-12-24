@@ -7,7 +7,8 @@ Un seul projet Flutter pour les quatre plateformes. Identifiant : `com.fasosoft.
 | `lib/app` | Démarrage, routes, barre inférieure et barre latérale | Lot 01 |
 | `lib/core` | Informations de l'application, fonctions disponibles | Lot 01 |
 | `lib/design_system` | Couleurs, typographies, composants | Lot 01 |
-| `lib/features` | Écrans, par fonction | Squelettes |
+| `lib/features` | Écrans et leurs états, par fonction | Lot 02 |
+| `catalogue` | Revue visuelle avec données d'exemple, hors application | Lot 02 |
 | `lib/network/discovery` | Découverte locale | Lot 03 |
 | `lib/network/transport` | Connexion sécurisée | Lot 04 |
 | `lib/transfer` | Moteur et protocole | Lots 04 et 05 |
@@ -16,7 +17,7 @@ Un seul projet Flutter pour les quatre plateformes. Identifiant : `com.fasosoft.
 
 ## Règle « ne rien simuler »
 
-`availableFeaturesProvider` liste les fonctions réellement livrées. Il est vide au Lot 01. Tant qu'une fonction n'y figure pas, son écran affiche qu'elle n'est pas disponible. Des tests vérifient qu'aucune donnée des maquettes n'apparaît dans l'application.
+`availableFeaturesProvider` liste les fonctions réellement livrées. Il est vide aux Lots 01 et 02. Tant qu'une fonction n'y figure pas, son écran affiche qu'elle n'est pas disponible. Des tests vérifient qu'aucune donnée des maquettes n'apparaît dans l'application.
 
 ## Dépendances
 

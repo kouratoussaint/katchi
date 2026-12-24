@@ -14,6 +14,8 @@ ThemeData buildKatchiTheme() {
     surface: KatchiColors.white,
     onSurface: KatchiColors.night,
     onSurfaceVariant: KatchiColors.nightMuted,
+    error: KatchiColors.danger,
+    onError: KatchiColors.white,
   );
 
   TextStyle title(double size, FontWeight weight) => TextStyle(
@@ -46,6 +48,13 @@ ThemeData buildKatchiTheme() {
     labelLarge: title(15, FontWeight.w600),
     labelMedium: text(12, weight: FontWeight.w500),
     labelSmall: text(11, weight: FontWeight.w500),
+  );
+
+  // Repère visible pour la navigation au clavier.
+  final focusSide = WidgetStateProperty.resolveWith<BorderSide?>(
+    (states) => states.contains(WidgetState.focused)
+        ? const BorderSide(color: KatchiColors.night, width: 2.5)
+        : null,
   );
 
   return ThemeData(
@@ -83,15 +92,42 @@ ThemeData buildKatchiTheme() {
         padding: const EdgeInsets.symmetric(horizontal: 22),
         shape: const RoundedRectangleBorder(borderRadius: KatchiRadius.small),
         textStyle: textTheme.labelLarge,
-      ),
+      ).copyWith(side: focusSide),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(48, 50),
-        padding: const EdgeInsets.symmetric(horizontal: 22),
-        shape: const RoundedRectangleBorder(borderRadius: KatchiRadius.small),
-        textStyle: textTheme.labelLarge,
+      style:
+          OutlinedButton.styleFrom(
+            minimumSize: const Size(48, 50),
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            shape: const RoundedRectangleBorder(
+              borderRadius: KatchiRadius.small,
+            ),
+            textStyle: textTheme.labelLarge,
+          ).copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (states) =>
+                  focusSide.resolve(states) ??
+                  const BorderSide(color: Color(0x590755D9)),
+            ),
+          ),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      side: const BorderSide(color: KatchiColors.nightMuted, width: 1.5),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(5)),
       ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: KatchiColors.white,
+      shape: const RoundedRectangleBorder(borderRadius: KatchiRadius.large),
+      titleTextStyle: textTheme.titleLarge,
+      contentTextStyle: textTheme.bodyLarge,
+    ),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: KatchiColors.blue,
+      linearTrackColor: Color(0x260755D9),
+      linearMinHeight: 8,
+      borderRadius: BorderRadius.all(Radius.circular(8)),
     ),
     tabBarTheme: TabBarThemeData(
       labelColor: KatchiColors.blue,

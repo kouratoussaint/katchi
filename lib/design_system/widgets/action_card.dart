@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../colors.dart';
 import '../layout.dart';
+import 'focus_ring.dart';
 
 /// Grande action de l'accueil : « Envoyer » en bleu, « Recevoir » en orange.
 class ActionCard extends StatelessWidget {
@@ -29,44 +30,49 @@ class ActionCard extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: KatchiRadius.large,
-            boxShadow: [
-              BoxShadow(
-                color: background.withValues(alpha: 0.22),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Material(
-            color: background,
-            borderRadius: KatchiRadius.large,
-            child: InkWell(
-              onTap: onTap,
+        child: FocusRing(
+          borderRadius: KatchiRadius.large,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
               borderRadius: KatchiRadius.large,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 22,
+              boxShadow: [
+                BoxShadow(
+                  color: background.withValues(alpha: 0.22),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(icon, size: 44, color: foreground),
-                    const SizedBox(height: 10),
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: textTheme.titleLarge?.copyWith(color: foreground),
-                    ),
-                    Text(
-                      'des fichiers',
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodyLarge?.copyWith(color: foreground),
-                    ),
-                  ],
+              ],
+            ),
+            child: Material(
+              color: background,
+              borderRadius: KatchiRadius.large,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: KatchiRadius.large,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 22,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, size: 44, color: foreground),
+                      const SizedBox(height: 10),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: textTheme.titleLarge?.copyWith(
+                          color: foreground,
+                        ),
+                      ),
+                      Text(
+                        'des fichiers',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodyLarge?.copyWith(color: foreground),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

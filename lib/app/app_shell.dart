@@ -1,7 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_system/design_system.dart';
+import '../features/receive/receive_state.dart';
 import 'destinations.dart';
 
 /// Cadre commun : barre inférieure sur mobile, barre latérale au format large.
@@ -64,8 +66,11 @@ class _BottomBar extends StatelessWidget {
         destinations: [
           for (final item in items)
             NavigationDestination(
-              icon: Icon(item.icon),
-              selectedIcon: Icon(item.selectedIcon),
+              icon: _DestinationIcon(item: item, icon: item.icon),
+              selectedIcon: _DestinationIcon(
+                item: item,
+                icon: item.selectedIcon,
+              ),
               label: item.label,
             ),
         ],
@@ -141,35 +146,73 @@ class _SidebarItem extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: selected,
-        child: Material(
-          color: selected ? KatchiColors.blue : Colors.transparent,
+        child: FocusRing(
           borderRadius: KatchiRadius.small,
-          child: InkWell(
-            onTap: onTap,
+          child: Material(
+            color: selected ? KatchiColors.blue : Colors.transparent,
             borderRadius: KatchiRadius.small,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Icon(
-                    selected ? item.selectedIcon : item.icon,
-                    size: 21,
-                    color: color,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      item.label,
-                      style: Theme.of(context).textTheme.bodyLarge
-                          ?.copyWith(color: color, fontWeight: FontWeight.w500),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: KatchiRadius.small,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    _DestinationIcon(
+                      item: item,
+                      icon: selected ? item.selectedIcon : item.icon,
+                      size: 21,
+                      color: color,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        item.label,
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: color,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Icône d'une section, avec le nombre de demandes en attente sur « Recevoir ».
+class _DestinationIcon extends ConsumerWidget {
+  const _DestinationIcon({
+    required this.item,
+    required this.icon,
+    this.size,
+    this.color,
+  });
+
+  final AppDestination item;
+  final IconData icon;
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final child = Icon(icon, size: size, color: color);
+    if (item != AppDestination.receive) return child;
+    final count = ref.watch(incomingRequestsProvider).length;
+    if (count == 0) return child;
+    return Badge(
+      backgroundColor: KatchiColors.orange,
+      textColor: KatchiColors.night,
+      label: Text('$count'),
+      child: child,
     );
   }
 }

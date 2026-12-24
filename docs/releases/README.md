@@ -1,6 +1,10 @@
 # Livraisons et état des plateformes
 
-## 0.1.0 : Lot 01, en validation
+## Lot 02, en validation
+
+Interface complète : tous les états des écrans, choix du destinataire, confirmations, accessibilité, formats mobile, tablette et ordinateur. Aucune fonction réseau ni sélection de fichier.
+
+## 0.1.0 : Lot 01, validé le 24/12/2026
 
 Projet, thème, navigation, dix écrans squelettes, tests et compilation automatique.
 

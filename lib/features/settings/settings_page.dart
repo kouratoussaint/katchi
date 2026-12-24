@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,16 +6,21 @@ import '../../app/destinations.dart';
 import '../../app/router.dart';
 import '../../core/app_info.dart';
 import '../../design_system/design_system.dart';
+import '../devices/devices_state.dart';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final trusted = ref.watch(trustedDevicesProvider).length;
     final textTheme = Theme.of(context).textTheme;
     Widget section(String title) => Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(title, style: textTheme.titleMedium),
+      child: Semantics(
+        header: true,
+        child: Text(title, style: textTheme.titleMedium),
+      ),
     );
 
     return KatchiPage(
@@ -26,7 +32,11 @@ class SettingsPage extends StatelessWidget {
           child: KatchiLinkTile(
             icon: Icons.verified_user_outlined,
             title: 'Appareils de confiance',
-            subtitle: 'Aucun appareil enregistré',
+            subtitle: switch (trusted) {
+              0 => 'Aucun appareil enregistré',
+              1 => '1 appareil enregistré',
+              _ => '$trusted appareils enregistrés',
+            },
             onTap: () => context.go(AppRoutes.trustedDevices),
           ),
         ),

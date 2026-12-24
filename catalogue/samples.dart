@@ -1,0 +1,308 @@
+/// Données d'exemple du catalogue. Elles ne doivent jamais entrer dans `lib/`.
+library;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:katchi/app/router.dart';
+import 'package:katchi/core/feature_availability.dart';
+import 'package:katchi/core/models/device.dart';
+import 'package:katchi/core/models/file_item.dart';
+import 'package:katchi/core/models/transfer.dart';
+import 'package:katchi/features/devices/devices_state.dart';
+import 'package:katchi/features/receive/receive_state.dart';
+import 'package:katchi/features/send/send_state.dart';
+import 'package:katchi/features/transfers/transfers_page.dart';
+import 'package:katchi/features/transfers/transfers_state.dart';
+
+class Scenario {
+  const Scenario(this.id, this.title, this.path, this.overrides);
+
+  final String id;
+  final String title;
+  final String path;
+  final List<Override> overrides;
+
+  List<Override> get allOverrides => _with(_send, _transfer);
+
+  /// Pour les tests : mêmes données, actions observables.
+  List<Override> withSend(SendActions send) => _with(send, _transfer);
+  List<Override> withTransfer(TransferActions transfer) =>
+      _with(_send, transfer);
+
+  List<Override> _with(SendActions send, TransferActions transfer) => [
+    availableFeaturesProvider.overrideWithValue(KatchiFeature.values.toSet()),
+    initialLocationProvider.overrideWithValue(path),
+    clockProvider.overrideWithValue(() => DateTime(2026, 12, 24, 15)),
+    sendActionsProvider.overrideWithValue(send),
+    deviceActionsProvider.overrideWithValue(_devices),
+    receiveActionsProvider.overrideWithValue(_receive),
+    transferActionsProvider.overrideWithValue(transfer),
+    ...overrides,
+  ];
+}
+
+void _none() {}
+void _ignore(Object? _) {}
+
+const _send = SendActions(
+  addFiles: _none,
+  addFolder: _none,
+  toggle: _ignore,
+  remove: _ignore,
+  sendTo: _ignore,
+);
+const _devices = DeviceActions(
+  search: _none,
+  requestPermission: _none,
+  forget: _ignore,
+);
+const _receive = ReceiveActions(
+  start: _none,
+  stop: _none,
+  requestPermission: _none,
+  accept: _ignore,
+  refuse: _ignore,
+);
+const _transfer = TransferActions(
+  cancel: _none,
+  pause: _none,
+  resume: _none,
+  retry: _none,
+  openReceivedFiles: _none,
+);
+
+const _pc = Device(id: 'pc', name: 'Mon PC', platform: DevicePlatform.windows);
+const _iphone = Device(
+  id: 'iphone',
+  name: 'iPhone de Jo',
+  platform: DevicePlatform.ios,
+);
+const _android = Device(
+  id: 'android',
+  name: 'Android de Ama',
+  platform: DevicePlatform.android,
+);
+
+final _files = [
+  const FileItem.folder(
+    id: '1',
+    name: 'Cours',
+    bytes: 458000000,
+    childCount: 12,
+  ),
+  const FileItem.folder(
+    id: '2',
+    name: 'Projets',
+    bytes: 1200000000,
+    childCount: 5,
+  ),
+  FileItem.file(id: '3', name: 'IMG_20261220.jpg', bytes: 4800000),
+  FileItem.file(id: '4', name: 'Vidéo_vacances.mp4', bytes: 987000000),
+  FileItem.file(id: '5', name: 'Rapport.pdf', bytes: 5600000),
+];
+final _selection = SendSelection(
+  items: _files,
+  checkedIds: const {'2', '3', '4'},
+);
+
+ActiveTransfer _active(TransferStatus status) {
+  final waiting = status == TransferStatus.waitingForApproval;
+  final verifying = status == TransferStatus.verifying;
+  final total = totalBytes(_selection.checked);
+  final done = waiting
+      ? 0
+      : verifying
+      ? total
+      : (total * 0.72).round();
+  return ActiveTransfer(
+    direction: TransferDirection.send,
+    peer: _pc,
+    status: status,
+    items: _selection.checked,
+    transferredBytes: done,
+    totalBytes: total,
+    bytesPerSecond: 32500000,
+    remaining: const Duration(seconds: 19),
+    currentItem: verifying ? null : _files[3],
+    currentItemBytes: 373000000,
+  );
+}
+
+TransferRecord _record(
+  TransferOutcome outcome, {
+  TransferDirection direction = TransferDirection.send,
+  String peer = 'Mon PC',
+  int files = 3,
+  int bytes = 2191800000,
+  DateTime? at,
+  TransferFailure? failure,
+}) => TransferRecord(
+  direction: direction,
+  peerName: peer,
+  outcome: outcome,
+  fileCount: files,
+  bytes: bytes,
+  finishedAt: at ?? DateTime(2026, 12, 24, 14, 5),
+  duration: const Duration(seconds: 68),
+  failure: failure,
+);
+
+Scenario _discovery(String id, String title, DiscoveryState state) => Scenario(
+  id,
+  title,
+  '/appareils',
+  [discoveryProvider.overrideWithValue(state)],
+);
+
+Scenario _receiving(String id, String title, ReceiveState state) => Scenario(
+  id,
+  title,
+  '/recevoir',
+  [receiveStateProvider.overrideWithValue(state)],
+);
+
+Scenario _transferring(String id, String title, TransferStatus status) =>
+    Scenario(id, title, '/transferts', [
+      activeTransferProvider.overrideWithValue(_active(status)),
+    ]);
+
+Scenario _result(String id, String title, TransferRecord record) =>
+    Scenario(id, title, '/transferts', [
+      initialTransfersTabProvider.overrideWithValue(TransfersTab.finished),
+      lastResultProvider.overrideWithValue(record),
+    ]);
+
+const _found = DiscoveryResults(devices: [_pc, _iphone], searching: false);
+
+final scenarios = [
+  Scenario('accueil', 'Accueil, appareils trouvés', '/', [
+    discoveryProvider.overrideWithValue(_found),
+  ]),
+  Scenario('envoi', 'Envoyer, fichiers choisis', '/envoyer', [
+    sendSelectionProvider.overrideWithValue(_selection),
+  ]),
+  Scenario('envoi-vide', 'Envoyer, rien de choisi', '/envoyer', const []),
+  Scenario('destinataire', 'Choix du destinataire', '/envoyer/destinataire', [
+    sendSelectionProvider.overrideWithValue(_selection),
+    discoveryProvider.overrideWithValue(_found),
+  ]),
+  _discovery(
+    'recherche',
+    'Appareils, recherche en cours',
+    const DiscoveryResults(devices: [], searching: true),
+  ),
+  _discovery(
+    'aucun-appareil',
+    'Appareils, aucun résultat',
+    const DiscoveryResults(devices: [], searching: false),
+  ),
+  _discovery(
+    'autorisation',
+    'Appareils, autorisation nécessaire',
+    const DiscoveryPermissionNeeded(),
+  ),
+  _discovery(
+    'sans-reseau',
+    'Appareils, aucun réseau',
+    const DiscoveryNoNetwork(),
+  ),
+  _discovery(
+    'recherche-echec',
+    'Appareils, échec de la recherche',
+    const DiscoveryFailed(),
+  ),
+  _receiving(
+    'reception-inactive',
+    'Recevoir, inactif',
+    const ReceiveInactive(),
+  ),
+  _receiving(
+    'reception-prete',
+    'Recevoir, prêt',
+    const ReceiveReady('Téléphone d’Awa'),
+  ),
+  _receiving(
+    'reception-autorisation',
+    'Recevoir, autorisation nécessaire',
+    const ReceivePermissionNeeded(),
+  ),
+  _receiving(
+    'reception-sans-reseau',
+    'Recevoir, aucun réseau',
+    const ReceiveNoNetwork(),
+  ),
+  Scenario('demande', 'Demande entrante', '/recevoir/demandes', [
+    incomingRequestsProvider.overrideWithValue([
+      IncomingRequest(id: 'r1', sender: _android, items: _files),
+    ]),
+  ]),
+  _transferring(
+    'attente',
+    'Transfert, attente d’accord',
+    TransferStatus.waitingForApproval,
+  ),
+  _transferring('transfert', 'Transfert en cours', TransferStatus.running),
+  _transferring('pause', 'Transfert en pause', TransferStatus.paused),
+  _transferring(
+    'verification',
+    'Transfert, vérification',
+    TransferStatus.verifying,
+  ),
+  _result(
+    'termine',
+    'Transfert terminé',
+    _record(
+      TransferOutcome.completed,
+      direction: TransferDirection.receive,
+      peer: 'Android de Ama',
+    ),
+  ),
+  _result(
+    'echec',
+    'Échec du transfert',
+    _record(TransferOutcome.failed, failure: TransferFailure.connectionLost),
+  ),
+  _result('annule', 'Transfert annulé', _record(TransferOutcome.cancelled)),
+  _result('refuse', 'Demande refusée', _record(TransferOutcome.refused)),
+  Scenario('historique', 'Historique', '/transferts', [
+    initialTransfersTabProvider.overrideWithValue(TransfersTab.history),
+    historyProvider.overrideWithValue([
+      _record(TransferOutcome.completed),
+      _record(
+        TransferOutcome.completed,
+        direction: TransferDirection.receive,
+        peer: 'Android de Ama',
+        files: 1,
+        bytes: 24000000,
+        at: DateTime(2026, 12, 24, 9, 12),
+      ),
+      _record(
+        TransferOutcome.failed,
+        peer: 'iPhone de Jo',
+        files: 8,
+        bytes: 310000000,
+        at: DateTime(2026, 12, 23, 18, 40),
+      ),
+      _record(
+        TransferOutcome.cancelled,
+        files: 2,
+        bytes: 820000000,
+        at: DateTime(2026, 12, 20, 11, 3),
+      ),
+    ]),
+  ]),
+  Scenario(
+    'confiance',
+    'Appareils de confiance',
+    '/reglages/appareils-de-confiance',
+    [
+      trustedDevicesProvider.overrideWithValue([
+        TrustedDevice(device: _pc, since: DateTime(2026, 12, 23)),
+        TrustedDevice(device: _iphone, since: DateTime(2026, 12, 1)),
+      ]),
+    ],
+  ),
+];
+
+@visibleForTesting
+Scenario scenario(String id) => scenarios.firstWhere((s) => s.id == id);

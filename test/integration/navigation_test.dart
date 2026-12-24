@@ -10,6 +10,8 @@ final _mockupData = RegExp(
 );
 
 void main() {
+  setUpAll(loadFonts);
+
   Future<void> tapAndCheck(WidgetTester tester, Finder target) async {
     await tester.ensureVisible(target);
     await tester.tap(target);
@@ -77,12 +79,7 @@ void main() {
     expect(find.textContaining('Bonjour'), findsOneWidget);
   });
 
-  for (final (name, size, scale) in [
-    ('petit téléphone, texte agrandi', const Size(320, 568), 1.6),
-    ('téléphone en paysage', const Size(780, 360), 1.0),
-    ('tablette', const Size(768, 1024), 1.0),
-    ('petite fenêtre d’ordinateur', const Size(860, 420), 1.3),
-  ]) {
+  for (final (name, size, scale) in formats) {
     testWidgets('aucun débordement : $name', (tester) async {
       await pumpKatchi(tester, size: size, textScale: scale);
       final wide = find.byType(NavigationBar).evaluate().isEmpty;

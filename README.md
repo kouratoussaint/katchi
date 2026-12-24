@@ -4,7 +4,7 @@
 
 Application gratuite de transfert local de fichiers entre appareils proches, pour Android, iOS, Windows et macOS. Sans Internet, sans compte et sans publicité.
 
-> **État : Lot 01.** L'application contient la navigation et les écrans squelettes. Aucun transfert, aucune découverte d'appareil et aucune sélection de fichier ne fonctionne encore ; l'interface l'indique.
+> **État : Lot 02.** L'interface est complète. Aucun transfert, aucune découverte d'appareil et aucune sélection de fichier ne fonctionne encore ; l'interface l'indique.
 
 ## Lancer le projet
 
@@ -18,7 +18,7 @@ flutter run
 ## Vérifier
 
 ```bash
-dart format --output=none --set-exit-if-changed lib test
+dart format --output=none --set-exit-if-changed lib test catalogue
 flutter analyze
 flutter test
 ```

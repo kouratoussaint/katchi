@@ -2,7 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../colors.dart';
 
-/// État vide réel : rien n'est affiché à la place des données absentes.
+enum StateTone {
+  neutral(KatchiColors.blue, KatchiColors.blueTint),
+  success(KatchiColors.success, KatchiColors.successTint),
+  danger(KatchiColors.danger, KatchiColors.dangerTint);
+
+  const StateTone(this.color, this.tint);
+
+  final Color color;
+  final Color tint;
+}
+
+/// État d'un écran : vide, attente, réussite ou erreur, avec action éventuelle.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -10,12 +21,16 @@ class EmptyState extends StatelessWidget {
     this.illustration,
     required this.title,
     required this.message,
+    this.tone = StateTone.neutral,
+    this.action,
   }) : assert((icon == null) != (illustration == null));
 
   final IconData? icon;
   final Widget? illustration;
   final String title;
   final String message;
+  final StateTone tone;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -28,11 +43,11 @@ class EmptyState extends StatelessWidget {
               Container(
                 width: 60,
                 height: 60,
-                decoration: const BoxDecoration(
-                  color: KatchiColors.blueTint,
+                decoration: BoxDecoration(
+                  color: tone.tint,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 28, color: KatchiColors.blue),
+                child: Icon(icon, size: 28, color: tone.color),
               ),
           const SizedBox(height: 14),
           Text(
@@ -51,6 +66,7 @@ class EmptyState extends StatelessWidget {
               ),
             ),
           ),
+          if (action != null) ...[const SizedBox(height: 18), action!],
         ],
       ),
     );

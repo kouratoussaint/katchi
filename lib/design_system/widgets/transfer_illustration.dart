@@ -7,29 +7,32 @@ import '../colors.dart';
 /// Deux appareils reliés par un arc pointillé, comme sur les maquettes.
 /// Purement décoratif : ne représente aucune connexion réelle.
 class TransferIllustration extends StatelessWidget {
-  const TransferIllustration({super.key});
+  const TransferIllustration({
+    super.key,
+    this.from = Icons.smartphone_rounded,
+    this.to = Icons.laptop_windows_rounded,
+  });
+
+  final IconData from;
+  final IconData to;
 
   @override
   Widget build(BuildContext context) {
-    return const ExcludeSemantics(
+    return ExcludeSemantics(
       child: SizedBox(
         width: 240,
         height: 84,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Icon(Icons.smartphone_rounded, size: 52, color: KatchiColors.night),
-            Expanded(
+            Icon(from, size: 58, color: KatchiColors.night),
+            const Expanded(
               child: SizedBox(
                 height: 84,
                 child: CustomPaint(painter: _DottedArcPainter()),
               ),
             ),
-            Icon(
-              Icons.laptop_windows_rounded,
-              size: 68,
-              color: KatchiColors.night,
-            ),
+            Icon(to, size: 58, color: KatchiColors.night),
           ],
         ),
       ),
