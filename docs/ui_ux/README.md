@@ -10,7 +10,20 @@ Référence : dossier technique KATCHI v1 et pack de références visuelles v1.
 - Icône d'application : symbole du logo sur fond blanc.
 - Le logo PNG fourni est conservé comme source.
 - Couleur d'erreur : #C81E1E, rouge des planches (#FE080B, #E60809) assombri pour rester lisible (5,7:1 sur blanc, 4,9:1 sur son fond teinté).
+- Barre inférieure et boutons « Envoyer » et « Recevoir » : inchangés dans la refonte de la 0.6.0.
 - Barre latérale dès 840 px de large, avec « Appareils » en plus.
+
+## Refonte de la 0.6.0
+
+Maquette « KATCHI avec Tchi », validée le 25/12/2026. Logo, nom, signature, couleurs et polices restent ceux du pack.
+
+- **Tchi**, pigeon messager, guide et réagit à chaque moment. Il n'y a pas de réglage pour le masquer. Ses 14 attitudes sont des images animées tirées d'un modèle 3D fait pour KATCHI (`assets/tchi/`), avec une image fixe pour les personnes qui réduisent les animations.
+- **Couleurs qui parlent** : ce qui part est bleu, ce qui arrive est orange (`KatchiPalette`).
+- **Avancement** : une barre où Tchi avance de l'expéditeur vers le destinataire. Grise en pause, Tchi dort dessus.
+- **Mots simples** : l'écran ne parle ni d'adresse, ni de port, ni de chiffrement. Seule exception, le nom exact d'un réglage du système que la personne doit retrouver.
+- **Écran sombre** et **sons**, réglables. Les sons sont courts, se taisent en mode silencieux et ne coupent pas la musique.
+- **Fichiers** : sur Android, photos, vidéos et musique s'affichent dans KATCHI, après accord, catégorie par catégorie. Un refus laisse le sélecteur du système. Ailleurs, le sélecteur du système.
+- Les vignettes ne viennent que de fichiers choisis ici. Un fichier annoncé par l'autre appareil n'est jamais ouvert.
 
 ## Fenêtre d'ordinateur
 
@@ -18,7 +31,7 @@ Référence : dossier technique KATCHI v1 et pack de références visuelles v1.
 
 ## États des écrans
 
-Chaque écran lit son état dans un fournisseur Riverpod. Dans l'application livrée, ces fournisseurs sont vides ; les lots 03 à 05 y brancheront les vraies données. Une action non fournie laisse sa commande désactivée ou masquée.
+Chaque écran lit son état dans un fournisseur Riverpod. Une action non fournie laisse sa commande désactivée ou masquée.
 
 `catalogue/` présente tous les états avec des données d'exemple, sous un bandeau « DONNÉES D'EXEMPLE ». Il se lance à part, n'entre pas dans l'application livrée, et un test le vérifie :
 

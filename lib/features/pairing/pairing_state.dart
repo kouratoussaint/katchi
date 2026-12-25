@@ -115,6 +115,10 @@ class PairingController extends Notifier<PairingState> {
   PendingComparison? _pending;
   Completer<void>? _closed;
 
+  /// Choix fait en répondant au code : retenir l'appareil ou non. Nul si la
+  /// question reste à poser.
+  bool? _remember;
+
   /// Identifie la tentative en cours : le résultat d'une tentative quittée par
   /// l'utilisateur ne doit plus rien afficher.
   int _attempt = 0;
@@ -122,7 +126,7 @@ class PairingController extends Notifier<PairingState> {
   @override
   PairingState build() => const PairingIdle();
 
-  Future<void> pairWithQr(String text) => _run((local) async {
+  Future<Device?> pairWithQr(String text) => _run((local) async {
     final payload = QrPayload.parse(text);
     final client = ref.read(pairingClientProvider);
     final access = payload.wifi;
@@ -159,7 +163,7 @@ class PairingController extends Notifier<PairingState> {
         .isNotEmpty;
   }
 
-  Future<void> pairWithDevice(Device device) => _run((local) {
+  Future<Device?> pairWithDevice(Device device) => _run((local) {
     final reachable = ref
         .read(discoveryControllerProvider.notifier)
         .routes(device.id)
@@ -178,14 +182,17 @@ class PairingController extends Notifier<PairingState> {
         );
   });
 
-  Future<void> pairWithAddress(String address, int port) => _run(
+  Future<Device?> pairWithAddress(String address, int port) => _run(
     (local) => ref
         .read(pairingClientProvider)
         .pairWithCode(local, address: address, port: port, onComparison: _show),
   );
 
-  Future<void> _run(Future<PairedDevice> Function(LocalDevice) action) async {
-    if (state is PairingConnecting || state is PairingComparing) return;
+  /// Appareil relié, ou nul si la tentative échoue ou est abandonnée.
+  Future<Device?> _run(
+    Future<PairedDevice> Function(LocalDevice) action,
+  ) async {
+    if (state is PairingConnecting || state is PairingComparing) return null;
     final attempt = ++_attempt;
     state = const PairingConnecting();
     try {
@@ -193,7 +200,9 @@ class PairingController extends Notifier<PairingState> {
       final paired = await action(local);
       ref.read(discoveryControllerProvider.notifier).remember(paired);
       final result = _paired(paired);
-      if (attempt == _attempt) _finish(result);
+      if (attempt != _attempt) return null;
+      _finish(result);
+      return paired.device;
     } on _WifiNeeded catch (needed) {
       if (attempt == _attempt) _finish(needed.state);
     } on PairingException catch (error) {
@@ -203,6 +212,7 @@ class PairingController extends Notifier<PairingState> {
         _finish(const PairingFailed(PairingFailure.interrupted));
       }
     }
+    return null;
   }
 
   void showIncoming(PendingComparison pending) {
@@ -250,9 +260,10 @@ class PairingController extends Notifier<PairingState> {
     if (state is PairingComparing) _finish(PairingFailed(failure));
   }
 
-  void decide({required bool identical}) {
+  void decide({required bool identical, bool? remember}) {
     final current = state;
     if (current is! PairingComparing) return;
+    _remember = remember;
     if (identical) {
       state = PairingComparing(
         code: current.code,
@@ -273,6 +284,7 @@ class PairingController extends Notifier<PairingState> {
   }
 
   void _show(PendingComparison pending) {
+    _remember = null;
     _pending = pending;
     state = PairingComparing(code: pending.code, peer: pending.peer);
   }
@@ -280,6 +292,15 @@ class PairingController extends Notifier<PairingState> {
   void _finish(PairingState next) {
     if (!ref.mounted) return;
     _pending = null;
+    final remember = _remember;
+    _remember = null;
+    if (next case PairingSucceeded(:final peer, trusted: false)
+        when remember != null) {
+      if (!remember) return close();
+      state = PairingSucceeded(peer, trusted: true);
+      unawaited(trust());
+      return;
+    }
     state = next;
   }
 }

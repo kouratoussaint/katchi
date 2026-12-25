@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/device.dart';
 import '../../core/models/file_item.dart';
 import '../../core/services.dart';
+import '../../design_system/widgets/katchi_icon.dart';
+import '../../storage/media_library.dart';
 import '../../storage/outgoing_files.dart';
 import '../../transfer/protocol/manifest.dart';
 import '../pairing/pairing_state.dart';
@@ -31,27 +33,79 @@ class SendSelection {
       items.where((item) => checkedIds.contains(item.id)).toList();
 }
 
+/// Catégories proposées à l'envoi.
+enum SendTab {
+  photos('Photos', KatchiIcon.photo),
+  videos('Vidéos', KatchiIcon.video),
+  music('Musique', KatchiIcon.musique),
+  documents('Documents', KatchiIcon.document),
+  folders('Dossiers', KatchiIcon.dossier);
+
+  const SendTab(this.label, this.icon);
+
+  final String label;
+  final KatchiIcon icon;
+
+  /// Média que le téléphone sait lister, s'il y en a un.
+  MediaKind? get media => switch (this) {
+    photos => MediaKind.image,
+    videos => MediaKind.video,
+    music => MediaKind.audio,
+    _ => null,
+  };
+
+  bool accepts(FileKind kind) => this == of(kind);
+
+  static SendTab of(FileKind kind) => switch (kind) {
+    FileKind.image => photos,
+    FileKind.video => videos,
+    FileKind.audio => music,
+    FileKind.folder => folders,
+    _ => documents,
+  };
+}
+
+class SendTabController extends Notifier<SendTab> {
+  @override
+  SendTab build() => SendTab.photos;
+
+  void show(SendTab tab) => state = tab;
+}
+
+final sendTabProvider = NotifierProvider<SendTabController, SendTab>(
+  SendTabController.new,
+);
+
 /// Actions d'envoi. Une action absente n'est pas proposée à l'écran.
 class SendActions {
   const SendActions({
-    required this.addFiles,
+    required this.add,
     required this.toggle,
-    required this.remove,
     required this.sendTo,
-    this.addFolder,
+    this.scan,
+    this.enterCode,
+    this.folders = true,
     this.dropPaths,
   });
 
-  final VoidCallback addFiles;
+  /// Ouvre le sélecteur du système pour cette catégorie.
+  final ValueChanged<SendTab> add;
 
-  /// Nul sur iOS : le sélecteur de dossiers n'y est pas encore livré.
-  final VoidCallback? addFolder;
+  /// Faux sur iOS : le sélecteur de dossiers n'y est pas encore livré.
+  final bool folders;
 
   /// Glisser-déposer, sur ordinateur seulement.
   final ValueChanged<List<String>>? dropPaths;
+
+  /// Choisit ou retire un fichier, ou un média montré par KATCHI.
   final ValueChanged<FileItem> toggle;
-  final ValueChanged<FileItem> remove;
   final ValueChanged<Device> sendTo;
+
+  /// Envoie à l'appareil dont le code vient d'être scanné.
+  final ValueChanged<String>? scan;
+
+  /// Envoie à l'appareil désigné par son code de secours.
+  final void Function(String address, int port)? enterCode;
 }
 
 class SelectionController extends Notifier<SendSelection> {
@@ -62,9 +116,15 @@ class SelectionController extends Notifier<SendSelection> {
 
   OutgoingFiles get _files => ref.read(outgoingFilesProvider);
 
-  Future<void> addFiles() => _add(_files.pickFiles);
-
-  Future<void> addFolder() => _add(() async => [?await _files.pickFolder()]);
+  Future<void> add(SendTab tab) => _add(
+    () async => switch (tab) {
+      SendTab.photos => await _files.pickFiles(PickKind.photos),
+      SendTab.videos => await _files.pickFiles(PickKind.videos),
+      SendTab.music => await _files.pickFiles(PickKind.music),
+      SendTab.documents => await _files.pickFiles(PickKind.documents),
+      SendTab.folders => [?await _files.pickFolder()],
+    },
+  );
 
   Future<void> addPaths(List<String> paths) =>
       _add(() => _files.fromPaths(paths));
@@ -84,25 +144,33 @@ class SelectionController extends Notifier<SendSelection> {
         _outgoing[outgoing.item.id] = outgoing;
         checked.add(outgoing.item.id);
       }
+      if (picked.isNotEmpty && ref.mounted) {
+        // Montrer ce qui vient d'être ajouté, surtout après un dépôt.
+        ref
+            .read(sendTabProvider.notifier)
+            .show(SendTab.of(picked.last.item.kind));
+      }
       _publish(checked: checked);
     } on TooManyFiles {
       _publish(
         problem:
-            'Trop de fichiers à la fois : $maxManifestEntries au plus. '
+            'C’est trop pour ma sacoche : $maxManifestEntries fichiers au plus. '
             'Envoyez-les en plusieurs fois.',
       );
     } on Object {
-      _publish(problem: 'KATCHI n’a pas pu lire cet élément. Réessayez.');
+      _publish(problem: 'Je n’arrive pas à lire cet élément. Essayez encore.');
     }
   }
 
   void toggle(FileItem item) {
     final checked = {...state.checkedIds};
-    if (!checked.remove(item.id)) checked.add(item.id);
+    if (!checked.remove(item.id)) {
+      if (_outgoing.length >= maxManifestEntries) return;
+      _outgoing[item.id] ??= _files.fromMedia(item);
+      checked.add(item.id);
+    }
     _publish(checked: checked);
   }
-
-  void remove(FileItem item) => removeAll({item.id});
 
   void removeAll(Set<String> ids) {
     _outgoing.removeWhere((id, _) => ids.contains(id));
@@ -155,12 +223,26 @@ final sendActionsProvider = Provider<SendActions?>((ref) {
         );
   }
 
+  /// Relie d'abord l'appareil par [pair], puis lui envoie la sélection.
+  Future<void> deliverAfter(
+    Future<Device?> Function(PairingController) pair,
+  ) async {
+    final items = selection.checked;
+    final pairing = ref.read(pairingControllerProvider.notifier);
+    final peer = await pair(pairing);
+    if (peer == null) return;
+    await pairing.closed;
+    await deliver(peer, items);
+  }
+
   return SendActions(
-    addFiles: selection.addFiles,
-    addFolder: platform == DevicePlatform.ios ? null : selection.addFolder,
+    add: selection.add,
+    folders: platform != DevicePlatform.ios,
     dropPaths: platform.isMobile ? null : selection.addPaths,
     toggle: selection.toggle,
-    remove: selection.remove,
     sendTo: (device) => deliver(device, selection.checked),
+    scan: (text) => deliverAfter((pairing) => pairing.pairWithQr(text)),
+    enterCode: (address, port) =>
+        deliverAfter((pairing) => pairing.pairWithAddress(address, port)),
   );
 });

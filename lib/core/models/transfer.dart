@@ -55,42 +55,32 @@ enum TransferOutcome { completed, cancelled, refused, failed }
 
 enum TransferFailure {
   connectionLost(
-    'La connexion entre les deux appareils a été interrompue. Vérifiez '
-    'qu’ils sont sur le même réseau, puis réessayez.',
+    'Les deux appareils se sont perdus de vue. Rapprochez-les, sur le même '
+    'Wi-Fi, puis réessayez.',
   ),
   notEnoughSpace(
-    'L’appareil destinataire n’a pas assez d’espace libre. Libérez de la '
-    'place, puis réessayez.',
+    'Il n’y a plus assez de place sur l’appareil qui reçoit. Libérez-en un '
+    'peu, puis réessayez.',
   ),
   integrity(
-    'Le fichier reçu ne correspond pas à l’original et n’a pas été conservé. '
-    'Relancez le transfert.',
+    'Un fichier est arrivé abîmé, je ne l’ai pas gardé. Relancez l’envoi.',
   ),
-  accessDenied(
-    'KATCHI n’a pas pu lire ou enregistrer un fichier. Vérifiez les '
-    'autorisations, puis réessayez.',
-  ),
+  accessDenied('Je n’ai pas pu lire ou ranger un fichier. Essayez encore.'),
   sourceChanged(
-    'Un fichier a changé ou est devenu illisible pendant l’envoi. '
-    'Sélectionnez-le de nouveau.',
+    'Un fichier a changé pendant l’envoi. Choisissez-le de nouveau.',
   ),
   notPaired(
-    'L’autre appareil ne reconnaît plus celui-ci, par exemple après une '
-    'fermeture de KATCHI. Réessayez pour les associer de nouveau.',
+    'Votre proche ne vous reconnaît plus. Réessayez : un code à comparer '
+    's’affichera.',
   ),
-  busy('L’autre appareil est déjà occupé par un transfert. Réessayez bientôt.'),
+  busy('Votre proche a déjà un partage en cours. Essayez dans un instant.'),
   unreachable(
-    'Appareil injoignable. Vérifiez que la réception y est active et que les '
-    'deux appareils sont sur le même réseau.',
+    'Je ne trouve plus votre proche. Il doit être sur le même Wi-Fi, avec '
+    'KATCHI ouvert sur Recevoir.',
   ),
-  expired(
-    'Le transfert est resté arrêté trop longtemps, ou l’autre appareil a été '
-    'fermé. Recommencez l’envoi.',
-  ),
-  invalidRequest(
-    'La liste des fichiers contient un nom qui ne peut pas être reçu.',
-  ),
-  unknown('Le transfert n’a pas pu aboutir. Réessayez.');
+  expired('L’arrêt a duré trop longtemps. Recommencez l’envoi.'),
+  invalidRequest('Un fichier porte un nom que l’autre appareil refuse.'),
+  unknown('Quelque chose a coincé. Essayez encore.');
 
   const TransferFailure(this.message);
 

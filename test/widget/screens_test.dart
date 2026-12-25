@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/core/models/device.dart';
+import 'package:katchi/core/sounds.dart';
 import 'package:katchi/design_system/design_system.dart';
-import 'package:katchi/features/send/drop_zone.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test_app.dart';
@@ -31,14 +31,25 @@ void main() {
     expect(label.style!.color, KatchiColors.night);
   });
 
-  testWidgets('Continuer reste désactivé sans fichier réel', (tester) async {
+  testWidgets('l’accueil dit ce que fait KATCHI, sans autre salut', (
+    tester,
+  ) async {
+    await pumpKatchi(tester, size: phone);
+    expect(
+      find.text('Envoyez et recevez vos fichiers en toute simplicité'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Bonjour'), findsNothing);
+    expect(find.textContaining('souhaitez-vous'), findsNothing);
+  });
+
+  testWidgets('rien ne part sans fichier choisi', (tester) async {
     await pumpKatchi(tester, size: phone);
     await tester.tap(find.byType(ActionCard).at(0));
     await tester.pumpAndSettle();
-    expect(find.text('Aucun fichier sélectionné'), findsOneWidget);
     final button = tester.widget<FilledButton>(
       find.ancestor(
-        of: find.text('Continuer'),
+        of: find.text('Choisissez d’abord un fichier'),
         matching: find.bySubtype<FilledButton>(),
       ),
     );
@@ -49,25 +60,45 @@ void main() {
     tester,
   ) async {
     for (final (platform, size, folder, drop) in [
-      (DevicePlatform.android, phone, 'Dossier', false),
-      (DevicePlatform.ios, phone, null, false),
-      (DevicePlatform.macos, desktop, 'Ajouter un dossier', true),
-      (DevicePlatform.windows, desktop, 'Ajouter un dossier', true),
+      (DevicePlatform.android, phone, true, false),
+      (DevicePlatform.ios, phone, false, false),
+      (DevicePlatform.macos, desktop, true, true),
+      (DevicePlatform.windows, desktop, true, true),
     ]) {
       await pumpKatchi(tester, size: size, platform: platform);
       await tester.tap(find.byType(ActionCard).at(0));
       await settle(tester);
       expect(
-        find.textContaining(RegExp('^(Dossier|Ajouter un dossier)\$')),
-        folder == null ? findsNothing : findsOneWidget,
+        find.text('Dossiers'),
+        folder ? findsOneWidget : findsNothing,
         reason: '$platform',
       );
       expect(
-        find.byType(DropZone),
+        find.textContaining('glissez-les'),
         drop ? findsOneWidget : findsNothing,
         reason: '$platform',
       );
       await tester.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('sons et écran sombre se règlent', (tester) async {
+    final sounds = FakeSounds();
+    await pumpKatchi(tester, size: phone, sounds: sounds);
+    await tester.tap(find.text('Réglages'));
+    await settle(tester);
+    expect(sounds.played, [KatchiSound.tap]);
+    await tester.tap(find.text('Écran sombre'));
+    await settle(tester);
+    expect(
+      tester.element(find.text('Écran sombre')).palette.page,
+      KatchiPalette.night.page,
+    );
+    await tester.tap(find.text('Sons'));
+    await settle(tester);
+    sounds.played.clear();
+    await tester.tap(find.text('Transferts'));
+    await settle(tester);
+    expect(sounds.played, isEmpty);
   });
 }

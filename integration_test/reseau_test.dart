@@ -461,16 +461,14 @@ void main() {
 
   testWidgets('l’application affiche un vrai QR Code', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: KatchiApp()));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Recevoir').first);
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Activer la réception'));
-    await tester.tap(find.text('Activer la réception'));
+    await tester.pump(const Duration(seconds: 1));
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 250));
       if (find.byType(PrettyQrView).evaluate().isNotEmpty) break;
     }
     expect(find.byType(PrettyQrView), findsOneWidget);
-    expect(find.textContaining('Port '), findsOneWidget);
+    expect(find.text('Prêt à recevoir'), findsOneWidget);
   });
 }

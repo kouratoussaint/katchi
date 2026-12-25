@@ -230,7 +230,7 @@ class TransferController extends Notifier<TransfersState> {
           );
           _notify(
             KatchiNotification.request,
-            '${sender.name} veut vous envoyer des fichiers',
+            '${sender.name} vous envoie des fichiers',
             '${formatBytes(current.totalBytes)}. Ouvrez KATCHI pour répondre '
                 'dans les 2 minutes.',
           );
@@ -334,11 +334,11 @@ class TransferController extends Notifier<TransfersState> {
         shown = step;
         unawaited(
           background.progress(percent, switch (update.status) {
-            TransferStatus.waitingForApproval => 'En attente de l’accord',
+            TransferStatus.waitingForApproval => 'J’attends sa réponse',
             TransferStatus.running => '$percent %',
             TransferStatus.paused => 'En pause, $percent %',
-            TransferStatus.interrupted => 'Connexion perdue, $percent %',
-            TransferStatus.verifying => 'Vérification',
+            TransferStatus.interrupted => 'Ça va reprendre, $percent %',
+            TransferStatus.verifying => 'Je vérifie que tout est là',
           }),
         );
       }
@@ -353,8 +353,8 @@ class TransferController extends Notifier<TransfersState> {
       if (update.status == TransferStatus.interrupted && !isInterrupted) {
         _notify(
           KatchiNotification.result,
-          'Connexion perdue avec ${peer.name}',
-          'Le transfert reprendra seul si elle revient dans les 10 minutes.',
+          'Je ne vois plus ${peer.name}',
+          'Le partage reprendra tout seul s’il revient dans les 10 minutes.',
         );
       }
       final entry = entries[update.fileIndex];
@@ -423,10 +423,13 @@ class TransferController extends Notifier<TransfersState> {
     _notify(
       KatchiNotification.result,
       switch (stopped.outcome) {
-        TransferOutcome.completed => 'Transfert terminé',
-        TransferOutcome.cancelled => 'Transfert annulé',
-        TransferOutcome.refused => 'Demande refusée',
-        TransferOutcome.failed => 'Échec du transfert',
+        TransferOutcome.completed =>
+          direction == TransferDirection.send
+              ? 'Tout est envoyé'
+              : 'Tout est arrivé',
+        TransferOutcome.cancelled => 'Partage arrêté',
+        TransferOutcome.refused => 'Envoi refusé',
+        TransferOutcome.failed => 'Le partage n’a pas abouti',
       },
       '${peer.name}, ${formatFileCount(record.fileCount)}, '
       '${formatBytes(totalBytes)}',
@@ -451,6 +454,18 @@ final activeTransferProvider = Provider<ActiveTransfer?>(
 /// Dernier transfert achevé depuis l'ouverture de l'application.
 final lastResultProvider = Provider<TransferRecord?>(
   (ref) => ref.watch(transferControllerProvider.select((s) => s.last)),
+);
+
+/// Résultat déjà vu : « Transferts » montre alors la liste des partages.
+class SeenResult extends Notifier<TransferRecord?> {
+  @override
+  TransferRecord? build() => null;
+
+  void dismiss() => state = ref.read(lastResultProvider);
+}
+
+final seenResultProvider = NotifierProvider<SeenResult, TransferRecord?>(
+  SeenResult.new,
 );
 
 final incomingRequestsProvider = Provider<List<IncomingRequest>>(

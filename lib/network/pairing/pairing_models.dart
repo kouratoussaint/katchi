@@ -40,25 +40,19 @@ class PairedDevice {
 
 enum PairingFailure {
   unreachable(
-    'Appareil injoignable. Vérifiez que les deux appareils sont sur le même '
-    'réseau et que la réception est active sur l’autre.',
+    'Je n’arrive pas à joindre cet appareil. Il doit être sur le même Wi-Fi, '
+    'avec KATCHI ouvert sur Recevoir.',
   ),
-  invalidQr('Ce QR Code n’a pas été créé par KATCHI.'),
-  qrExpired(
-    'Ce QR Code a expiré ou a déjà servi. Affichez-en un nouveau sur l’autre '
-    'appareil.',
-  ),
+  invalidQr('Ce code ne vient pas de KATCHI.'),
+  qrExpired('Ce code a déjà servi. Scannez celui affiché maintenant.'),
   wrongIdentity(
-    'L’appareil joint n’est pas celui du QR Code. L’association est arrêtée '
-    'par sécurité.',
+    'Ce n’est pas l’appareil qui affichait ce code. J’ai tout arrêté, par '
+    'prudence.',
   ),
-  refused('L’association a été refusée ou les codes étaient différents.'),
-  busy('L’autre appareil répond déjà à une demande. Réessayez bientôt.'),
-  incompatible(
-    'Les deux appareils n’ont pas la même version de KATCHI. Mettez-les à '
-    'jour.',
-  ),
-  interrupted('La connexion a été interrompue. Réessayez.');
+  refused('Les codes étaient différents, ou la réponse a été non.'),
+  busy('Votre proche répond déjà à quelqu’un. Essayez dans un instant.'),
+  incompatible('Mettez KATCHI à jour sur les deux appareils, puis réessayez.'),
+  interrupted('La liaison s’est coupée. Essayez encore.');
 
   const PairingFailure(this.message);
 

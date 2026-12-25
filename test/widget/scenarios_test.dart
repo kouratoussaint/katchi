@@ -22,6 +22,7 @@ void main() {
             size: size,
             textScale: scale,
             overrides: scenario.allOverrides,
+            media: scenario.media,
           );
           expect(tester.takeException(), isNull);
           expect(find.textContaining('pas encore disponible'), findsNothing);
@@ -35,6 +36,7 @@ void main() {
             tester,
             size: size,
             overrides: scenario.allOverrides,
+            media: scenario.media,
           );
           await expectLater(tester, meetsGuideline(textContrastGuideline));
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
@@ -45,53 +47,69 @@ void main() {
     });
   }
 
-  testWidgets('envoi : cocher, filtrer et continuer', (tester) async {
-    final toggled = <String>[];
+  testWidgets('envoi : choisir, changer d’onglet et continuer', (tester) async {
+    final calls = <String>[];
     await pumpKatchi(
       tester,
       size: phone,
       overrides: scenario('envoi').withSend(
         SendActions(
-          addFiles: () {},
-          addFolder: () {},
-          toggle: (item) => toggled.add(item.name),
-          remove: (_) {},
-          sendTo: (_) {},
+          add: (tab) => calls.add('ajouter ${tab.label}'),
+          toggle: (item) => calls.add(item.name),
+          sendTo: (device) => calls.add('envoyer à ${device.name}'),
         ),
       ),
     );
-    await tester.tap(find.text('Rapport.pdf'));
-    expect(toggled, ['Rapport.pdf']);
-    await tester.tap(find.text('Vidéos'));
+    await tester.tap(find.bySemanticsLabel(RegExp('^IMG_20261220')));
+    await tester.tap(find.text('Choisir des photos'));
+    expect(calls, ['IMG_20261220.jpg', 'ajouter Photos']);
+    await tester.ensureVisible(find.text('Documents'));
+    await tester.tap(find.text('Documents'));
     await settle(tester);
-    expect(find.text('Vidéo_vacances.mp4'), findsOneWidget);
-    expect(find.text('Rapport.pdf'), findsNothing);
-    await tester.tap(find.text('Continuer'));
+    expect(find.text('Rapport.pdf'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^IMG_')), findsNothing);
+    await tester.tap(find.text('Envoyer 3 éléments'));
     await settle(tester);
-    expect(find.text('Choisir un appareil'), findsOneWidget);
+    expect(find.text('À qui l’envoyer\u00A0?'), findsOneWidget);
   });
 
-  testWidgets('ordinateur : décocher et retirer un fichier', (tester) async {
+  testWidgets('le destinataire se choisit d’un geste', (tester) async {
     final calls = <String>[];
+    for (final (_, size, scale) in formats) {
+      calls.clear();
+      await pumpKatchi(
+        tester,
+        size: size,
+        textScale: scale,
+        overrides: scenario('destinataire').withSend(
+          SendActions(
+            add: (_) {},
+            toggle: (_) {},
+            sendTo: (device) => calls.add(device.name),
+          ),
+        ),
+      );
+      final peer = find.bySemanticsLabel(RegExp('^Envoyer à iPhone de Jo'));
+      await tester.ensureVisible(peer);
+      await tester.tap(peer);
+      expect(calls, ['iPhone de Jo'], reason: '$size');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('photos du téléphone : l’accord, puis la grille', (tester) async {
     await pumpKatchi(
       tester,
-      size: desktop,
-      overrides: scenario('envoi').withSend(
-        SendActions(
-          addFiles: () {},
-          addFolder: () {},
-          toggle: (item) => calls.add('cocher ${item.name}'),
-          remove: (item) => calls.add('retirer ${item.name}'),
-          sendTo: (_) {},
-        ),
-      ),
+      size: phone,
+      overrides: scenario('photos-accord').allOverrides,
+      media: scenario('photos-accord').media,
     );
-    await tester.tap(find.byType(Checkbox).first);
-    await tester.tap(find.byTooltip('Retirer Projets'));
-    expect(calls, ['cocher Cours', 'retirer Projets']);
+    await tester.tap(find.text('Afficher vos photos'));
+    await settle(tester);
+    expect(find.bySemanticsLabel(RegExp('^IMG_0.jpg')), findsOneWidget);
   });
 
-  testWidgets('annuler un transfert demande confirmation', (tester) async {
+  testWidgets('arrêter un partage demande confirmation', (tester) async {
     var cancelled = 0;
     await pumpKatchi(
       tester,
@@ -101,17 +119,17 @@ void main() {
     );
     expect(find.text('Pause'), findsNothing, reason: 'pause non fournie');
     Future<void> openDialog() async {
-      await tester.ensureVisible(find.text('Annuler'));
-      await tester.tap(find.text('Annuler'));
+      await tester.ensureVisible(find.text('Arrêter'));
+      await tester.tap(find.text('Arrêter'));
       await settle(tester);
     }
 
     await openDialog();
-    await tester.tap(find.text('Poursuivre'));
+    await tester.tap(find.text('Continuer'));
     await settle(tester);
     expect(cancelled, 0);
     await openDialog();
-    await tester.tap(find.text('Annuler le transfert'));
+    await tester.tap(find.text('Arrêter').last);
     await settle(tester);
     expect(cancelled, 1);
   });
@@ -140,7 +158,6 @@ void main() {
     );
     await tester.tap(find.text('Envoyer').first);
     await settle(tester);
-    expect(tester.widget<Checkbox>(find.byType(Checkbox)).onChanged, isNull);
     for (final button in tester.widgetList<ButtonStyleButton>(
       find.bySubtype<FilledButton>(),
     )) {
@@ -150,12 +167,12 @@ void main() {
 
   testWidgets('navigation au clavier sur ordinateur', (tester) async {
     await pumpKatchi(tester, size: desktop);
-    // Les actions de l'accueil d'abord (4), puis la barre latérale.
-    for (var i = 0; i < 7; i++) {
+    // Les actions de l'accueil d'abord (7), puis la barre latérale.
+    for (var i = 0; i < 10; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     }
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await settle(tester);
-    expect(find.text('Recevoir des fichiers'), findsOneWidget);
+    expect(find.text('Besoin d’aide\u00A0?'), findsOneWidget);
   });
 }

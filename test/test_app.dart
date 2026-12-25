@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/app/app.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/services.dart';
+import 'package:katchi/core/sounds.dart';
 import 'package:katchi/storage/local_store.dart';
+import 'package:katchi/storage/media_library.dart';
 
 import 'network/fakes.dart';
 
@@ -28,6 +30,8 @@ Future<void> pumpKatchi(
   double textScale = 1,
   DevicePlatform platform = DevicePlatform.android,
   List<Override> overrides = const [],
+  MediaLibrary? media,
+  FakeSounds? sounds,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -47,6 +51,8 @@ Future<void> pumpKatchi(
         bluetoothDiscoveryProvider.overrideWithValue(FakeBluetooth()),
         transferBackgroundProvider.overrideWithValue(FakeBackground()),
         notificationsProvider.overrideWithValue(FakeNotifications()),
+        soundPlayerProvider.overrideWithValue(sounds ?? FakeSounds()),
+        mediaLibraryProvider.overrideWithValue(media),
         systemDeviceNameProvider.overrideWith((_) => 'Téléphone de test'),
         ...overrides,
       ],
@@ -76,4 +82,12 @@ Future<void> loadFonts() async {
     }
     await loader.load();
   }
+}
+
+/// Retient les sons demandés au lieu de les jouer.
+class FakeSounds implements SoundPlayer {
+  final played = <KatchiSound>[];
+
+  @override
+  void play(KatchiSound sound) => played.add(sound);
 }

@@ -1,13 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../design_system/design_system.dart';
 import '../features/devices/devices_page.dart';
-import '../features/devices/trusted_devices_page.dart';
 import '../features/home/home_page.dart';
 import '../features/pairing/scan_page.dart';
-import '../features/receive/incoming_requests_page.dart';
+import '../features/receive/help_page.dart';
 import '../features/receive/receive_page.dart';
-import '../features/receive/without_wifi_page.dart';
 import '../features/send/recipient_page.dart';
 import '../features/send/send_page.dart';
 import '../features/settings/settings_page.dart';
@@ -17,10 +17,11 @@ import 'destinations.dart';
 
 abstract final class AppRoutes {
   static const recipient = '/envoyer/destinataire';
+  static const sendScanner = '/envoyer/scanner';
+  static const sendHelp = '/envoyer/aide';
+  static const receiveHelp = '/recevoir/aide';
   static const scanner = '/appareils/scanner';
-  static const incomingRequests = '/recevoir/demandes';
-  static const withoutWifi = '/recevoir/sans-wifi';
-  static const trustedDevices = '/reglages/appareils-de-confiance';
+  static const devicesHelp = '/appareils/aide';
 }
 
 /// Le catalogue d'états s'en sert pour ouvrir un écran précis.
@@ -32,8 +33,10 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: ref.watch(initialLocationProvider),
     routes: [
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (context, state, shell) => AppShell(shell: shell),
+        navigatorContainerBuilder: (context, shell, children) =>
+            SweepSwitcher(index: shell.currentIndex, children: children),
         branches: [
           for (final destination in AppDestination.values)
             StatefulShellBranch(routes: [_routeFor(destination)]),
@@ -45,6 +48,31 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
+/// Sous-page, ouverte et refermée par le même balayage que les sections.
+GoRoute _sub(String path, Widget page) => GoRoute(
+  path: path,
+  pageBuilder: (context, state) => CustomTransitionPage(
+    key: state.pageKey,
+    transitionDuration: const Duration(milliseconds: 420),
+    reverseTransitionDuration: const Duration(milliseconds: 320),
+    transitionsBuilder: (context, animation, _, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child;
+      return AnimatedBuilder(
+        animation: animation,
+        child: child,
+        builder: (context, child) => ClipPath(
+          clipper: animation.isCompleted
+              ? null
+              : SweepClipper(Curves.easeInOutCubic.transform(animation.value)),
+          clipBehavior: animation.isCompleted ? Clip.none : Clip.antiAlias,
+          child: child,
+        ),
+      );
+    },
+    child: page,
+  ),
+);
+
 GoRoute _routeFor(AppDestination destination) => switch (destination) {
   AppDestination.home => GoRoute(
     path: destination.path,
@@ -54,25 +82,15 @@ GoRoute _routeFor(AppDestination destination) => switch (destination) {
     path: destination.path,
     builder: (context, state) => const SendPage(),
     routes: [
-      GoRoute(
-        path: 'destinataire',
-        builder: (context, state) => const RecipientPage(),
-      ),
+      _sub('destinataire', const RecipientPage()),
+      _sub('scanner', const ScanPage(toSend: true)),
+      _sub('aide', const HelpPage(from: AppRoutes.recipient)),
     ],
   ),
   AppDestination.receive => GoRoute(
     path: destination.path,
     builder: (context, state) => const ReceivePage(),
-    routes: [
-      GoRoute(
-        path: 'demandes',
-        builder: (context, state) => const IncomingRequestsPage(),
-      ),
-      GoRoute(
-        path: 'sans-wifi',
-        builder: (context, state) => const WithoutWifiPage(),
-      ),
-    ],
+    routes: [_sub('aide', HelpPage(from: destination.path))],
   ),
   AppDestination.transfers => GoRoute(
     path: destination.path,
@@ -82,17 +100,12 @@ GoRoute _routeFor(AppDestination destination) => switch (destination) {
     path: destination.path,
     builder: (context, state) => const DevicesPage(),
     routes: [
-      GoRoute(path: 'scanner', builder: (context, state) => const ScanPage()),
+      _sub('scanner', const ScanPage()),
+      _sub('aide', HelpPage(from: destination.path)),
     ],
   ),
   AppDestination.settings => GoRoute(
     path: destination.path,
     builder: (context, state) => const SettingsPage(),
-    routes: [
-      GoRoute(
-        path: 'appareils-de-confiance',
-        builder: (context, state) => const TrustedDevicesPage(),
-      ),
-    ],
   ),
 };

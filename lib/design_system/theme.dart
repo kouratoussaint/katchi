@@ -2,21 +2,26 @@ import 'package:material_ui/material_ui.dart';
 
 import 'colors.dart';
 import 'layout.dart';
+import 'palette.dart';
 
-/// Thème clair officiel : Poppins pour les titres, Inter pour les textes.
-ThemeData buildKatchiTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: KatchiColors.blue).copyWith(
-    primary: KatchiColors.blue,
-    onPrimary: KatchiColors.white,
-    secondary: KatchiColors.orange,
-    // Bleu nuit et non blanc sur l'orange : contraste 6,8:1 au lieu de 2,4:1.
-    onSecondary: KatchiColors.night,
-    surface: KatchiColors.white,
-    onSurface: KatchiColors.night,
-    onSurfaceVariant: KatchiColors.nightMuted,
-    error: KatchiColors.danger,
-    onError: KatchiColors.white,
-  );
+/// Thème officiel : Poppins pour les titres, Inter pour les textes.
+ThemeData buildKatchiTheme([KatchiPalette palette = KatchiPalette.light]) {
+  final p = palette;
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: KatchiColors.blue,
+        brightness: p.dark ? Brightness.dark : Brightness.light,
+      ).copyWith(
+        primary: p.button,
+        onPrimary: p.onButton,
+        secondary: KatchiColors.orange,
+        // Bleu nuit et non blanc sur l'orange : contraste 6,8:1.
+        onSecondary: KatchiColors.night,
+        surface: p.page,
+        onSurface: p.ink,
+        onSurfaceVariant: p.soft,
+        error: p.danger,
+      );
 
   TextStyle title(double size, FontWeight weight) => TextStyle(
     fontFamily: 'Poppins',
@@ -24,27 +29,28 @@ ThemeData buildKatchiTheme() {
     fontWeight: weight,
     height: 1.25,
     letterSpacing: 0,
-    color: KatchiColors.night,
+    color: p.ink,
   );
   TextStyle text(double size, {FontWeight weight = FontWeight.w400}) =>
       TextStyle(
         fontFamily: 'Inter',
         fontSize: size,
         fontWeight: weight,
-        height: 1.45,
+        height: 1.4,
         letterSpacing: 0,
-        color: KatchiColors.night,
+        color: p.ink,
       );
 
   final textTheme = TextTheme(
-    headlineMedium: title(28, FontWeight.w700),
-    headlineSmall: title(22, FontWeight.w700),
+    headlineMedium: title(24, FontWeight.w600),
+    headlineSmall: title(20, FontWeight.w600),
     titleLarge: title(18, FontWeight.w600),
-    titleMedium: title(16, FontWeight.w600),
-    titleSmall: title(14, FontWeight.w600),
-    bodyLarge: text(15),
-    bodyMedium: text(14),
-    bodySmall: text(13),
+    titleMedium: title(15, FontWeight.w600),
+    titleSmall: text(14, weight: FontWeight.w500).copyWith(height: 20 / 14),
+    bodyLarge: text(15, weight: FontWeight.w500),
+    bodyMedium: text(14).copyWith(height: 20 / 14),
+    // Hauteurs paires : centré dans une ligne, le texte reste net.
+    bodySmall: text(13, weight: FontWeight.w500).copyWith(height: 18 / 13),
     labelLarge: title(15, FontWeight.w600),
     labelMedium: text(12, weight: FontWeight.w500),
     labelSmall: text(11, weight: FontWeight.w500),
@@ -53,7 +59,7 @@ ThemeData buildKatchiTheme() {
   // Repère visible pour la navigation au clavier.
   final focusSide = WidgetStateProperty.resolveWith<BorderSide?>(
     (states) => states.contains(WidgetState.focused)
-        ? const BorderSide(color: KatchiColors.night, width: 2.5)
+        ? BorderSide(color: p.ink, width: 2.5)
         : null,
   );
 
@@ -61,9 +67,11 @@ ThemeData buildKatchiTheme() {
     colorScheme: scheme,
     fontFamily: 'Inter',
     textTheme: textTheme,
-    scaffoldBackgroundColor: KatchiColors.background,
+    extensions: [p],
+    scaffoldBackgroundColor: p.page,
+    iconTheme: IconThemeData(color: p.ink),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: KatchiColors.white,
+      backgroundColor: p.page,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       height: 68,
@@ -71,9 +79,7 @@ ThemeData buildKatchiTheme() {
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
           size: 24,
-          color: states.contains(WidgetState.selected)
-              ? KatchiColors.blue
-              : KatchiColors.nightMuted,
+          color: states.contains(WidgetState.selected) ? p.accent : p.soft,
         ),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -81,61 +87,52 @@ ThemeData buildKatchiTheme() {
         return text(
           12,
           weight: selected ? FontWeight.w600 : FontWeight.w500,
-        ).copyWith(
-          color: selected ? KatchiColors.blue : KatchiColors.nightMuted,
-        );
+        ).copyWith(color: selected ? p.accent : p.soft);
       }),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(48, 50),
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+        backgroundColor: p.button,
+        foregroundColor: p.onButton,
+        disabledBackgroundColor: p.tint,
+        disabledForegroundColor: p.soft,
         shape: const RoundedRectangleBorder(borderRadius: KatchiRadius.small),
         textStyle: textTheme.labelLarge,
       ).copyWith(side: focusSide),
     ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style:
-          OutlinedButton.styleFrom(
-            minimumSize: const Size(48, 50),
-            padding: const EdgeInsets.symmetric(horizontal: 22),
-            shape: const RoundedRectangleBorder(
-              borderRadius: KatchiRadius.small,
-            ),
-            textStyle: textTheme.labelLarge,
-          ).copyWith(
-            side: WidgetStateProperty.resolveWith(
-              (states) =>
-                  focusSide.resolve(states) ??
-                  const BorderSide(color: Color(0x590755D9)),
-            ),
-          ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: p.accent,
+        minimumSize: const Size(48, 48),
+        textStyle: textTheme.titleSmall,
+      ).copyWith(side: focusSide),
     ),
-    checkboxTheme: CheckboxThemeData(
-      side: const BorderSide(color: KatchiColors.nightMuted, width: 1.5),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(5)),
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? KatchiColors.blue
+            : p.dark
+            ? const Color(0xFF5A6DA3)
+            : const Color(0xFF7D8DB5),
       ),
+      thumbColor: const WidgetStatePropertyAll(KatchiColors.white),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: KatchiColors.white,
-      shape: const RoundedRectangleBorder(borderRadius: KatchiRadius.large),
-      titleTextStyle: textTheme.titleLarge,
-      contentTextStyle: textTheme.bodyLarge,
-    ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: KatchiColors.blue,
-      linearTrackColor: Color(0x260755D9),
-      linearMinHeight: 8,
-      borderRadius: BorderRadius.all(Radius.circular(8)),
-    ),
-    tabBarTheme: TabBarThemeData(
-      labelColor: KatchiColors.blue,
-      unselectedLabelColor: KatchiColors.nightMuted,
-      indicatorColor: KatchiColors.blue,
-      dividerColor: KatchiColors.border,
-      labelStyle: textTheme.titleSmall,
-      unselectedLabelStyle: textTheme.titleSmall,
+    inputDecorationTheme: InputDecorationThemeData(
+      filled: true,
+      fillColor: p.tint,
+      border: const OutlineInputBorder(
+        borderRadius: KatchiRadius.small,
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: KatchiRadius.small,
+        borderSide: BorderSide(color: p.accent, width: 2),
+      ),
+      helperStyle: textTheme.bodySmall?.copyWith(color: p.soft),
+      hintStyle: textTheme.bodyLarge?.copyWith(color: p.soft),
     ),
   );
 }

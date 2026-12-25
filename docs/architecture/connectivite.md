@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | Même Wi-Fi (mDNS) | Oui | Oui | Oui | Oui |
 | QR Code : afficher / scanner | Oui / Oui | Oui / Oui | Oui / Non | Oui / Non |
-| Adresse saisie | Oui | Oui | Oui | Oui |
+| Code de secours | Oui | Oui | Oui | Oui |
 | Bluetooth, facultatif | Oui | Oui | Oui | Oui |
 | Créer un point d'accès dans KATCHI | Android 8 et plus | Non | Non | Non |
 | Rejoindre un point d'accès par QR Code | Android 10 et plus | Non | Non | Non |
@@ -22,7 +22,7 @@
 
 ## Bluetooth
 
-Éteint par défaut, à activer dans Réglages. L'appareil qui reçoit publie une fiche lisible : nom, type, adresses locales, port. Rien de plus que l'annonce Wi-Fi. Un appareil lu par Bluetooth n'est dit « Disponible » qu'après une connexion TLS réussie. Sinon, il figure à part, sous « Proches, sur un autre réseau ». Aucun fichier ne passe par Bluetooth.
+Éteint par défaut, à activer dans Réglages. L'appareil qui reçoit publie une fiche lisible : nom, type, adresses locales, port. Rien de plus que l'annonce Wi-Fi. Un appareil lu par Bluetooth n'est proposé qu'après une connexion TLS réussie. Sinon, Tchi signale qu'il est proche mais sur un autre Wi-Fi. Aucun fichier ne passe par Bluetooth.
 
 ## Pendant un transfert
 

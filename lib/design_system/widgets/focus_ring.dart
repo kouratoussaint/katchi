@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../colors.dart';
+import '../palette.dart';
 
 /// Entoure un élément lorsqu'il est atteint au clavier.
 class FocusRing extends StatefulWidget {
@@ -30,7 +30,7 @@ class _FocusRingState extends State<FocusRing> {
         decoration: BoxDecoration(
           borderRadius: widget.borderRadius,
           border: visible
-              ? Border.all(color: KatchiColors.night, width: 3)
+              ? Border.all(color: context.palette.ink, width: 3)
               : null,
         ),
         child: widget.child,

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/app/destinations.dart';
+import 'package:katchi/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test_app.dart';
@@ -17,7 +18,6 @@ void main() {
     await tester.tap(target);
     await tester.pumpAndSettle();
     expect(find.textContaining(_mockupData), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byType(LinearProgressIndicator), findsNothing);
   }
 
@@ -34,32 +34,31 @@ void main() {
       'Transferts',
       'Réglages',
     ]);
-    expect(find.text('Trouver un appareil'), findsOneWidget);
+    expect(find.text('Derniers partages'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Envoyer'));
-    expect(find.text('Aucun fichier sélectionné'), findsOneWidget);
+    expect(find.text('Que voulez-vous envoyer\u00A0?'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Recevoir'));
-    expect(find.text('Réception inactive'), findsOneWidget);
-    await tapAndCheck(tester, find.text('Demandes entrantes'));
-    expect(find.textContaining('accepter chaque demande'), findsOneWidget);
+    expect(find.textContaining('Pas de Wi-Fi ici'), findsOneWidget);
+    await tapAndCheck(tester, find.text('Besoin d’aide\u00A0?'));
+    expect(find.text('Votre code de secours'), findsOneWidget);
     await tapAndCheck(tester, find.byTooltip('Retour'));
-    expect(find.text('Réception inactive'), findsOneWidget);
+    expect(find.text('Votre code de secours'), findsNothing);
 
     await tapAndCheck(tester, tab('Transferts'));
-    expect(find.text('Aucun transfert en cours'), findsOneWidget);
-    await tapAndCheck(tester, find.text('Terminés'));
-    expect(find.text('Aucun transfert terminé'), findsOneWidget);
-    await tapAndCheck(tester, find.text('Historique'));
-    expect(find.text('Historique vide'), findsOneWidget);
+    expect(find.text('Rien ici pour l’instant'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Réglages'));
-    await tapAndCheck(tester, find.text('Appareils de confiance'));
-    expect(find.text('Aucun appareil de confiance'), findsOneWidget);
+    expect(find.text('Personnes retenues'), findsOneWidget);
+    await tapAndCheck(tester, find.text('Appareils autour de vous'));
+    expect(find.text('Autour de vous'), findsOneWidget);
+    await tapAndCheck(tester, find.byTooltip('Retour'));
+    expect(find.text('Sons'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Accueil'));
-    await tapAndCheck(tester, find.text('Appareils à proximité'));
-    expect(find.byTooltip('Retour'), findsOneWidget);
+    await tapAndCheck(tester, find.text('Musique'));
+    expect(find.text('Choisir de la musique'), findsOneWidget);
   });
 
   testWidgets('ordinateur : barre latérale à six entrées', (tester) async {
@@ -68,36 +67,40 @@ void main() {
     for (final destination in AppDestination.values.reversed) {
       await tapAndCheck(tester, find.text(destination.label).first);
     }
-    expect(find.textContaining('Bienvenue sur KATCHI'), findsOneWidget);
+    expect(find.text('Derniers partages'), findsOneWidget);
   });
 
-  testWidgets('sans réseau, les actions l’expliquent', (tester) async {
-    await pumpKatchi(tester, size: phone);
-    await tester.ensureVisible(find.text('Rechercher'));
-    await tester.tap(find.text('Rechercher'));
+  testWidgets('sans réseau, chaque écran l’explique', (tester) async {
+    await pumpKatchi(
+      tester,
+      size: phone,
+      overrides: [initialLocationProvider.overrideWithValue('/appareils')],
+    );
+    await tester.tap(find.text('Chercher'));
     await settle(tester);
-    expect(find.text('Aucun réseau local'), findsOneWidget);
+    expect(find.textContaining('Pas de Wi-Fi ici'), findsOneWidget);
     await tester.tap(find.text('Recevoir').last);
     await settle(tester);
-    await tester.tap(find.text('Activer la réception'));
+    expect(find.textContaining('Pas de Wi-Fi ici'), findsOneWidget);
+    await tester.tap(find.text('Besoin d’aide\u00A0?'));
     await settle(tester);
-    expect(find.text('Aucun réseau local'), findsOneWidget);
-    expect(find.textContaining('Port '), findsNothing);
+    expect(find.textContaining('Il s’affichera ici'), findsOneWidget);
   });
 
-  testWidgets('saisie d’adresse : Internet est refusé', (tester) async {
-    await pumpKatchi(tester, size: phone);
-    await tester.ensureVisible(find.text('Appareils à proximité'));
-    await tester.tap(find.text('Appareils à proximité'));
+  testWidgets('code de secours : Internet est refusé', (tester) async {
+    await pumpKatchi(
+      tester,
+      size: phone,
+      overrides: [initialLocationProvider.overrideWithValue('/appareils/aide')],
+    );
+    await tester.tap(find.text('Taper son code'));
     await settle(tester);
-    await tester.ensureVisible(find.text('Saisir une adresse'));
-    await tester.tap(find.text('Saisir une adresse'));
-    await settle(tester);
-    await tester.enterText(find.byType(TextFormField).first, '8.8.8.8');
-    await tester.enterText(find.byType(TextFormField).last, '443');
-    await tester.tap(find.text('Continuer').last);
-    await settle(tester);
-    expect(find.text('Adresse de réseau local attendue'), findsOneWidget);
+    for (final wrong in ['8.8.8.8:443', 'ABCDE FGHJK', '']) {
+      await tester.enterText(find.byType(TextField), wrong);
+      await tester.tap(find.text('Continuer'));
+      await settle(tester);
+      expect(find.textContaining('Ce code n’est pas bon'), findsOneWidget);
+    }
   });
 
   testWidgets('le retour système ramène à l’accueil', (tester) async {
@@ -105,7 +108,7 @@ void main() {
     await tapAndCheck(tester, find.text('Réglages'));
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.textContaining('Bonjour'), findsOneWidget);
+    expect(find.text('Derniers partages'), findsOneWidget);
   });
 
   for (final (name, size, scale) in formats) {

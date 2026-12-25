@@ -1,12 +1,17 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
+import '../../core/models/file_item.dart';
 import '../../core/models/transfer.dart';
+import '../../core/services.dart';
 import '../../design_system/design_system.dart';
+import '../devices/local_device.dart';
+import '../send/file_thumb.dart';
 import 'transfers_state.dart';
 
-/// Transfert en cours : anneau sur mobile, barre sur ordinateur.
-class ActiveTransferView extends StatelessWidget {
+/// Partage en cours. Tout ce qui est affiché vient des mesures du transfert.
+class ActiveTransferView extends ConsumerWidget {
   const ActiveTransferView({
     super.key,
     required this.transfer,
@@ -18,183 +23,284 @@ class ActiveTransferView extends StatelessWidget {
 
   bool get _sending => transfer.direction == TransferDirection.send;
 
-  String get _statusLabel => switch (transfer.status) {
-    TransferStatus.waitingForApproval =>
-      'En attente de l’accord de ${transfer.peer.name}',
-    TransferStatus.running =>
-      'Transfert ${_sending ? 'vers' : 'depuis'} : ${transfer.peer.name}',
-    TransferStatus.paused => 'Transfert en pause',
-    TransferStatus.interrupted => 'Connexion perdue, reprise automatique…',
-    TransferStatus.verifying => 'Vérification des fichiers',
-  };
-
-  Future<void> _cancel(BuildContext context, TransferActions actions) async {
+  Future<void> _stop(BuildContext context, TransferActions actions) async {
     final confirmed = await confirmAction(
       context,
-      title: 'Annuler le transfert ?',
-      message:
-          'Les fichiers incomplets seront supprimés de l’appareil '
-          'destinataire.',
-      confirmLabel: 'Annuler le transfert',
-      cancelLabel: 'Poursuivre',
+      title: 'Arrêter le partage\u00A0?',
+      message: 'Les fichiers pas encore finis ne seront pas gardés.',
+      confirmLabel: 'Arrêter',
+      cancelLabel: 'Continuer',
     );
     if (confirmed) actions.cancel();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final wide = context.isWide;
-    final waiting = transfer.status == TransferStatus.waitingForApproval;
-    final running = transfer.status == TransferStatus.running;
-    final actions = this.actions;
-    final item = transfer.currentItem;
-
-    final here = switch (Theme.of(context).platform) {
-      TargetPlatform.android || TargetPlatform.iOS => Icons.smartphone_rounded,
-      _ => Icons.laptop_rounded,
-    };
-    final peer = deviceIcon(transfer.peer.platform);
-
-    final stats = [
-      StatCard(
-        icon: Icons.bolt_rounded,
-        color: KatchiColors.orange,
-        value: running
-            ? switch (transfer.bytesPerSecond) {
-                null => 'Calcul…',
-                final speed => formatSpeed(speed),
-              }
-            : '–',
-        label: 'Vitesse',
-      ),
-      StatCard(
-        icon: Icons.schedule_rounded,
-        value: running
-            ? switch (transfer.remaining) {
-                null => 'Calcul…',
-                final remaining => formatDuration(remaining),
-              }
-            : '–',
-        label: 'Temps restant',
-      ),
-      if (wide)
-        StatCard(
-          icon: Icons.file_copy_outlined,
-          value: '${transfer.items.length}',
-          label: transfer.items.length < 2 ? 'Élément' : 'Éléments',
-        ),
+  /// Part reçue de chaque élément : ils partent l'un après l'autre.
+  List<double> _shares() {
+    var before = 0;
+    return [
+      for (final item in transfer.items)
+        () {
+          final done = transfer.transferredBytes - before;
+          before += item.bytes;
+          if (item.bytes == 0) return done > 0 ? 1.0 : 0.0;
+          return (done / item.bytes).clamp(0.0, 1.0);
+        }(),
     ];
+  }
 
-    final primary = switch (transfer.status) {
-      TransferStatus.running when actions?.pause != null => TintedButton(
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
+    final textTheme = Theme.of(context).textTheme;
+    final side = context.pageMargin;
+    final actions = this.actions;
+    final peer = transfer.peer;
+    final status = transfer.status;
+    final stop = SoftButton(
+      icon: Icons.close_rounded,
+      label: 'Arrêter',
+      onPressed: actions == null ? null : () => _stop(context, actions),
+    );
+
+    if (status == TransferStatus.waitingForApproval) {
+      return KatchiPage.fill(
+        title: 'Presque parti',
+        flood: KatchiPalette.send,
+        body: FillOrScroll(
+          padding: EdgeInsets.fromLTRB(side, 0, side, 16),
+          children: [
+            Expanded(
+              child: Moment(
+                pose: TchiPose.wait,
+                size: 168,
+                title: 'On demande à ${peer.name}…',
+                message:
+                    '${formatBytes(transfer.totalBytes)} à envoyer. Ça part '
+                    'dès que c’est accepté.',
+              ),
+            ),
+            Center(
+              child: MaxWidth(
+                420,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SoftButton(
+                    label: 'Annuler',
+                    onPressed: actions?.cancel,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final running = status == TransferStatus.running;
+    final verifying = status == TransferStatus.verifying;
+    final shares = _shares();
+    final finished = shares.where((share) => share >= 1).length;
+    final me = (
+      deviceIcon(ref.watch(devicePlatformProvider)),
+      ref.watch(deviceNameProvider) ?? 'Cet appareil',
+    );
+    final other = (deviceIcon(peer.platform), peer.name);
+    final color = _sending ? KatchiColors.blue : KatchiColors.orange;
+    final title = switch (status) {
+      TransferStatus.paused => 'En pause',
+      TransferStatus.interrupted => 'Ça va reprendre',
+      TransferStatus.verifying => 'Dernière vérification',
+      _ => _sending ? 'Envoi à ${peer.name}' : 'Réception de ${peer.name}',
+    };
+    final note = switch (status) {
+      TransferStatus.interrupted =>
+        'Je ne vois plus ${peer.name}. Gardez les deux appareils proches, '
+            'KATCHI ouvert : ça reprend tout seul pendant 10 minutes, sans rien '
+            'perdre.',
+      TransferStatus.verifying => 'Je regarde si tout est bien arrivé…',
+      _ => null,
+    };
+    final stats = [
+      Stat(
+        label: 'Vitesse',
+        value: switch (transfer.bytesPerSecond) {
+          final speed? when running => formatSpeed(speed),
+          _ => running ? '…' : '–',
+        },
+      ),
+      Stat(
+        label: 'Reste',
+        value: switch (transfer.remaining) {
+          final remaining? when running => formatDuration(remaining),
+          _ => running ? '…' : '–',
+        },
+      ),
+      Stat(label: 'Fichiers', value: '$finished sur ${shares.length}'),
+    ];
+    final primary = switch (status) {
+      TransferStatus.running when actions?.pause != null => SoftButton(
         icon: Icons.pause_rounded,
         label: 'Pause',
         onPressed: actions!.pause,
       ),
-      TransferStatus.paused when actions?.resume != null => TintedButton(
-        icon: Icons.play_arrow_rounded,
-        label: 'Reprendre',
+      TransferStatus.paused when actions?.resume != null => FilledButton.icon(
+        icon: const Icon(Icons.play_arrow_rounded, size: 21),
+        label: const Text('Reprendre'),
         onPressed: actions!.resume,
       ),
       _ => null,
     };
-    final cancel = TintedButton(
-      icon: Icons.close_rounded,
-      label: 'Annuler',
-      danger: true,
-      onPressed: actions == null ? null : () => _cancel(context, actions),
-    );
 
-    return Column(
-      children: [
-        TransferIllustration(
-          from: _sending ? here : peer,
-          to: _sending ? peer : here,
-        ),
-        const SizedBox(height: 18),
-        if (waiting)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
-            child: SizedBox.square(
-              dimension: 48,
-              child: CircularProgressIndicator(semanticsLabel: 'En attente'),
-            ),
-          )
-        else if (wide) ...[
-          ExcludeSemantics(
-            child: Text(
-              formatPercent(transfer.progress),
-              style: textTheme.headlineMedium,
-            ),
-          ),
-          const SizedBox(height: 10),
-          ProgressBar(value: transfer.progress, label: 'Progression totale'),
-        ] else
-          ProgressRing(value: transfer.progress, label: 'Progression totale'),
-        const SizedBox(height: 16),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            _statusLabel,
-            textAlign: TextAlign.center,
-            style: textTheme.titleMedium,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          waiting
-              ? formatBytes(transfer.totalBytes)
-              : '${formatBytes(transfer.transferredBytes)} / '
-                    '${formatBytes(transfer.totalBytes)}',
-          style: textTheme.bodyLarge,
-        ),
-        if (!waiting) ...[
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              for (final (index, stat) in stats.indexed) ...[
-                if (index > 0) const SizedBox(width: 12),
-                Expanded(child: stat),
-              ],
-            ],
-          ),
-        ],
-        if (transfer.status == TransferStatus.interrupted) ...[
-          const SizedBox(height: 12),
-          Text(
-            'Ce qui est déjà arrivé est conservé. Remettez les deux appareils '
-            'sur le même réseau, avec KATCHI ouvert, dans les 10 minutes.',
-            textAlign: TextAlign.center,
-            style: textTheme.bodyMedium,
-          ),
-        ] else if (!waiting && item != null) ...[
-          const SizedBox(height: 12),
-          KatchiCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                FileRow(item: item),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: ProgressBar(
-                    value: transfer.currentItemProgress,
-                    label: 'Progression de ${item.name}',
+    return KatchiPage.fill(
+      title: title,
+      body: Column(
+        children: [
+          Expanded(
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: side),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TransferTrack(
+                          value: transfer.progress,
+                          amount:
+                              '${formatBytes(transfer.transferredBytes)} sur '
+                              '${formatBytes(transfer.totalBytes)}',
+                          pose: switch (status) {
+                            TransferStatus.paused => TchiPose.sleep,
+                            TransferStatus.interrupted => TchiPose.seek,
+                            TransferStatus.verifying => TchiPose.think,
+                            _ => TchiPose.fly,
+                          },
+                          moving: running || verifying,
+                          color: color,
+                          from: _sending ? me : other,
+                          to: _sending ? other : me,
+                        ),
+                        if (note != null) ...[
+                          const SizedBox(height: 14),
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              note,
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodyLarge,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        if (MediaQuery.textScalerOf(context).scale(1) >= 1.25)
+                          Wrap(spacing: 28, runSpacing: 8, children: stats)
+                        else
+                          Row(
+                            children: [
+                              for (final stat in stats) Expanded(child: stat),
+                            ],
+                          ),
+                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: side),
+                  sliver: SliverList.separated(
+                    itemCount: shares.length,
+                    separatorBuilder: (_, _) =>
+                        Divider(height: 1, color: palette.line),
+                    itemBuilder: (_, i) => _ItemRow(
+                      item: transfer.items[i],
+                      share: shares[i],
+                      color: color,
+                      // Un nom reçu ne doit jamais ouvrir un fichier d'ici.
+                      preview: _sending,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-        ],
-        const SizedBox(height: 20),
-        if (primary == null)
-          SizedBox(width: wide ? null : double.infinity, child: cancel)
-        else
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: ButtonPair(first: primary, second: cancel),
+          Padding(
+            padding: EdgeInsets.fromLTRB(side, 10, side, 12),
+            child: MaxWidth(
+              420,
+              child: SizedBox(
+                width: double.infinity,
+                child: primary == null
+                    ? stop
+                    : ButtonPair(first: primary, second: stop),
+              ),
+            ),
           ),
-      ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ItemRow extends StatelessWidget {
+  const _ItemRow({
+    required this.item,
+    required this.share,
+    required this.color,
+    required this.preview,
+  });
+
+  final FileItem item;
+  final double share;
+  final Color color;
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          IconTile(
+            child: preview
+                ? SizedBox.expand(child: FileThumb(item: item))
+                : DrawnIcon(fileIcon(item.kind)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleSmall,
+                ),
+                const SizedBox(height: 5),
+                ProgressBar(
+                  value: share,
+                  label: 'Avancement de ${item.name}',
+                  color: color,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (share >= 1)
+            Icon(
+              Icons.check_circle_rounded,
+              color: context.palette.accent,
+              size: 21,
+              semanticLabel: 'Arrivé',
+            )
+          else
+            Text(
+              formatBytes(item.bytes),
+              style: textTheme.bodySmall?.copyWith(color: context.palette.soft),
+            ),
+        ],
+      ),
     );
   }
 }

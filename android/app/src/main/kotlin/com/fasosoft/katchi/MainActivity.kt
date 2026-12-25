@@ -6,12 +6,14 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var wifi: WifiChannel? = null
+    private var media: MediaChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         FilesChannel(applicationContext).register(messenger)
         wifi = WifiChannel(this).also { it.register(messenger) }
+        media = MediaChannel(this).also { it.register(messenger) }
         MethodChannel(messenger, "katchi/background").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
@@ -35,6 +37,8 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         wifi?.close()
         wifi = null
+        media?.close()
+        media = null
         TransferService.end()
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -46,5 +50,6 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         wifi?.onPermissionResult(requestCode, grantResults)
+        media?.onPermissionResult(requestCode)
     }
 }

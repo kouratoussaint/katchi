@@ -1,18 +1,20 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../colors.dart';
 import '../layout.dart';
+import '../palette.dart';
+import '../theme.dart';
 
-/// Page type : titre centré avec retour sur mobile, titre à gauche et contenu
-/// limité en largeur sur ordinateur.
+/// Page type : titre à gauche, retour pour les sous-pages, contenu limité en
+/// largeur.
 class KatchiPage extends StatelessWidget {
   /// Page dont le contenu défile.
   const KatchiPage({
     super.key,
     required this.title,
     this.onBack,
-    this.backOnWide = false,
-    this.footer,
+    this.action,
+    this.flood,
     required this.children,
   }) : body = null;
 
@@ -22,30 +24,38 @@ class KatchiPage extends StatelessWidget {
     super.key,
     required this.title,
     this.onBack,
-    this.backOnWide = false,
+    this.action,
+    this.flood,
     required Widget this.body,
-  }) : children = const [],
-       footer = null;
+  }) : children = const [];
 
   final String title;
+
+  /// Pour les sous-pages, absentes de la navigation.
   final VoidCallback? onBack;
 
-  /// Vrai pour les sous-pages, absentes de la barre latérale.
-  final bool backOnWide;
-  final List<Widget> children;
+  /// À droite du titre.
+  final Widget? action;
 
-  /// Reste visible sous le contenu, ou défile avec lui si l'écran est bas.
-  final Widget? footer;
+  /// Couleur pleine : bleu pour ce qui part, orange pour ce qui arrive.
+  final KatchiPalette? flood;
+  final List<Widget> children;
   final Widget? body;
 
   @override
   Widget build(BuildContext context) {
+    final flood = this.flood;
+    if (flood == null) return _page(context);
+    return Theme(
+      data: buildKatchiTheme(flood),
+      child: Builder(builder: _page),
+    );
+  }
+
+  Widget _page(BuildContext context) {
     final wide = context.isWide;
     final side = context.pageMargin;
-    final pinFooter =
-        footer != null &&
-        MediaQuery.sizeOf(context).height >= 640 &&
-        MediaQuery.textScalerOf(context).scale(1) < 1.4;
+    final palette = context.palette;
     Widget constrain(Widget child) => Align(
       alignment: wide ? Alignment.topLeft : Alignment.topCenter,
       child: ConstrainedBox(
@@ -58,111 +68,109 @@ class KatchiPage extends StatelessWidget {
       ),
     );
 
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          constrain(
-            _Header(
-              title: title,
-              onBack: onBack,
-              wide: wide,
-              showBack: onBack != null && (!wide || backOnWide),
-            ),
-          ),
-          Expanded(
-            child: body != null
-                ? constrain(body!)
-                : SingleChildScrollView(
-                    child: constrain(
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(side, 8, side, 28),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            ...children,
-                            if (footer != null && !pinFooter) ...[
-                              const SizedBox(height: 20),
-                              footer!,
-                            ],
-                          ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: palette.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: Material(
+        color: palette.page,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              constrain(_Header(title: title, onBack: onBack, action: action)),
+              Expanded(
+                child: body != null
+                    ? constrain(body!)
+                    : SingleChildScrollView(
+                        child: constrain(
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(side, 4, side, 24),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: children,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+              ),
+            ],
           ),
-          if (pinFooter)
-            DecoratedBox(
-              decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: KatchiColors.border)),
-              ),
-              child: constrain(
-                Padding(
-                  padding: EdgeInsets.fromLTRB(side, 12, side, 14),
-                  child: footer,
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// Bouton rond d'en-tête : retour, effacer.
+class HeaderButton extends StatelessWidget {
+  const HeaderButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    onPressed: onPressed,
+    tooltip: tooltip,
+    style: IconButton.styleFrom(
+      backgroundColor: context.palette.tint,
+      foregroundColor: context.palette.ink,
+      fixedSize: const Size.square(48),
+      shape: const RoundedRectangleBorder(borderRadius: KatchiRadius.small),
+    ),
+    icon: Icon(icon, size: 22),
+  );
 }
 
 class _Header extends StatelessWidget {
   const _Header({
     required this.title,
     required this.onBack,
-    required this.wide,
-    required this.showBack,
+    required this.action,
   });
 
   final String title;
   final VoidCallback? onBack;
-  final bool wide;
-  final bool showBack;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final back = IconButton(
-      onPressed: onBack,
-      tooltip: 'Retour',
-      icon: const Icon(Icons.arrow_back_rounded),
-    );
-    if (wide) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(32, 28, 32, 12),
+    final wide = context.isWide;
+    final side = context.pageMargin;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(side, wide ? 22 : 12, side, 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
         child: Row(
           children: [
-            if (showBack) ...[back, const SizedBox(width: 8)],
+            if (onBack != null) ...[
+              HeaderButton(
+                icon: Icons.arrow_back_rounded,
+                tooltip: 'Retour',
+                onPressed: onBack,
+              ),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text(title, style: textTheme.headlineMedium),
+                child: Text(
+                  title,
+                  style: wide ? textTheme.headlineSmall : textTheme.titleLarge,
+                ),
               ),
             ),
+            ?action,
           ],
         ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
-      child: Row(
-        children: [
-          SizedBox(width: 48, height: 48, child: showBack ? back : null),
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: textTheme.titleLarge,
-              ),
-            ),
-          ),
-          const SizedBox(width: 48),
-        ],
       ),
     );
   }

@@ -1,7 +1,7 @@
 name: katchi
 description: "KATCHI - Le transfert de fichiers sans frontières"
 publish_to: 'none'
-version: 0.5.0+7
+version: 0.6.0+8
 
 environment:
   sdk: ^3.14.4
@@ -33,6 +33,8 @@ dependencies:
   flutter_local_notifications: ^23.2.0
   meta: ^1.19.0
   universal_ble: ^3.5.1
+  audioplayers: ^6.8.1
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
@@ -47,6 +49,9 @@ flutter:
     - assets/branding/katchi_symbole.png
     - assets/branding/katchi_nom.png
     - assets/branding/katchi_logo_signature.png
+    - assets/tchi/
+    - assets/sons/
+    - assets/icones/
     - assets/fonts/OFL-Inter.txt
     - assets/fonts/OFL-Poppins.txt
   fonts:

@@ -1,32 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_info.dart';
+import '../palette.dart';
 
-/// Logo officiel : symbole, nom et signature.
-class KatchiLogo extends StatelessWidget {
-  const KatchiLogo({super.key, this.width = 220});
-
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/branding/katchi_logo_signature.png',
-      width: width,
-      filterQuality: FilterQuality.medium,
-      semanticLabel: '${AppInfo.name}, ${AppInfo.tagline}',
-    );
-  }
-}
-
-/// Version horizontale des maquettes ordinateur : symbole puis nom.
+/// Logo officiel en version horizontale : symbole puis nom.
 class KatchiHorizontalLogo extends StatelessWidget {
-  const KatchiHorizontalLogo({super.key});
+  const KatchiHorizontalLogo({super.key, this.height = 32});
+
+  final double height;
 
   @override
   Widget build(BuildContext context) {
+    final name = Image.asset(
+      'assets/branding/katchi_nom.png',
+      height: height * 0.58,
+      filterQuality: FilterQuality.medium,
+    );
     return Semantics(
-      label: AppInfo.name,
+      label: '${AppInfo.name}, ${AppInfo.tagline}',
       image: true,
       excludeSemantics: true,
       child: Row(
@@ -34,15 +25,21 @@ class KatchiHorizontalLogo extends StatelessWidget {
         children: [
           Image.asset(
             'assets/branding/katchi_symbole.png',
-            height: 32,
+            height: height,
             filterQuality: FilterQuality.medium,
           ),
           const SizedBox(width: 8),
-          Image.asset(
-            'assets/branding/katchi_nom.png',
-            height: 20,
-            filterQuality: FilterQuality.medium,
-          ),
+          // Le nom est bleu nuit : en blanc sur fond sombre.
+          if (context.palette.dark)
+            ColorFiltered(
+              colorFilter: const ColorFilter.mode(
+                Colors.white,
+                BlendMode.srcIn,
+              ),
+              child: name,
+            )
+          else
+            name,
         ],
       ),
     );

@@ -1,5 +1,16 @@
 # Livraisons et état des plateformes
 
+## 0.6.0 : refonte de l'interface, en validation
+
+- Nouveaux écrans, textes simples, animations, sons et écran sombre, avec Tchi pour guide.
+- Photos, vidéos et musique du téléphone à choisir directement dans KATCHI sur Android.
+- Ouvrir « Recevoir » suffit pour recevoir ; le code affiché se renouvelle seul.
+- Scanner le code d'un proche depuis « Envoyer » envoie aussitôt la sélection.
+- Un code de secours de dix caractères remplace l'adresse et le port. Ceux de la 0.5.0 restent acceptés.
+- Le choix de retenir l'appareil se fait en répondant au code à comparer.
+- Protocole inchangé depuis la 0.4.0.
+- À prévoir pour le Play Store : déclarer l'accès aux photos, aux vidéos et à la musique, et le justifier.
+
 ## 0.5.0 : Lot 06, en validation
 
 - Point d'accès créé par un téléphone Android, et rejoint par QR Code depuis un autre.

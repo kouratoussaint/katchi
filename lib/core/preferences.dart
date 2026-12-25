@@ -1,0 +1,44 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'services.dart';
+
+/// Choix d'affichage et de sons, gardés sur l'appareil.
+class Preferences {
+  const Preferences({this.sounds = true, this.dark = false});
+
+  final bool sounds;
+  final bool dark;
+}
+
+class PreferencesController extends Notifier<Preferences> {
+  static const _sounds = 'sons';
+  static const _dark = 'sombre';
+
+  @override
+  Preferences build() {
+    final store = ref.watch(localStoreProvider).value;
+    return Preferences(
+      sounds: store?.setting(_sounds) != 'non',
+      dark: store?.setting(_dark) == 'oui',
+    );
+  }
+
+  Future<void> setSounds(bool value) async {
+    state = Preferences(sounds: value, dark: state.dark);
+    await _save(_sounds, value);
+  }
+
+  Future<void> setDark(bool value) async {
+    state = Preferences(sounds: state.sounds, dark: value);
+    await _save(_dark, value);
+  }
+
+  Future<void> _save(String key, bool value) async =>
+      (await ref.read(localStoreProvider.future))
+          .saveSetting(key, value ? 'oui' : 'non');
+}
+
+final preferencesProvider =
+    NotifierProvider<PreferencesController, Preferences>(
+      PreferencesController.new,
+    );

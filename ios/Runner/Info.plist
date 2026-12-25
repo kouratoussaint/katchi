@@ -4,6 +4,8 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>La caméra sert à lire le QR Code affiché sur l'autre appareil.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Pour envoyer les photos et les vidéos que vous choisissez.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_katchi._tcp</string>

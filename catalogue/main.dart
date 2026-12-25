@@ -5,8 +5,11 @@
 /// Lancer : flutter run -t catalogue/main.dart
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:katchi/app/app.dart';
+import 'package:katchi/core/models/device.dart';
+import 'package:katchi/core/services.dart';
 import 'package:katchi/design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,7 +81,18 @@ class _CatalogueState extends State<Catalogue> {
               removeTop: true,
               child: ProviderScope(
                 key: ValueKey(current.id),
-                overrides: current.allOverrides,
+                overrides: [
+                  ...current.allOverrides,
+                  mediaLibraryProvider.overrideWithValue(current.media),
+                  devicePlatformProvider.overrideWithValue(
+                    switch (defaultTargetPlatform) {
+                      TargetPlatform.android => DevicePlatform.android,
+                      TargetPlatform.iOS => DevicePlatform.ios,
+                      TargetPlatform.macOS => DevicePlatform.macos,
+                      _ => DevicePlatform.windows,
+                    },
+                  ),
+                ],
                 child: const KatchiApp(),
               ),
             ),

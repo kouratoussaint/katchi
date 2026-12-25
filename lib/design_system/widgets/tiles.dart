@@ -3,49 +3,42 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format.dart';
 import '../../core/models/device.dart';
 import '../../core/models/file_item.dart';
-import '../colors.dart';
-import '../layout.dart';
+import '../palette.dart';
+import 'katchi_icon.dart';
 
-/// Ligne commune : pastille d'icône, titre, détail et élément de fin.
+/// Ligne commune : pastille, titre, détail et élément de fin.
 class KatchiRow extends StatelessWidget {
   const KatchiRow({
     super.key,
-    required this.icon,
-    required this.color,
+    required this.leading,
     required this.title,
     required this.subtitle,
     this.trailing,
     this.onTap,
+    this.padding = const EdgeInsets.symmetric(vertical: 6),
   });
 
-  final IconData icon;
-  final Color color;
+  final Widget leading;
   final String title;
   final String subtitle;
   final Widget? trailing;
   final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    final row = Padding(
+      padding: padding,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
         child: Row(
           children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: KatchiRadius.small,
-              ),
-              child: Icon(icon, color: color, size: 23),
-            ),
+            leading,
             const SizedBox(width: 12),
             Expanded(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -57,7 +50,7 @@ class KatchiRow extends StatelessWidget {
                   Text(
                     subtitle,
                     style: textTheme.bodySmall?.copyWith(
-                      color: KatchiColors.nightMuted,
+                      color: context.palette.soft,
                     ),
                   ),
                 ],
@@ -68,119 +61,120 @@ class KatchiRow extends StatelessWidget {
         ),
       ),
     );
+    return onTap == null ? row : InkWell(onTap: onTap, child: row);
   }
 }
 
-(IconData, Color) _fileStyle(FileKind kind) => switch (kind) {
-  FileKind.folder => (Icons.folder_rounded, KatchiColors.orange),
-  FileKind.image => (Icons.image_rounded, KatchiColors.blue),
-  FileKind.video => (Icons.movie_rounded, KatchiColors.blue),
-  FileKind.audio => (Icons.music_note_rounded, KatchiColors.night),
-  FileKind.archive => (Icons.folder_zip_rounded, KatchiColors.orange),
-  FileKind.pdf => (Icons.picture_as_pdf_rounded, KatchiColors.danger),
-  FileKind.presentation => (Icons.slideshow_rounded, KatchiColors.orange),
-  FileKind.spreadsheet => (Icons.table_chart_rounded, KatchiColors.success),
-  FileKind.document => (Icons.description_rounded, KatchiColors.blue),
-  FileKind.other => (Icons.insert_drive_file_rounded, KatchiColors.night),
+KatchiIcon fileIcon(FileKind kind) => switch (kind) {
+  FileKind.folder || FileKind.archive => KatchiIcon.dossier,
+  FileKind.image => KatchiIcon.photo,
+  FileKind.video => KatchiIcon.video,
+  FileKind.audio => KatchiIcon.musique,
+  _ => KatchiIcon.document,
 };
 
-class FileRow extends StatelessWidget {
-  const FileRow({super.key, required this.item, this.trailing, this.onTap});
-
-  final FileItem item;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, color) = _fileStyle(item.kind);
-    final size = formatBytes(item.bytes);
-    return KatchiRow(
-      icon: icon,
-      color: color,
-      title: item.name,
-      subtitle: switch (item.childCount) {
-        null => size,
-        final count => '$count ${count < 2 ? 'élément' : 'éléments'} • $size',
-      },
-      trailing: trailing,
-      onTap: onTap,
-    );
-  }
+String fileDetail(FileItem item) {
+  final size = formatBytes(item.bytes);
+  return switch (item.childCount) {
+    null => size,
+    final count => '$count ${count < 2 ? 'élément' : 'éléments'}, $size',
+  };
 }
 
-IconData deviceIcon(DevicePlatform platform) => switch (platform) {
-  DevicePlatform.android => Icons.phone_android_rounded,
-  DevicePlatform.ios => Icons.phone_iphone_rounded,
-  DevicePlatform.windows => Icons.laptop_windows_rounded,
-  DevicePlatform.macos => Icons.laptop_mac_rounded,
-};
+KatchiIcon deviceIcon(DevicePlatform platform) =>
+    platform.isMobile ? KatchiIcon.telephone : KatchiIcon.ordinateur;
 
-/// Appareil joignable : le texte « Disponible » double la pastille verte.
-class DeviceRow extends StatelessWidget {
-  const DeviceRow({
+/// Pastille d'une personne : l'initiale de son appareil, et son type.
+class DeviceBadge extends StatelessWidget {
+  const DeviceBadge({
     super.key,
-    required this.device,
-    this.paired = false,
-    this.action,
-    this.onTap,
+    required this.name,
+    required this.platform,
+    this.size = 58,
   });
 
-  final Device device;
+  final String name;
+  final DevicePlatform platform;
+  final double size;
 
-  /// Identité vérifiée par QR Code ou par comparaison de code.
-  final bool paired;
-
-  /// Texte de l'action, lorsque la ligne est sélectionnable.
-  final String? action;
-  final VoidCallback? onTap;
+  static const _colors = [
+    Color(0xFF0F7A4D),
+    Color(0xFF6A3FD0),
+    Color(0xFFC2306B),
+    Color(0xFF0B6E8F),
+    Color(0xFFA84A00),
+    Color(0xFF3B4C9B),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return KatchiRow(
-      icon: deviceIcon(device.platform),
-      color: KatchiColors.blue,
-      title: device.name,
-      subtitle:
-          '${device.platform.label} • Disponible'
-          '${paired ? ' • Associé' : ''}',
-      trailing: onTap == null
-          ? Icon(
-              paired ? Icons.verified_user_rounded : Icons.check_circle_rounded,
-              color: KatchiColors.success,
-              size: 20,
-            )
-          : action != null
-          ? Text(
-              action!,
-              style: Theme.of(context).textTheme.titleSmall
-                  ?.copyWith(color: KatchiColors.blue),
-            )
-          : const Icon(
-              Icons.chevron_right_rounded,
-              color: KatchiColors.nightMuted,
+    final color = _colors[name.codeUnits.fold(0, (a, b) => a + b) % 6];
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: size + 8,
+        height: size + 6,
+        child: Stack(
+          children: [
+            Container(
+              width: size,
+              height: size,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(size * 0.34),
+                border: Border.all(color: Colors.white, width: size * 0.06),
+              ),
+              child: Text(
+                name.characters.first.toUpperCase(),
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w600,
+                  fontSize: size * 0.4,
+                  color: Colors.white,
+                ),
+              ),
             ),
-      onTap: onTap,
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: size * 0.46,
+                height: size * 0.46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(size * 0.15),
+                ),
+                child: Image.asset(
+                  'assets/icones/${deviceIcon(platform).name}_clair.webp',
+                  width: size * 0.36,
+                  excludeFromSemantics: true,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-/// Lignes séparées par un filet, à placer dans une carte sans marge.
+/// Lignes séparées par un filet.
 class RowList extends StatelessWidget {
-  const RowList({super.key, required this.children});
+  const RowList({super.key, required this.children, this.dividers = true});
 
   final List<Widget> children;
+  final bool dividers;
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final (index, child) in children.indexed) ...[
-          if (index > 0)
-            const Divider(height: 1, indent: 68, color: KatchiColors.border),
-          child,
-        ],
+  Widget build(BuildContext context) => Column(
+    children: [
+      for (final (index, child) in children.indexed) ...[
+        if (index > 0 && dividers)
+          Divider(height: 1, color: context.palette.line),
+        child,
       ],
-    );
-  }
+    ],
+  );
 }

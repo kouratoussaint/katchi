@@ -1,0 +1,114 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/services.dart';
+import '../../storage/media_library.dart';
+
+/// Médias d'une catégorie, chargés au fil du défilement.
+class MediaState {
+  const MediaState({
+    this.access,
+    this.items = const [],
+    this.finished = false,
+    this.failed = false,
+  });
+
+  /// Nul tant que le téléphone n'a pas répondu.
+  final MediaAccess? access;
+  final List<MediaItem> items;
+  final bool finished;
+  final bool failed;
+}
+
+class MediaController extends Notifier<MediaState> {
+  MediaController(this.kind);
+
+  final MediaKind kind;
+  bool _loading = false;
+
+  static const _page = 120;
+
+  @override
+  MediaState build() {
+    unawaited(Future.microtask(refresh));
+    return const MediaState();
+  }
+
+  MediaLibrary get _library => ref.read(mediaLibraryProvider)!;
+
+  /// À l'ouverture, et au retour des réglages du téléphone.
+  Future<void> refresh() => _start(_library.access);
+
+  Future<void> request() => _start(_library.request);
+
+  Future<void> _start(Future<MediaAccess> Function(MediaKind) ask) async {
+    try {
+      final access = await ask(kind);
+      if (!ref.mounted) return;
+      state = MediaState(access: access, finished: access == MediaAccess.none);
+      await more();
+    } on Object {
+      if (ref.mounted) state = const MediaState(failed: true, finished: true);
+    }
+  }
+
+  Future<void> more() async {
+    if (_loading || state.finished) return;
+    _loading = true;
+    final MediaState(:access, :items) = state;
+    try {
+      final next = await _library.list(
+        kind,
+        offset: items.length,
+        limit: _page,
+      );
+      if (!ref.mounted) return;
+      state = MediaState(
+        access: access,
+        items: [...items, ...next],
+        finished: next.length < _page,
+      );
+    } on Object {
+      if (!ref.mounted) return;
+      state = MediaState(
+        access: access,
+        items: items,
+        finished: true,
+        failed: true,
+      );
+    } finally {
+      _loading = false;
+    }
+  }
+}
+
+final mediaProvider =
+    NotifierProvider.family<MediaController, MediaState, MediaKind>(
+      MediaController.new,
+    );
+
+/// Vignettes déjà vues, gardées en petit nombre.
+class ThumbnailCache {
+  ThumbnailCache(this._library);
+
+  final MediaLibrary _library;
+  final _kept = <String, Future<Uint8List?>>{};
+
+  static const _limit = 400;
+
+  Future<Uint8List?> of(String uri) {
+    final known = _kept.remove(uri);
+    if (known != null) return _kept[uri] = known;
+    if (_kept.length >= _limit) _kept.remove(_kept.keys.first);
+    return _kept[uri] = _library
+        .thumbnail(uri, 256)
+        .then<Uint8List?>((bytes) => bytes, onError: (_) => null);
+  }
+}
+
+final thumbnailCacheProvider = Provider<ThumbnailCache?>((ref) {
+  final library = ref.watch(mediaLibraryProvider);
+  return library == null ? null : ThumbnailCache(library);
+});

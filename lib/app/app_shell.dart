@@ -3,32 +3,37 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_system/design_system.dart';
-import '../features/pairing/pairing_dialog.dart';
-import '../features/transfers/transfers_state.dart';
+import '../features/pairing/pairing_sheet.dart';
+import '../features/receive/receive_state.dart';
 import 'destinations.dart';
 import 'exit_guard.dart';
+import 'navigation.dart';
 import 'transfer_host.dart';
 
 /// Cadre commun : barre inférieure sur mobile, barre latérale au format large.
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
 
   final StatefulNavigationShell shell;
 
   /// Toucher la section déjà ouverte ramène à sa première page.
-  void _open(AppDestination destination) => shell.goBranch(
-    destination.index,
-    initialLocation: destination.index == shell.currentIndex,
-  );
+  void _open(WidgetRef ref, AppDestination destination) {
+    announceSection(ref, destination);
+    shell.goBranch(
+      destination.index,
+      initialLocation: destination.index == shell.currentIndex,
+    );
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final current = AppDestination.values[shell.currentIndex];
+    void open(AppDestination destination) => _open(ref, destination);
     return PopScope(
       // Retour système : revenir à l'accueil avant de quitter l'application.
       canPop: current == AppDestination.home,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) shell.goBranch(AppDestination.home.index);
+        if (!didPop) open(AppDestination.home);
       },
       child: PairingHost(
         child: TransferHost(
@@ -37,7 +42,7 @@ class AppShell extends StatelessWidget {
                 ? Scaffold(
                     body: Row(
                       children: [
-                        _Sidebar(current: current, onOpen: _open),
+                        _Sidebar(current: current, onOpen: open),
                         Expanded(child: shell),
                       ],
                     ),
@@ -46,7 +51,7 @@ class AppShell extends StatelessWidget {
                     body: shell,
                     bottomNavigationBar: _BottomBar(
                       current: current,
-                      onOpen: _open,
+                      onOpen: open,
                     ),
                   ),
           ),
@@ -65,12 +70,13 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = AppDestination.bottomBar;
-    // « Appareils » s'ouvre depuis l'accueil, qui reste donc sélectionné.
-    final index = current.inBottomBar ? items.indexOf(current) : 0;
+    // « Appareils » s'ouvre depuis les réglages, qui restent sélectionnés.
+    final index = items.indexOf(
+      current.inBottomBar ? current : AppDestination.settings,
+    );
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: KatchiColors.white,
-        border: Border(top: BorderSide(color: KatchiColors.border)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.palette.line)),
       ),
       child: NavigationBar(
         selectedIndex: index,
@@ -101,9 +107,9 @@ class _Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 228,
-      decoration: const BoxDecoration(
-        color: KatchiColors.white,
-        border: Border(right: BorderSide(color: KatchiColors.border)),
+      decoration: BoxDecoration(
+        color: context.palette.page,
+        border: Border(right: BorderSide(color: context.palette.line)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -152,7 +158,7 @@ class _SidebarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? KatchiColors.white : KatchiColors.night;
+    final color = selected ? KatchiColors.white : context.palette.ink;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Semantics(
@@ -200,7 +206,7 @@ class _SidebarItem extends StatelessWidget {
   }
 }
 
-/// Icône d'une section, avec le nombre de demandes en attente sur « Recevoir ».
+/// Icône d'une section. Un point orange rappelle que cet appareil écoute.
 class _DestinationIcon extends ConsumerWidget {
   const _DestinationIcon({
     required this.item,
@@ -218,12 +224,13 @@ class _DestinationIcon extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final child = Icon(icon, size: size, color: color);
     if (item != AppDestination.receive) return child;
-    final count = ref.watch(incomingRequestsProvider).length;
-    if (count == 0) return child;
+    final listening = ref.watch(
+      receiveStateProvider.select((state) => state is ReceiveReady),
+    );
+    if (!listening) return child;
     return Badge(
       backgroundColor: KatchiColors.orange,
-      textColor: KatchiColors.night,
-      label: Text('$count'),
+      smallSize: 9,
       child: child,
     );
   }

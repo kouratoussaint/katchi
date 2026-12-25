@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:saf_util/saf_util.dart';
 
 import '../core/models/file_item.dart';
@@ -22,10 +23,16 @@ class TooManyFiles implements Exception {
   const TooManyFiles();
 }
 
+/// Ce que la personne cherche, pour n'ouvrir que les fichiers utiles.
+enum PickKind { photos, videos, music, documents }
+
 /// Sélecteurs du système. KATCHI ne lit que ce que la personne a choisi.
 abstract interface class OutgoingFiles {
   /// Vide si la personne renonce.
-  Future<List<OutgoingItem>> pickFiles();
+  Future<List<OutgoingItem>> pickFiles(PickKind kind);
+
+  /// Photo, vidéo ou musique touchée dans KATCHI.
+  OutgoingItem fromMedia(FileItem item);
 
   /// Nul si la personne renonce.
   Future<OutgoingItem?> pickFolder();
@@ -37,9 +44,44 @@ abstract interface class OutgoingFiles {
 class SystemOutgoingFiles implements OutgoingFiles {
   const SystemOutgoingFiles();
 
+  static const _types = {
+    PickKind.photos: XTypeGroup(
+      label: 'Photos',
+      extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'bmp', 'svg'],
+      uniformTypeIdentifiers: ['public.image'],
+    ),
+    PickKind.videos: XTypeGroup(
+      label: 'Vidéos',
+      extensions: ['mp4', 'mov', 'mkv', 'avi', 'webm', '3gp', 'm4v'],
+      uniformTypeIdentifiers: ['public.movie'],
+    ),
+    PickKind.music: XTypeGroup(
+      label: 'Musique',
+      extensions: ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'flac', 'opus'],
+      uniformTypeIdentifiers: ['public.audio'],
+    ),
+  };
+
   @override
-  Future<List<OutgoingItem>> pickFiles() async =>
-      fromPaths([for (final file in await openFiles()) file.path]);
+  Future<List<OutgoingItem>> pickFiles(PickKind kind) async {
+    // Sur iPhone, photos et vidéos vivent dans Photos et non dans Fichiers.
+    if (Platform.isIOS) {
+      final library = ImagePicker();
+      final picked = switch (kind) {
+        PickKind.photos => await library.pickMultiImage(),
+        PickKind.videos => await library.pickMultiVideo(),
+        _ => null,
+      };
+      if (picked != null) {
+        return fromPaths([for (final file in picked) file.path]);
+      }
+    }
+    final files = await openFiles(acceptedTypeGroups: [?_types[kind]]);
+    return fromPaths([for (final file in files) file.path]);
+  }
+
+  @override
+  OutgoingItem fromMedia(FileItem item) => throw UnsupportedError('média');
 
   @override
   Future<OutgoingItem?> pickFolder() async {
@@ -108,9 +150,30 @@ class AndroidOutgoingFiles implements OutgoingFiles {
 
   static final _picker = SafUtil();
 
+  static const _mimes = {
+    PickKind.photos: ['image/*'],
+    PickKind.videos: ['video/*'],
+    PickKind.music: ['audio/*'],
+  };
+
   @override
-  Future<List<OutgoingItem>> pickFiles() async => [
-    for (final document in await _picker.pickFiles() ?? <SafDocumentFile>[])
+  OutgoingItem fromMedia(FileItem item) {
+    return OutgoingItem(
+      item: item,
+      files: [
+        SourceFile(
+          entry: ManifestEntry.file(item.name, item.bytes),
+          open: (start) => readAndroidDocument(item.id, start: start),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<List<OutgoingItem>> pickFiles(PickKind kind) async => [
+    for (final document
+        in await _picker.pickFiles(mimeTypes: _mimes[kind]) ??
+            <SafDocumentFile>[])
       OutgoingItem(
         item: FileItem.file(
           id: document.uri,

@@ -1,132 +1,307 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../colors.dart';
-import 'katchi_card.dart';
+import '../palette.dart';
+import 'katchi_icon.dart';
+import 'tchi.dart';
 
-/// Anneau de progression des maquettes mobiles.
-class ProgressRing extends StatelessWidget {
-  const ProgressRing({super.key, required this.value, required this.label});
+/// Avancement d'un transfert : la barre se remplit et Tchi avance avec elle,
+/// de l'appareil qui envoie vers celui qui reçoit.
+class TransferTrack extends StatefulWidget {
+  const TransferTrack({
+    super.key,
+    required this.value,
+    required this.amount,
+    required this.pose,
+    required this.moving,
+    required this.color,
+    required this.from,
+    required this.to,
+  });
 
   final double value;
-  final String label;
+
+  /// Par exemple « 135 Mo sur 252 Mo ».
+  final String amount;
+  final TchiPose pose;
+
+  /// Faux en pause : la barre devient grise et ne brille plus.
+  final bool moving;
+  final Color color;
+  final (KatchiIcon, String) from;
+  final (KatchiIcon, String) to;
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: label,
-      value: formatPercent(value),
-      excludeSemantics: true,
-      child: SizedBox.square(
-        dimension: 176,
-        child: CustomPaint(
-          painter: _RingPainter(value),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: FittedBox(
-                child: Text(
-                  formatPercent(value),
-                  style: Theme.of(context).textTheme.headlineMedium
-                      ?.copyWith(fontSize: 38),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  State<TransferTrack> createState() => _TransferTrackState();
 }
 
-class _RingPainter extends CustomPainter {
-  const _RingPainter(this.value);
+class _TransferTrackState extends State<TransferTrack>
+    with SingleTickerProviderStateMixin {
+  late final _shine = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1300),
+  );
 
-  final double value;
+  static const _bird = 108.0;
+  static const _bar = 16.0;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 13.0;
-    final rect = (Offset.zero & size).deflate(stroke / 2);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-    canvas.drawOval(rect, paint..color = const Color(0x260755D9));
-    if (value > 0) {
-      canvas.drawArc(
-        rect,
-        -math.pi / 2,
-        value * 2 * math.pi,
-        false,
-        paint..color = KatchiColors.blue,
-      );
+  void _follow() {
+    final run = widget.moving && !MediaQuery.disableAnimationsOf(context);
+    if (run && !_shine.isAnimating) {
+      _shine.repeat();
+    } else if (!run && _shine.isAnimating) {
+      _shine.stop();
     }
   }
 
   @override
-  bool shouldRepaint(_RingPainter oldDelegate) => oldDelegate.value != value;
-}
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _follow();
+  }
 
-class ProgressBar extends StatelessWidget {
-  const ProgressBar({super.key, required this.value, required this.label});
+  @override
+  void didUpdateWidget(TransferTrack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _follow();
+  }
 
-  final double value;
-  final String label;
+  @override
+  void dispose() {
+    _shine.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return LinearProgressIndicator(
-      value: value,
-      semanticsLabel: label,
-      semanticsValue: '${(value * 100).floor()}',
+    final textTheme = Theme.of(context).textTheme;
+    final palette = context.palette;
+    final percent = formatPercent(widget.value);
+    final number = percent.substring(0, percent.length - 2);
+    final flying = widget.pose == TchiPose.fly;
+    return Column(
+      children: [
+        ExcludeSemantics(
+          child: Text.rich(
+            TextSpan(
+              text: number,
+              children: [
+                TextSpan(
+                  text: '\u00A0%',
+                  style: textTheme.titleLarge?.copyWith(fontSize: 20),
+                ),
+              ],
+            ),
+            style: textTheme.headlineMedium?.copyWith(
+              fontSize: 42,
+              height: 1.1,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        Text(
+          widget.amount,
+          textAlign: TextAlign.center,
+          style: textTheme.bodyMedium?.copyWith(color: palette.soft),
+        ),
+        const SizedBox(height: 10),
+        Semantics(
+          label: 'Progression totale',
+          value: percent,
+          excludeSemantics: true,
+          child: LayoutBuilder(
+            builder: (context, box) => TweenAnimationBuilder<double>(
+              tween: Tween(end: widget.value),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 260),
+              builder: (context, value, _) {
+                final width = box.maxWidth;
+                final x = (value * width).clamp(
+                  _bird * 0.4,
+                  width - _bird * 0.4,
+                );
+                return SizedBox(
+                  height: _bird + (flying ? 14 : 0) + 10,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: _bar,
+                        child: AnimatedBuilder(
+                          animation: _shine,
+                          builder: (context, _) => CustomPaint(
+                            painter: _BarPainter(
+                              value: value,
+                              track: palette.track,
+                              color: widget.moving
+                                  ? widget.color
+                                  : const Color(0xFF8EA1CC),
+                              shine: widget.moving ? _shine.value : null,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: x - _bird / 2,
+                        bottom: flying ? _bar + 2 : _bar - 8,
+                        child: Tchi(pose: widget.pose, size: _bird),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _End(widget.from)),
+            const SizedBox(width: 12),
+            Expanded(child: _End(widget.to, last: true)),
+          ],
+        ),
+      ],
     );
   }
 }
 
-/// Mesure d'un transfert : vitesse, temps restant, nombre de fichiers.
-class StatCard extends StatelessWidget {
-  const StatCard({
-    super.key,
-    required this.icon,
+class _End extends StatelessWidget {
+  const _End(this.end, {this.last = false});
+
+  final (KatchiIcon, String) end;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: last ? MainAxisAlignment.end : MainAxisAlignment.start,
+    children: [
+      DrawnIcon(end.$1, size: 18),
+      const SizedBox(width: 4),
+      Flexible(
+        child: Text(
+          end.$2,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelMedium
+              ?.copyWith(fontSize: 13),
+        ),
+      ),
+    ],
+  );
+}
+
+class _BarPainter extends CustomPainter {
+  const _BarPainter({
     required this.value,
-    required this.label,
-    this.color = KatchiColors.blue,
+    required this.track,
+    required this.color,
+    required this.shine,
   });
 
-  final IconData icon;
-  final String value;
+  final double value;
+  final Color track;
+  final Color color;
+
+  /// Position du reflet, nulle à l'arrêt.
+  final double? shine;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final round = Radius.circular(size.height / 2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, round),
+      Paint()..color = track,
+    );
+    if (value <= 0) return;
+    final done = Rect.fromLTWH(
+      0,
+      0,
+      (size.width * value).clamp(size.height, size.width),
+      size.height,
+    );
+    final shape = RRect.fromRectAndRadius(done, round);
+    canvas.drawRRect(shape, Paint()..color = color);
+    if (shine case final shine?) {
+      canvas
+        ..save()
+        ..clipRRect(shape);
+      const step = 120.0;
+      final paint = Paint()..color = KatchiColors.white.withValues(alpha: 0.28);
+      for (var x = -step + shine * step; x < done.width; x += step) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(x + 12, 0)
+            ..lineTo(x + 26, 0)
+            ..lineTo(x + 18, size.height)
+            ..lineTo(x + 4, size.height)
+            ..close(),
+          paint,
+        );
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarPainter old) =>
+      old.value != value ||
+      old.shine != shine ||
+      old.color != color ||
+      old.track != track;
+}
+
+/// Barre d'un fichier.
+class ProgressBar extends StatelessWidget {
+  const ProgressBar({
+    super.key,
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+
+  final double value;
   final String label;
   final Color color;
+
+  @override
+  Widget build(BuildContext context) => LinearProgressIndicator(
+    value: value,
+    minHeight: 5,
+    color: color,
+    backgroundColor: context.palette.track,
+    borderRadius: const BorderRadius.all(Radius.circular(5)),
+    semanticsLabel: label,
+    semanticsValue: '${(value * 100).floor()}',
+  );
+}
+
+/// Mesure d'un transfert : vitesse, temps restant, fichiers.
+class Stat extends StatelessWidget {
+  const Stat({super.key, required this.label, required this.value});
+
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return MergeSemantics(
-      child: KatchiCard(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(value, style: textTheme.titleSmall),
-                  Text(
-                    label,
-                    style: textTheme.labelMedium?.copyWith(
-                      color: KatchiColors.nightMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: textTheme.bodySmall?.copyWith(color: context.palette.soft),
+          ),
+          Text(value, style: textTheme.titleMedium),
+        ],
       ),
     );
   }

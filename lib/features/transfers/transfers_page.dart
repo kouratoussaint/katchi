@@ -1,141 +1,141 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/destinations.dart';
+import '../../core/format.dart';
+import '../../core/models/transfer.dart';
+import '../../core/services.dart';
+import '../../core/sounds.dart';
 import '../../design_system/design_system.dart';
-import '../history/history_view.dart';
+import '../history/history_row.dart';
+import '../history/history_state.dart';
 import 'active_transfer_view.dart';
-import 'transfer_result_view.dart';
+import 'result_view.dart';
 import 'transfers_state.dart';
 
-/// Onglet ouvert à l'arrivée sur « Transferts ».
-enum TransfersTab { active, finished, history }
-
-final initialTransfersTabProvider = Provider<TransfersTab>(
-  (ref) => TransfersTab.active,
-);
-
-/// Transferts en cours, terminés et historique local.
+/// Le partage en cours, puis son résultat, sinon la liste des partages.
 class TransfersPage extends ConsumerWidget {
   const TransfersPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return KatchiPage.fill(
-      title: 'Transferts',
-      body: DefaultTabController(
-        length: TransfersTab.values.length,
-        initialIndex: ref.watch(initialTransfersTabProvider).index,
-        child: _TabFollower(
-          child: Column(
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: context.pageMargin),
-                child: const TabBar(
-                  labelPadding: EdgeInsets.symmetric(horizontal: 4),
-                  tabs: [
-                    Tab(text: 'En cours'),
-                    Tab(text: 'Terminés'),
-                    Tab(text: 'Historique'),
-                  ],
-                ),
+    final active = ref.watch(activeTransferProvider);
+    final last = ref.watch(lastResultProvider);
+    final seen = ref.watch(seenResultProvider);
+    final (key, view) = active != null
+        ? (
+            'partage',
+            ActiveTransferView(
+              transfer: active,
+              actions: ref.watch(transferActionsProvider),
+            ),
+          )
+        : last != null && !identical(last, seen)
+        ? (
+            'résultat',
+            ResultView(
+              result: last,
+              actions: ref.watch(transferActionsProvider),
+            ),
+          )
+        : ('liste', const _Shares());
+    if (MediaQuery.disableAnimationsOf(context)) return view;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 420),
+      reverseDuration: const Duration(milliseconds: 420),
+      layoutBuilder: (current, previous) =>
+          Stack(fit: StackFit.expand, children: [...previous, ?current]),
+      transitionBuilder: (child, animation) => AnimatedBuilder(
+        animation: animation,
+        child: child,
+        builder: (context, child) {
+          // Seul l'écran qui entre est balayé ; l'autre reste dessous.
+          final entering = animation.status != AnimationStatus.reverse;
+          final running = entering && !animation.isCompleted;
+          return ClipPath(
+            clipper: running
+                ? SweepClipper(Curves.easeInOutCubic.transform(animation.value))
+                : null,
+            clipBehavior: running ? Clip.antiAlias : Clip.none,
+            child: child,
+          );
+        },
+      ),
+      child: KeyedSubtree(key: ValueKey(key), child: view),
+    );
+  }
+}
+
+/// Partages passés, regroupés par jour. La liste ne quitte pas l'appareil.
+class _Shares extends ConsumerWidget {
+  const _Shares();
+
+  Future<void> _clear(BuildContext context, WidgetRef ref) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'Effacer la liste\u00A0?',
+      message: 'Vos fichiers restent sur votre appareil.',
+      confirmLabel: 'Effacer',
+      cancelLabel: 'Garder',
+    );
+    if (!confirmed) return;
+    ref.read(playSoundProvider)(KatchiSound.unpick);
+    ref.read(clearHistoryProvider)();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(clockProvider)();
+    final days = <String, List<TransferRecord>>{};
+    for (final record in ref.watch(historyProvider)) {
+      (days[formatDay(record.finishedAt, now: now)] ??= []).add(record);
+    }
+    return KatchiPage(
+      title: AppDestination.transfers.label,
+      action: days.isEmpty
+          ? null
+          : HeaderButton(
+              icon: Icons.delete_outline_rounded,
+              tooltip: 'Effacer la liste',
+              onPressed: () => _clear(context, ref),
+            ),
+      children: [
+        for (final MapEntry(key: day, value: records) in days.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Section(
+              title: day,
+              child: RowList(
+                children: [
+                  for (final record in records) HistoryRow(record: record),
+                ],
               ),
-              const Expanded(
-                child: TabBarView(
-                  children: [_ActiveTab(), _FinishedTab(), HistoryView()],
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Ouvre « En cours » au départ d'un transfert, « Terminés » à sa fin.
-class _TabFollower extends ConsumerWidget {
-  const _TabFollower({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen(activeTransferProvider, (before, now) {
-      if ((before == null) == (now == null)) return;
-      DefaultTabController.of(context).animateTo(
-        (now == null ? TransfersTab.finished : TransfersTab.active).index,
-      );
-    });
-    return child;
-  }
-}
-
-class _TabContent extends StatelessWidget {
-  const _TabContent({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(
-        horizontal: context.pageMargin,
-        vertical: 18,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [child],
-      ),
-    );
-  }
-}
-
-class _ActiveTab extends ConsumerWidget {
-  const _ActiveTab();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final transfer = ref.watch(activeTransferProvider);
-    return _TabContent(
-      child: transfer == null
-          ? const KatchiCard(
-              child: EmptyState(
-                illustration: TransferIllustration(),
-                title: 'Aucun transfert en cours',
-                message:
-                    'La progression, la vitesse et le temps restant seront '
-                    'affichés ici pendant un transfert.',
-              ),
-            )
-          : ActiveTransferView(
-              transfer: transfer,
-              actions: ref.watch(transferActionsProvider),
+        if (days.isEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: 24),
+            child: Moment(
+              pose: TchiPose.sleep,
+              title: 'Rien ici pour l’instant',
+              message:
+                  'Vos partages s’afficheront ici, sur cet appareil '
+                  'seulement.',
             ),
-    );
-  }
-}
-
-class _FinishedTab extends ConsumerWidget {
-  const _FinishedTab();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final result = ref.watch(lastResultProvider);
-    return _TabContent(
-      child: result == null
-          ? const KatchiCard(
-              child: EmptyState(
-                icon: Icons.task_alt_rounded,
-                title: 'Aucun transfert terminé',
-                message:
-                    'Un transfert sera marqué terminé après vérification des '
-                    'fichiers reçus.',
+          )
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: MaxWidth(
+              460,
+              child: const TchiGuide(
+                pose: TchiPose.idle,
+                text: 'Je garde la trace de vos partages.',
+                size: 92,
               ),
-            )
-          : TransferResultView(
-              result: result,
-              actions: ref.watch(transferActionsProvider),
             ),
+          ),
+      ],
     );
   }
 }

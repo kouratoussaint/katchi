@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../colors.dart';
+import 'action_buttons.dart';
+import 'katchi_sheet.dart';
+import 'tchi.dart';
 
 /// Demande confirmation avant une action qui ne peut pas être annulée.
 Future<bool> confirmAction(
@@ -10,24 +12,22 @@ Future<bool> confirmAction(
   required String confirmLabel,
   required String cancelLabel,
 }) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      scrollable: true,
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(cancelLabel),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: KatchiColors.danger,
-            foregroundColor: KatchiColors.white,
+  final confirmed = await showKatchiSheet<bool>(
+    context,
+    builder: (context) => SheetContent(
+      pose: TchiPose.think,
+      title: title,
+      message: message,
+      children: [
+        ButtonPair(
+          first: SoftButton(
+            label: confirmLabel,
+            onPressed: () => Navigator.pop(context, true),
           ),
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(confirmLabel),
+          second: FilledButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(cancelLabel, textAlign: TextAlign.center),
+          ),
         ),
       ],
     ),

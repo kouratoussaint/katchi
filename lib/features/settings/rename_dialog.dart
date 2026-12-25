@@ -1,23 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../design_system/design_system.dart';
 import '../../network/pairing/pairing_models.dart';
 
 Future<String?> askForName(BuildContext context, String current) =>
-    showDialog<String>(
-      context: context,
-      builder: (_) => _RenameDialog(current: current),
-    );
+    showKatchiSheet<String>(context, builder: (_) => _Rename(current: current));
 
-class _RenameDialog extends StatefulWidget {
-  const _RenameDialog({required this.current});
+class _Rename extends StatefulWidget {
+  const _Rename({required this.current});
 
   final String current;
 
   @override
-  State<_RenameDialog> createState() => _RenameDialogState();
+  State<_Rename> createState() => _RenameState();
 }
 
-class _RenameDialogState extends State<_RenameDialog> {
+class _RenameState extends State<_Rename> {
   late final _name = TextEditingController(text: widget.current);
 
   @override
@@ -32,28 +30,29 @@ class _RenameDialogState extends State<_RenameDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      scrollable: true,
-      title: const Text('Nom de cet appareil'),
-      content: TextField(
+  Widget build(BuildContext context) => SheetContent(
+    pose: TchiPose.idle,
+    title: 'Mon nom pour les autres',
+    message: 'Vos proches le voient quand vous partagez avec eux.',
+    children: [
+      TextField(
         controller: _name,
         autofocus: true,
         maxLength: maxDeviceNameLength,
-        decoration: const InputDecoration(
-          helperText: 'Visible par le réseau local pendant la visibilité',
-          helperMaxLines: 2,
-          border: OutlineInputBorder(),
-        ),
+        decoration: const InputDecoration(labelText: 'Nom de cet appareil'),
         onSubmitted: (_) => _submit(),
       ),
-      actions: [
-        TextButton(
+      const SizedBox(height: 10),
+      ButtonPair(
+        first: SoftButton(
+          label: 'Annuler',
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annuler'),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Enregistrer')),
-      ],
-    );
-  }
+        second: FilledButton(
+          onPressed: _submit,
+          child: const Text('Enregistrer'),
+        ),
+      ),
+    ],
+  );
 }

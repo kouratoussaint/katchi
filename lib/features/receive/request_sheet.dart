@@ -1,0 +1,84 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/format.dart';
+import '../../core/models/file_item.dart';
+import '../../core/models/transfer.dart';
+import '../../design_system/design_system.dart';
+import '../transfers/transfers_state.dart';
+import 'receive_state.dart';
+
+/// Quelqu'un veut envoyer des fichiers : rien n'arrive sans accord.
+class RequestSheet extends ConsumerStatefulWidget {
+  const RequestSheet({super.key});
+
+  @override
+  ConsumerState<RequestSheet> createState() => _RequestSheetState();
+}
+
+class _RequestSheetState extends ConsumerState<RequestSheet> {
+  /// Reste à l'écran pendant que la feuille descend.
+  IncomingRequest? _shown;
+
+  static const _previewCount = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final request = _shown =
+        ref.watch(incomingRequestsProvider).firstOrNull ?? _shown;
+    final actions = ref.watch(receiveActionsProvider);
+    if (request == null) return const SizedBox.shrink();
+    final IncomingRequest(:sender, :items) = request;
+    final count = items.length;
+    final hidden = count - _previewCount;
+    final refuse = switch (actions?.refuse) {
+      null => null,
+      final refuse => () => refuse(request),
+    };
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) refuse?.call();
+      },
+      child: SheetContent(
+        pose: TchiPose.offer,
+        title:
+            '${sender.name} vous envoie $count\u00A0'
+            '${count < 2 ? 'élément' : 'éléments'}',
+        message: formatBytes(totalBytes(items)),
+        children: [
+          // Les vignettes attendent l'accord : seuls les noms sont connus.
+          RowList(
+            children: [
+              for (final item in items.take(_previewCount))
+                KatchiRow(
+                  leading: IconTile(child: DrawnIcon(fileIcon(item.kind))),
+                  title: item.name,
+                  subtitle: fileDetail(item),
+                ),
+            ],
+          ),
+          if (hidden > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 54, top: 2),
+              child: Text(
+                'et $hidden ${hidden == 1 ? 'autre' : 'autres'}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          const SizedBox(height: 16),
+          ButtonPair(
+            first: SoftButton(label: 'Refuser', onPressed: refuse),
+            second: ReceiveButton(
+              label: 'Accepter',
+              onPressed: switch (actions?.accept) {
+                null => null,
+                final accept => () => accept(request),
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

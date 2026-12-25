@@ -7,6 +7,7 @@ import 'package:katchi/app/router.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/models/file_item.dart';
 import 'package:katchi/core/models/transfer.dart';
+import 'package:katchi/core/preferences.dart';
 import 'package:katchi/core/services.dart';
 import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/features/pairing/pairing_state.dart';
@@ -20,11 +21,37 @@ import 'package:katchi/features/settings/bluetooth_state.dart';
 import 'package:katchi/network/discovery/bluetooth_discovery.dart';
 import 'package:katchi/network/local_wifi.dart';
 import 'package:katchi/features/send/send_state.dart';
-import 'package:katchi/features/transfers/transfers_page.dart';
 import 'package:katchi/features/transfers/transfers_state.dart';
+import 'package:katchi/storage/media_library.dart';
 
 class Scenario {
-  const Scenario(this.id, this.title, this.path, this.overrides);
+  const Scenario(
+    this.id,
+    this.title,
+    this.path,
+    this.overrides, {
+    this.dark = false,
+    this.empty = false,
+    this.media,
+  });
+
+  final bool dark;
+
+  /// Vrai au tout premier lancement : ni partage ni personne retenue.
+  final bool empty;
+
+  /// Médias du téléphone, si KATCHI peut les montrer.
+  final MediaLibrary? media;
+
+  /// Le même état, en écran sombre.
+  Scenario get inDark => Scenario(
+    '$id-sombre',
+    '$title, sombre',
+    path,
+    overrides,
+    dark: true,
+    media: media,
+  );
 
   final String id;
   final String title;
@@ -47,6 +74,11 @@ class Scenario {
     canScanQrProvider.overrideWithValue(true),
     deviceNameProvider.overrideWithValue('Téléphone d’Awa'),
     transferActionsProvider.overrideWithValue(transfer),
+    historyProvider.overrideWithValue(empty ? const [] : _history),
+    clearHistoryProvider.overrideWithValue(_none),
+    trustedDevicesProvider.overrideWithValue(empty ? const [] : _trusted),
+    forgetDeviceProvider.overrideWithValue(_ignore),
+    if (dark) preferencesProvider.overrideWith(_Dark.new),
     ...overrides,
   ];
 }
@@ -54,12 +86,60 @@ class Scenario {
 void _none() {}
 void _ignore(Object? _) {}
 
+class _Dark extends PreferencesController {
+  @override
+  Preferences build() => const Preferences(dark: true);
+}
+
+/// Médias d'exemple, sans vignette.
+class SampleMedia implements MediaLibrary {
+  const SampleMedia({this.granted = MediaAccess.all, this.count = 30});
+
+  final MediaAccess granted;
+  final int count;
+
+  @override
+  Future<MediaAccess> access(MediaKind kind) async => granted;
+
+  @override
+  Future<MediaAccess> request(MediaKind kind) async => MediaAccess.all;
+
+  @override
+  Future<List<MediaItem>> list(
+    MediaKind kind, {
+    required int offset,
+    required int limit,
+  }) async => [
+    for (var i = offset; i < count && i < offset + limit; i++)
+      switch (kind) {
+        MediaKind.image => MediaItem(
+          uri: 'content://photo/$i',
+          name: 'IMG_$i.jpg',
+          bytes: 3200000 + i * 41000,
+        ),
+        MediaKind.video => MediaItem(
+          uri: 'content://video/$i',
+          name: 'VID_$i.mp4',
+          bytes: 84000000,
+          duration: Duration(seconds: 42 + i),
+        ),
+        MediaKind.audio => MediaItem(
+          uri: 'content://audio/$i',
+          name: 'Morceau $i.mp3',
+          bytes: 5100000,
+          duration: Duration(seconds: 190 + i),
+        ),
+      },
+  ];
+
+  @override
+  Future<Uint8List?> thumbnail(String uri, int size) async => null;
+}
+
 const _send = SendActions(
-  addFiles: _none,
-  addFolder: _none,
+  add: _ignore,
   dropPaths: _ignore,
   toggle: _ignore,
-  remove: _ignore,
   sendTo: _ignore,
 );
 const _devices = DeviceActions(search: _none, requestPermission: _none);
@@ -176,11 +256,56 @@ Scenario _transferring(String id, String title, TransferStatus status) =>
       activeTransferProvider.overrideWithValue(_active(status)),
     ]);
 
-Scenario _result(String id, String title, TransferRecord record) =>
-    Scenario(id, title, '/transferts', [
-      initialTransfersTabProvider.overrideWithValue(TransfersTab.finished),
-      lastResultProvider.overrideWithValue(record),
-    ]);
+Scenario _result(String id, String title, TransferRecord record) => Scenario(
+  id,
+  title,
+  '/transferts',
+  [lastResultProvider.overrideWithValue(record)],
+);
+
+Scenario _media(String id, String title, SampleMedia media, SendTab tab) =>
+    Scenario(id, title, '/envoyer', [
+      sendTabProvider.overrideWith(() => _Tab(tab)),
+    ], media: media);
+
+class _Tab extends SendTabController {
+  _Tab(this.first);
+
+  final SendTab first;
+
+  @override
+  SendTab build() => first;
+}
+
+final _history = [
+  _record(TransferOutcome.completed),
+  _record(
+    TransferOutcome.completed,
+    direction: TransferDirection.receive,
+    peer: 'Android de Ama',
+    files: 1,
+    bytes: 24000000,
+    at: DateTime(2026, 12, 24, 9, 12),
+  ),
+  _record(
+    TransferOutcome.failed,
+    peer: 'iPhone de Jo',
+    files: 8,
+    bytes: 310000000,
+    at: DateTime(2026, 12, 23, 18, 40),
+  ),
+  _record(
+    TransferOutcome.cancelled,
+    files: 2,
+    bytes: 820000000,
+    at: DateTime(2026, 12, 20, 11, 3),
+  ),
+];
+
+final _trusted = [
+  TrustedDevice(device: _pc, since: DateTime(2026, 12, 23)),
+  TrustedDevice(device: _iphone, since: DateTime(2026, 12, 1)),
+];
 
 const _found = DiscoveryResults(devices: [_pc, _iphone], searching: false);
 
@@ -191,7 +316,7 @@ const _wifi = WifiAccess(
 const _hotspotOn = HotspotOn(access: _wifi, addresses: ['192.168.49.1']);
 
 Scenario _hotspot(String id, String title, HotspotState state) =>
-    Scenario(id, title, '/recevoir/sans-wifi', [
+    Scenario(id, title, '/recevoir/aide', [
       hotspotActionsProvider.overrideWithValue(
         const HotspotActions(start: _none, stop: _none),
       ),
@@ -224,6 +349,25 @@ Scenario _pairing(String id, String title, PairingState state) =>
     ]);
 
 final scenarios = [
+  ..._light,
+  for (final scenario in _light)
+    if (const {
+      'accueil',
+      'envoi',
+      'photos',
+      'demande',
+      'assoc-code',
+      'transfert',
+      'pause',
+      'historique',
+      'appareils',
+      'point-actif',
+      'reglages-bluetooth-refuse',
+    }.contains(scenario.id))
+      scenario.inDark,
+];
+
+final _light = [
   Scenario('accueil', 'Accueil, appareils trouvés', '/', [
     discoveryProvider.overrideWithValue(_found),
   ]),
@@ -239,7 +383,7 @@ final scenarios = [
       SendSelection(
         items: _files.sublist(2),
         checkedIds: const {'4'},
-        problem: 'KATCHI n’a pas pu lire cet élément. Réessayez.',
+        problem: 'Je n’arrive pas à lire cet élément. Essayez encore.',
       ),
     ),
   ]),
@@ -361,17 +505,15 @@ final scenarios = [
     'Point d’accès, autorisation refusée',
     const HotspotFailed(WifiFailure.permission),
   ),
-  Scenario(
-    'sans-wifi-guide',
-    'Sans Wi-Fi commun, guide',
-    '/recevoir/sans-wifi',
-    [hotspotActionsProvider.overrideWithValue(null)],
-  ),
+  Scenario('sans-wifi-guide', 'Sans Wi-Fi commun, guide', '/recevoir/aide', [
+    hotspotActionsProvider.overrideWithValue(null),
+  ]),
   Scenario('reception-point', 'Recevoir, point d’accès actif', '/recevoir', [
     receiveStateProvider.overrideWithValue(_ready(Announcement.active, _wifi)),
     hotspotStateProvider.overrideWithValue(_hotspotOn),
   ]),
-  Scenario('demande', 'Demande entrante', '/recevoir/demandes', [
+  Scenario('demande', 'Demande entrante', '/recevoir', [
+    receiveStateProvider.overrideWithValue(_ready()),
     incomingRequestsProvider.overrideWithValue([
       IncomingRequest(id: 'r1', sender: _android, items: _files),
     ]),
@@ -423,46 +565,39 @@ final scenarios = [
         ),
       ],
     ),
-  Scenario('historique', 'Historique', '/transferts', [
-    initialTransfersTabProvider.overrideWithValue(TransfersTab.history),
-    clearHistoryProvider.overrideWithValue(_none),
-    historyProvider.overrideWithValue([
-      _record(TransferOutcome.completed),
-      _record(
-        TransferOutcome.completed,
-        direction: TransferDirection.receive,
-        peer: 'Android de Ama',
-        files: 1,
-        bytes: 24000000,
-        at: DateTime(2026, 12, 24, 9, 12),
-      ),
-      _record(
-        TransferOutcome.failed,
-        peer: 'iPhone de Jo',
-        files: 8,
-        bytes: 310000000,
-        at: DateTime(2026, 12, 23, 18, 40),
-      ),
-      _record(
-        TransferOutcome.cancelled,
-        files: 2,
-        bytes: 820000000,
-        at: DateTime(2026, 12, 20, 11, 3),
-      ),
-    ]),
-  ]),
-  Scenario(
-    'confiance',
-    'Appareils de confiance',
-    '/reglages/appareils-de-confiance',
-    [
-      forgetDeviceProvider.overrideWithValue(_ignore),
-      trustedDevicesProvider.overrideWithValue([
-        TrustedDevice(device: _pc, since: DateTime(2026, 12, 23)),
-        TrustedDevice(device: _iphone, since: DateTime(2026, 12, 1)),
-      ]),
-    ],
+  Scenario('historique', 'Transferts, liste', '/transferts', const []),
+  Scenario('rien', 'Premier lancement', '/transferts', const [], empty: true),
+  _media(
+    'photos',
+    'Envoyer, photos du téléphone',
+    const SampleMedia(),
+    SendTab.photos,
   ),
+  _media(
+    'videos',
+    'Envoyer, quelques vidéos autorisées',
+    const SampleMedia(granted: MediaAccess.some, count: 3),
+    SendTab.videos,
+  ),
+  _media(
+    'musique',
+    'Envoyer, musique du téléphone',
+    const SampleMedia(),
+    SendTab.music,
+  ),
+  _media(
+    'photos-accord',
+    'Envoyer, accord à donner',
+    const SampleMedia(granted: MediaAccess.none),
+    SendTab.photos,
+  ),
+  _media(
+    'photos-aucune',
+    'Envoyer, aucune photo',
+    const SampleMedia(count: 0),
+    SendTab.photos,
+  ),
+  Scenario('aide-envoi', 'Aide, depuis Envoyer', '/envoyer/aide', const []),
 ];
 
 @visibleForTesting

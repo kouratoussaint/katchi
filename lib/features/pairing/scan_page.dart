@@ -4,12 +4,18 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/destinations.dart';
+import '../../app/router.dart';
+import '../../core/sounds.dart';
 import '../../design_system/design_system.dart';
+import '../send/send_state.dart';
 import 'pairing_state.dart';
 
-/// Lecture du QR Code d'association. L'image reste sur l'appareil.
+/// Lecture du code affiché par l'autre appareil. L'image reste ici.
 class ScanPage extends ConsumerStatefulWidget {
-  const ScanPage({super.key});
+  const ScanPage({super.key, this.toSend = false});
+
+  /// Envoie la sélection dès que l'appareil est reconnu.
+  final bool toSend;
 
   @override
   ConsumerState<ScanPage> createState() => _ScanPageState();
@@ -18,36 +24,35 @@ class ScanPage extends ConsumerStatefulWidget {
 class _ScanPageState extends ConsumerState<ScanPage> {
   bool _done = false;
 
+  void _leave() => context.go(
+    widget.toSend ? AppRoutes.recipient : AppDestination.devices.path,
+  );
+
   void _onDetect(zxing.BarcodeCapture capture) {
     if (_done || !mounted) return;
     _done = true;
     final text = capture.barcodes.first.text;
-    context.go(AppDestination.devices.path);
-    ref.read(pairingControllerProvider.notifier).pairWithQr(text);
+    ref.read(playSoundProvider)(KatchiSound.found);
+    final send = widget.toSend ? ref.read(sendActionsProvider)?.scan : null;
+    _leave();
+    if (send != null) {
+      send(text);
+    } else {
+      ref.read(pairingControllerProvider.notifier).pairWithQr(text);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final side = context.pageMargin;
     return KatchiPage.fill(
-      title: 'Scanner le QR Code',
-      onBack: () => context.go(AppDestination.devices.path),
-      backOnWide: true,
+      title: 'Visez le code',
+      flood: widget.toSend ? KatchiPalette.send : null,
+      onBack: _leave,
       body: Padding(
-        padding: EdgeInsets.fromLTRB(
-          context.pageMargin,
-          8,
-          context.pageMargin,
-          20,
-        ),
+        padding: EdgeInsets.fromLTRB(side, 4, side, 20),
         child: Column(
           children: [
-            Text(
-              'Sur l’autre appareil, ouvrez Recevoir puis activez la '
-              'visibilité.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            const SizedBox(height: 14),
             Expanded(
               child: ClipRRect(
                 borderRadius: KatchiRadius.large,
@@ -60,30 +65,30 @@ class _ScanPageState extends ConsumerState<ScanPage> {
                   texts: zxing.ScannerLocalizationsFr(),
                   onDetect: _onDetect,
                   errorBuilder: (context, error) => ColoredBox(
-                    color: KatchiColors.white,
+                    color: context.palette.page,
                     child: Center(
                       child: SingleChildScrollView(
-                        child: error is zxing.CameraPermissionException
-                            ? const EmptyState(
-                                icon: Icons.no_photography_outlined,
-                                title: 'Caméra non autorisée',
-                                message:
-                                    'Autorisez la caméra pour KATCHI dans les '
-                                    'réglages du téléphone, ou utilisez la '
-                                    'saisie d’adresse.',
-                              )
-                            : const EmptyState(
-                                icon: Icons.no_photography_outlined,
-                                title: 'Caméra indisponible',
-                                message:
-                                    'Utilisez la recherche d’appareils ou la '
-                                    'saisie d’adresse.',
-                              ),
+                        child: Moment(
+                          pose: TchiPose.sad,
+                          title: 'Je ne vois rien',
+                          message: error is zxing.CameraPermissionException
+                              ? 'Autorisez l’appareil photo pour KATCHI dans '
+                                    'les réglages du téléphone.'
+                              : 'L’appareil photo n’est pas disponible. '
+                                    'Revenez en arrière, puis touchez « Besoin '
+                                    'd’aide ? ».',
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Votre proche touche Recevoir : le code s’affiche sur son écran.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge,
             ),
           ],
         ),

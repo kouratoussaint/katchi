@@ -12,6 +12,7 @@ import '../network/local_wifi.dart';
 import '../network/pairing/pairing_client.dart';
 import '../security/secret_store.dart';
 import '../storage/local_store.dart';
+import '../storage/media_library.dart';
 import '../storage/outgoing_files.dart';
 import '../storage/received_files.dart';
 import '../storage/system_storage.dart';
@@ -107,4 +108,12 @@ final localWifiProvider = Provider<LocalWifi>((ref) => SystemLocalWifi());
 
 final bluetoothDiscoveryProvider = Provider<BluetoothDiscovery>(
   (ref) => const SystemBluetoothDiscovery(),
+);
+
+/// Nulle là où le système ne laisse pas KATCHI montrer les médias : son propre
+/// sélecteur est alors proposé.
+final mediaLibraryProvider = Provider<MediaLibrary?>(
+  (ref) => ref.watch(devicePlatformProvider) == DevicePlatform.android
+      ? const AndroidMediaLibrary()
+      : null,
 );

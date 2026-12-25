@@ -8,9 +8,17 @@
     <!-- Ajoutées par le paquet caméra, inutiles pour lire un QR Code. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
-    <!-- Les fichiers envoyés sont choisis un par un dans le sélecteur du
-         système : KATCHI ne lit jamais le reste du stockage. -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <!-- Photos, vidéos et musiques affichées dans KATCHI pour les choisir.
+         Demandées à l'ouverture de chaque catégorie, jamais au démarrage. Les
+         documents passent par le sélecteur du système, sans autorisation. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32"
+        tools:node="replace" />
 
     <!-- Transfert qui continue écran éteint ou en arrière-plan. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

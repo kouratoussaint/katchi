@@ -1,169 +1,223 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart';
 
 import '../../app/destinations.dart';
+import '../../app/navigation.dart';
 import '../../app/router.dart';
+import '../../core/services.dart';
 import '../../design_system/design_system.dart';
-import 'hotspot_state.dart';
-import 'qr_panel.dart';
-import '../transfers/transfers_state.dart';
 import 'receive_state.dart';
 
-class ReceivePage extends ConsumerWidget {
+/// Ouvrir cette page suffit pour recevoir : l'appareil écoute et montre son
+/// code.
+class ReceivePage extends ConsumerStatefulWidget {
   const ReceivePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ReceivePage> createState() => _ReceivePageState();
+}
+
+class _ReceivePageState extends ConsumerState<ReceivePage> {
+  bool _visible = false;
+  Timer? _renewal;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (visible == _visible) return;
+    _visible = visible;
+    // Hors de la construction : ces actions changent l'état affiché.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_visible && ref.read(receiveStateProvider) is ReceiveInactive) {
+        ref.read(receiveActionsProvider)?.start();
+      }
+      _planRenewal(ref.read(receiveStateProvider));
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(receiveStateProvider, (_, now) => _planRenewal(now));
+  }
+
+  /// Le code ne sert que deux minutes : en montrer un neuf avant la fin.
+  void _planRenewal(ReceiveState state) {
+    _renewal?.cancel();
+    if (!_visible || state is! ReceiveReady) return;
+    final left = state.qrExpiresAt.difference(ref.read(clockProvider)());
+    final wait = left - const Duration(seconds: 5);
+    _renewal = Timer(wait.isNegative ? Duration.zero : wait, () {
+      if (mounted) ref.read(receiveActionsProvider)?.renewQr();
+    });
+  }
+
+  @override
+  void dispose() {
+    _renewal?.cancel();
+    super.dispose();
+  }
+
+  (TchiPose, String) _guide(ReceiveState state) => switch (state) {
+    ReceiveInactive() => (
+      TchiPose.sleep,
+      'Je me repose. Réveillez-moi quand vous attendez des fichiers.',
+    ),
+    ReceiveStarting() => (TchiPose.wait, 'Une seconde, je m’installe…'),
+    ReceiveFailed() => (
+      TchiPose.sad,
+      'Je n’arrive pas à écouter. Vérifiez votre Wi-Fi, puis réessayez.',
+    ),
+    ReceiveNoNetwork() => (
+      TchiPose.sad,
+      'Pas de Wi-Fi ici. Mettez les deux appareils sur le même Wi-Fi, même '
+          'sans Internet.',
+    ),
+    ReceiveReady(wifi: _?) => (
+      TchiPose.hear,
+      'Votre proche scanne ce code : il rejoindra aussi mon Wi-Fi.',
+    ),
+    ReceiveReady(announcement: Announcement.active) => (
+      TchiPose.hear,
+      'J’écoute… Votre proche vous choisit, ou scanne ce code.',
+    ),
+    ReceiveReady(announcement: Announcement.pending) => (
+      TchiPose.hear,
+      'Votre proche peut scanner ce code. Si une question s’affiche, '
+          'acceptez-la.',
+    ),
+    ReceiveReady(announcement: Announcement.denied) => (
+      TchiPose.show,
+      'Votre proche peut scanner ce code. Pour qu’il vous trouve tout seul, '
+          'autorisez KATCHI dans Réglages, Confidentialité, Réseau local.',
+    ),
+    ReceiveReady() => (
+      TchiPose.hear,
+      'Votre proche scanne ce code pour vous trouver.',
+    ),
+  };
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(receiveStateProvider);
     final actions = ref.watch(receiveActionsProvider);
-    final requests = ref.watch(incomingRequestsProvider).length;
-    final stop = TintedButton(
-      icon: Icons.stop_circle_outlined,
-      label: 'Arrêter la réception',
-      onPressed: actions?.stop,
-    );
-    final status = KatchiCard(
-      child: switch (state) {
-        ReceiveInactive() => EmptyState(
-          icon: Icons.file_download_off_outlined,
-          title: 'Réception inactive',
-          message: 'Les autres appareils du réseau ne voient pas celui-ci.',
-          action: actions == null
-              ? null
-              : FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: KatchiColors.orange,
-                    foregroundColor: KatchiColors.night,
-                  ),
-                  onPressed: actions.start,
-                  child: Text('Activer la réception'),
-                ),
-        ),
-        ReceiveStarting() => const EmptyState(
-          illustration: SizedBox.square(
-            dimension: 44,
-            child: CircularProgressIndicator(semanticsLabel: 'Démarrage'),
-          ),
-          title: 'Démarrage…',
-          message: 'KATCHI prépare une connexion chiffrée.',
-        ),
-        ReceiveFailed() => EmptyState(
-          icon: Icons.error_outline_rounded,
-          tone: StateTone.danger,
-          title: 'Démarrage impossible',
-          message:
-              'Vérifiez le Wi-Fi et le pare-feu de cet appareil, puis '
-              'réessayez.',
-          action: FilledButton.icon(
-            onPressed: actions?.start,
-            icon: const Icon(Icons.refresh_rounded, size: 20),
-            label: const Text('Réessayer'),
-          ),
-        ),
-        ReceiveNoNetwork() => EmptyState(
-          icon: Icons.wifi_off_rounded,
-          title: 'Aucun réseau local',
-          message:
-              'Connectez les deux appareils au même Wi-Fi ou au même '
-              'point d’accès. Internet n’est pas nécessaire.',
-          action: FilledButton.icon(
-            onPressed: actions?.start,
-            icon: const Icon(Icons.refresh_rounded, size: 20),
-            label: const Text('Réessayer'),
-          ),
-        ),
-        ReceiveReady(:final deviceName, announcement: Announcement.active) =>
-          EmptyState(
-            icon: Icons.wifi_tethering_rounded,
-            tone: StateTone.success,
-            title: 'Prêt à recevoir',
-            message:
-                'Les appareils du même réseau voient celui-ci sous le nom '
-                '«\u00A0$deviceName\u00A0».',
-            action: stop,
-          ),
-        ReceiveReady(:final announcement) => EmptyState(
-          icon: Icons.visibility_off_outlined,
-          title: 'Joignable par QR Code ou adresse',
-          message: switch (announcement) {
-            Announcement.pending =>
-              'Si le système demande l’accès au réseau local, acceptez : '
-                  'cet appareil apparaîtra dans les recherches.',
-            Announcement.denied =>
-              'Pour apparaître dans les recherches, autorisez KATCHI dans '
-                  'Réglages, Confidentialité, Réseau local.',
-            _ =>
-              'Ce réseau ne permet pas d’apparaître dans les recherches '
-                  'des autres appareils.',
-          },
-          action: stop,
-        ),
-      },
-    );
-    final inbox = KatchiCard(
-      padding: EdgeInsets.zero,
-      child: KatchiLinkTile(
-        icon: Icons.move_to_inbox_rounded,
-        title: 'Demandes entrantes',
-        subtitle: switch (requests) {
-          0 => 'Aucune demande en attente',
-          1 => '1 demande en attente',
-          _ => '$requests demandes en attente',
-        },
-        onTap: () => context.go(AppRoutes.incomingRequests),
+    final textTheme = Theme.of(context).textTheme;
+    final (pose, text) = _guide(state);
+    final ready = state is ReceiveReady ? state : null;
+
+    void stop() {
+      actions?.stop();
+      openSection(context, ref, AppDestination.home);
+    }
+
+    final button = switch (state) {
+      ReceiveReady() || ReceiveStarting() => FilledButton(
+        onPressed: actions == null ? null : stop,
+        child: const Text('Arrêter'),
       ),
-    );
-    final hotspot = ref.watch(hotspotStateProvider);
-    final links = Column(
-      children: [
-        inbox,
-        const SizedBox(height: 16),
-        KatchiCard(
-          padding: EdgeInsets.zero,
-          child: KatchiLinkTile(
-            icon: Icons.wifi_tethering_rounded,
-            title: switch (hotspot) {
-              HotspotOn() => 'Point d’accès actif',
-              _ => 'Pas de Wi-Fi commun ?',
-            },
-            subtitle: switch (hotspot) {
-              HotspotOn(:final access) => 'Réseau ${access.ssid}',
-              _ => 'Relier les deux appareils par un point d’accès',
-            },
-            onTap: () => context.go(AppRoutes.withoutWifi),
+      ReceiveInactive() => FilledButton(
+        onPressed: actions?.start,
+        child: const Text('Recevoir'),
+      ),
+      _ => FilledButton(
+        onPressed: actions?.start,
+        child: const Text('Réessayer'),
+      ),
+    };
+
+    return KatchiPage.fill(
+      title: ready == null ? 'Recevoir' : 'Prêt à recevoir',
+      flood: KatchiPalette.receive,
+      body: FillOrScroll(
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          if (ready != null) ...[
+            Text(
+              'Vos proches vous voient sous ce nom :',
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium,
+            ),
+            Text(
+              ready.deviceName,
+              textAlign: TextAlign.center,
+              style: textTheme.titleLarge,
+            ),
+            const SizedBox(height: 6),
+          ],
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 236),
+              child: Radar(
+                inward: true,
+                active: ready != null,
+                center: ready == null
+                    ? const SizedBox.shrink()
+                    : _QrCode(ready.qrData),
+              ),
+            ),
           ),
-        ),
-      ],
-    );
-    const gap = SizedBox(height: 16);
-    return KatchiPage(
-      title: 'Recevoir des fichiers',
-      onBack: () => context.go(AppDestination.home.path),
-      children: [
-        if (state is! ReceiveReady) ...[
-          status,
-          gap,
-          links,
-        ] else if (context.isWide)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 8),
+          BottomPanel(
             children: [
-              Expanded(child: Column(children: [status, gap, links])),
-              const SizedBox(width: 24),
-              Expanded(
-                child: QrPanel(ready: state, onRenew: actions?.renewQr),
+              TchiGuide(pose: pose, text: text, size: 96),
+              const SizedBox(height: 10),
+              ButtonPair(
+                first: SoftButton(
+                  label: 'Besoin d’aide\u00A0?',
+                  onPressed: () => context.go(AppRoutes.receiveHelp),
+                ),
+                second: button,
               ),
             ],
-          )
-        else ...[
-          status,
-          gap,
-          QrPanel(ready: state, onRenew: actions?.renewQr),
-          gap,
-          links,
+          ),
         ],
-      ],
+      ),
     );
   }
+}
+
+class _QrCode extends StatelessWidget {
+  const _QrCode(this.data);
+
+  final String data;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(4),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 260, maxHeight: 260),
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: Semantics(
+          label: 'Code à scanner par votre proche',
+          image: true,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              color: KatchiColors.white,
+              borderRadius: BorderRadius.all(Radius.circular(26)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: PrettyQrView.data(
+                data: data,
+                decoration: const PrettyQrDecoration(
+                  shape: PrettyQrSmoothSymbol(
+                    roundFactor: 0,
+                    color: KatchiColors.night,
+                  ),
+                  quietZone: PrettyQrQuietZone.standard,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

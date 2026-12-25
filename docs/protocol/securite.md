@@ -23,7 +23,7 @@ Hors de portée : un appareil déjà piraté, ou une personne qui tient en main 
 - L'annonce contient la version du protocole, le nom, le type d'appareil, ses adresses locales et son port. Pas d'empreinte : elle permettrait de suivre un appareil d'un réseau à l'autre.
 - Un appareil n'est affiché « Disponible » qu'après une connexion TLS réussie, jamais sur la seule foi de l'annonce.
 - Bluetooth, si la personne l'active : mêmes informations que l'annonce mDNS, avec la même méfiance.
-- Si le réseau filtre mDNS : QR Code, ou saisie de l'adresse et du port.
+- Si le réseau filtre mDNS : QR Code, ou code de secours. Ce code contient l'adresse et le port, sans secret : le code à six chiffres est ensuite comparé comme d'habitude.
 
 ## 3. Connexion chiffrée
 
@@ -49,7 +49,7 @@ L'appareil qui reçoit s'engage sur son nombre aléatoire avant de voir celui de
 
 ### Durée
 
-L'association dure jusqu'à la fermeture de l'application, sauf si la personne choisit « Faire confiance ». L'empreinte vérifiée est alors conservée sur l'appareil, avec son nom et sa dernière adresse. Chaque appareil décide pour lui-même : il faut faire ce choix des deux côtés. La confiance se retire dans Réglages, avec effet immédiat. Elle évite l'association, jamais l'accord.
+L'association dure jusqu'à la fermeture de l'application, sauf si la personne choisit de retenir l'appareil. L'empreinte vérifiée est alors conservée sur l'appareil, avec son nom et sa dernière adresse. Chaque appareil décide pour lui-même : il faut faire ce choix des deux côtés. La confiance se retire dans Réglages, avec effet immédiat. Elle évite l'association, jamais l'accord.
 
 ## 5. Accord et transfert (Lot 04)
 

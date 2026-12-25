@@ -1,0 +1,79 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/models/file_item.dart';
+import '../../design_system/design_system.dart';
+import 'media_state.dart';
+
+/// Aperçu d'un fichier choisi sur cet appareil : sa vignette si elle existe,
+/// sinon l'icône de son type.
+class FileThumb extends ConsumerWidget {
+  const FileThumb({super.key, required this.item, this.iconSize = 25});
+
+  final FileItem item;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final icon = ColoredBox(
+      color: context.palette.tint,
+      child: Center(child: DrawnIcon(fileIcon(item.kind), size: iconSize)),
+    );
+    final visual = item.kind == FileKind.image || item.kind == FileKind.video;
+    if (!visual) return icon;
+    if (item.id.startsWith('content://')) {
+      final cache = ref.watch(thumbnailCacheProvider);
+      if (cache == null) return icon;
+      return _Thumbnail(load: () => cache.of(item.id), id: item.id, icon: icon);
+    }
+    if (item.kind == FileKind.image && !kIsWeb) {
+      return Image.file(
+        File(item.id),
+        fit: BoxFit.cover,
+        cacheWidth: 256,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => icon,
+      );
+    }
+    return icon;
+  }
+}
+
+class _Thumbnail extends StatefulWidget {
+  const _Thumbnail({required this.load, required this.id, required this.icon});
+
+  final Future<Uint8List?> Function() load;
+  final String id;
+  final Widget icon;
+
+  @override
+  State<_Thumbnail> createState() => _ThumbnailState();
+}
+
+class _ThumbnailState extends State<_Thumbnail> {
+  late Future<Uint8List?> _bytes = widget.load();
+
+  @override
+  void didUpdateWidget(_Thumbnail old) {
+    super.didUpdateWidget(old);
+    if (old.id != widget.id) _bytes = widget.load();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _bytes,
+    builder: (context, snapshot) => switch (snapshot.data) {
+      null => widget.icon,
+      final bytes => Image.memory(
+        bytes,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => widget.icon,
+      ),
+    },
+  );
+}

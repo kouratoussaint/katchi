@@ -350,9 +350,9 @@ void main() {
           90 * 1024 * 1024,
         );
         expect(notifications.shown.map((n) => n.$2), [
-          'Téléphone veut vous envoyer des fichiers',
-          'Connexion perdue avec Téléphone',
-          'Transfert terminé',
+          'Téléphone vous envoie des fichiers',
+          'Je ne vois plus Téléphone',
+          'Tout est arrivé',
         ]);
         phone.read(clearHistoryProvider)();
         await until(() => phone.read(historyProvider).isEmpty);
@@ -481,7 +481,7 @@ void main() {
       await until(() => last(phone) != null);
       expect(background.calls.take(2), [
         'Envoi vers Mac',
-        'En attente de l’accord',
+        'J’attends sa réponse',
       ]);
       expect(background.calls.last, 'fin');
       expect(background.calls.where((c) => c == 'fin'), hasLength(1));

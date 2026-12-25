@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/models/file_item.dart';
 import 'package:katchi/core/models/transfer.dart';
+import 'package:katchi/core/sounds.dart';
 import 'package:katchi/features/transfers/transfers_state.dart';
 
 import '../test_app.dart';
@@ -26,11 +27,13 @@ void main() {
       const peer = Device(id: 'x', name: 'Mac', platform: DevicePlatform.macos);
       final items = [FileItem.file(id: 'a', name: 'a.pdf', bytes: 10)];
       final controller = _Scripted();
+      final sounds = FakeSounds();
       await pumpKatchi(
         tester,
         size: size,
         platform: platform,
         overrides: [transferControllerProvider.overrideWith(() => controller)],
+        sounds: sounds,
       );
       // Lu une première fois par l'application elle-même.
       ProviderScope.containerOf(tester.element(find.text('Accueil').first))
@@ -42,7 +45,7 @@ void main() {
         ),
       );
       await settle(tester);
-      expect(find.text('Mac veut vous envoyer'), findsOneWidget);
+      expect(find.text('Mac vous envoie 1\u00A0élément'), findsOneWidget);
 
       final active = ActiveTransfer(
         direction: TransferDirection.receive,
@@ -54,7 +57,8 @@ void main() {
       );
       controller.show(TransfersState(active: active));
       await settle(tester);
-      expect(find.text('Transfert depuis : Mac'), findsOneWidget);
+      expect(find.text('Mac vous envoie 1\u00A0élément'), findsNothing);
+      expect(find.text('Réception de Mac'), findsOneWidget);
       expect(find.text('Pause'), findsOneWidget);
 
       controller.show(
@@ -71,13 +75,24 @@ void main() {
         ),
       );
       await settle(tester);
-      expect(find.text('Transfert terminé'), findsOneWidget);
+      expect(find.text('Tout est arrivé\u00A0!'), findsOneWidget);
       expect(find.textContaining('Téléchargements/KATCHI'), findsOneWidget);
 
-      // Un deuxième transfert ramène à « En cours ».
+      expect(sounds.played, [
+        KatchiSound.request,
+        KatchiSound.receive,
+        KatchiSound.done,
+      ]);
+
+      // Une fois vu, il laisse la place à la liste.
+      await tester.tap(find.text('Transferts').first);
+      await settle(tester);
+      expect(find.text('Tout est arrivé\u00A0!'), findsNothing);
+
+      // Un deuxième transfert reprend la place du résultat.
       controller.show(TransfersState(active: active));
       await settle(tester);
-      expect(find.text('Transfert depuis : Mac'), findsOneWidget);
+      expect(find.text('Réception de Mac'), findsOneWidget);
     });
   }
 }

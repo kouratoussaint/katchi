@@ -1,0 +1,92 @@
+import 'dart:math';
+
+import 'package:flutter/rendering.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../layout.dart';
+
+/// Colonne qui remplit la hauteur, et ne défile que si la place manque.
+class FillOrScroll extends StatelessWidget {
+  const FillOrScroll({
+    super.key,
+    required this.padding,
+    required this.children,
+  });
+
+  final EdgeInsets padding;
+
+  /// Peut contenir des [Expanded], avec une hauteur minimale.
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: box.maxHeight),
+        child: IntrinsicHeight(
+          child: Padding(
+            padding: padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Consignes et boutons sous un visuel qui occupe toute la largeur.
+class BottomPanel extends StatelessWidget {
+  const BottomPanel({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: context.pageMargin),
+    child: Center(
+      child: MaxWidth(
+        460,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Largeur maximale, prise en compte aussi pour mesurer la hauteur : sans
+/// cela, un texte plus étroit que la page dépasserait.
+class MaxWidth extends SingleChildRenderObjectWidget {
+  const MaxWidth(this.width, {super.key, required Widget super.child});
+
+  final double width;
+
+  @override
+  RenderConstrainedBox createRenderObject(BuildContext context) =>
+      _RenderMaxWidth(width);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderConstrainedBox renderObject,
+  ) => renderObject.additionalConstraints = BoxConstraints(maxWidth: width);
+}
+
+class _RenderMaxWidth extends RenderConstrainedBox {
+  _RenderMaxWidth(double width)
+    : super(additionalConstraints: BoxConstraints(maxWidth: width));
+
+  double _clamp(double width) => min(width, additionalConstraints.maxWidth);
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      super.computeMinIntrinsicHeight(_clamp(width));
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      super.computeMaxIntrinsicHeight(_clamp(width));
+}

@@ -3,13 +3,15 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/destinations.dart';
-import '../../app/router.dart';
 import '../../core/app_info.dart';
+import '../../core/preferences.dart';
+import '../../core/services.dart';
+import '../../core/sounds.dart';
 import '../../design_system/design_system.dart';
-import '../devices/local_device.dart';
-import '../devices/trusted_state.dart';
-import '../receive/receive_state.dart';
 import '../../network/discovery/bluetooth_discovery.dart';
+import '../devices/local_device.dart';
+import '../devices/trusted_list.dart';
+import '../receive/receive_state.dart';
 import 'bluetooth_state.dart';
 import 'rename_dialog.dart';
 
@@ -18,186 +20,166 @@ class SettingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final name = ref.watch(deviceNameProvider);
-    final trusted = ref.watch(trustedDevicesProvider).length;
-    final bluetooth = ref.watch(bluetoothStateProvider);
+    final palette = context.palette;
     final textTheme = Theme.of(context).textTheme;
-    Widget section(String title) => Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Semantics(
-        header: true,
-        child: Text(title, style: textTheme.titleMedium),
+    final name = ref.watch(deviceNameProvider);
+    final bluetooth = ref.watch(bluetoothStateProvider);
+    final preferences = ref.watch(preferencesProvider);
+    final change = ref.read(preferencesProvider.notifier);
+    final platform = ref.watch(devicePlatformProvider);
+    final line = Divider(height: 1, color: palette.line);
+
+    Widget toggle({
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required bool value,
+      required ValueChanged<bool> onChanged,
+      bool problem = false,
+    }) => SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      secondary: Icon(icon, color: palette.accent),
+      title: Text(title, style: textTheme.titleSmall),
+      subtitle: Text(
+        subtitle,
+        style: textTheme.bodySmall?.copyWith(
+          color: problem ? palette.danger : palette.soft,
+        ),
       ),
+      value: value,
+      onChanged: onChanged,
     );
 
-    final (device, search, security, privacy, about) = (
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final mine = KatchiCard(
+      padding: EdgeInsets.zero,
+      child: Column(
         children: [
-          section('Cet appareil'),
-          KatchiCard(
-            padding: EdgeInsets.zero,
-            child: KatchiLinkTile(
-              icon: Icons.badge_outlined,
-              title: 'Nom affiché aux autres appareils',
-              subtitle: name ?? 'Chargement…',
-              onTap: () async {
-                final entered = await askForName(context, name ?? '');
-                if (entered == null) return;
-                await ref.read(localDeviceProvider.notifier).rename(entered);
-                final receive = ref.read(receiveControllerProvider.notifier);
-                if (receive.isRunning) await receive.start();
-              },
-            ),
+          KatchiLinkTile(
+            icon: platform.isMobile
+                ? Icons.smartphone_rounded
+                : Icons.laptop_rounded,
+            title: 'Mon nom pour les autres',
+            subtitle: name ?? '…',
+            onTap: () async {
+              final entered = await askForName(context, name ?? '');
+              if (entered == null) return;
+              await ref.read(localDeviceProvider.notifier).rename(entered);
+              final receive = ref.read(receiveControllerProvider.notifier);
+              if (receive.isRunning) await receive.start();
+            },
           ),
+          line,
+          toggle(
+            icon: Icons.volume_up_rounded,
+            title: 'Sons',
+            subtitle: 'À chaque étape du partage',
+            value: preferences.sounds,
+            onChanged: (on) {
+              change.setSounds(on);
+              ref.read(playSoundProvider)(KatchiSound.tap);
+            },
+          ),
+          line,
+          toggle(
+            icon: Icons.dark_mode_outlined,
+            title: 'Écran sombre',
+            subtitle: 'Plus doux le soir',
+            value: preferences.dark,
+            onChanged: (on) {
+              ref.read(playSoundProvider)(KatchiSound.tap);
+              change.setDark(on);
+            },
+          ),
+          line,
+          toggle(
+            icon: Icons.bluetooth_rounded,
+            title: 'Chercher aussi par Bluetooth',
+            subtitle: switch (bluetooth.problem) {
+              BluetoothStatus.denied =>
+                'Donnez votre accord dans les réglages de l’appareil, puis '
+                    'réessayez.',
+              BluetoothStatus.off =>
+                'Le Bluetooth est éteint. Allumez-le pour que ça serve.',
+              BluetoothStatus.unsupported => 'Cet appareil ne le permet pas.',
+              _ =>
+                'Si vos proches n’apparaissent pas. À allumer sur les deux '
+                    'appareils.',
+            },
+            problem: bluetooth.problem != null,
+            value: bluetooth.enabled,
+            onChanged: ref.watch(setBluetoothProvider),
+          ),
+          if (!context.isWide) ...[
+            line,
+            KatchiLinkTile(
+              icon: AppDestination.devices.icon,
+              title: 'Appareils autour de vous',
+              subtitle: 'Relier un appareil avant de partager',
+              onTap: () => context.go(AppDestination.devices.path),
+            ),
+          ],
         ],
       ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          section('Recherche'),
-          KatchiCard(
-            padding: EdgeInsets.zero,
-            child: SwitchListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
-              ),
-              secondary: const Icon(
-                Icons.bluetooth_rounded,
-                color: KatchiColors.blue,
-              ),
-              title: Text(
-                'Trouver aussi par Bluetooth',
-                style: textTheme.titleSmall,
-              ),
-              subtitle: Text(
-                switch (bluetooth.problem) {
-                  BluetoothStatus.denied =>
-                    'Bluetooth non autorisé. Autorisez-le pour KATCHI dans les '
-                        'réglages du système, puis réessayez.',
-                  BluetoothStatus.off =>
-                    'Le Bluetooth est éteint. Allumez-le pour que cette option '
-                        'serve.',
-                  BluetoothStatus.unsupported =>
-                    'Cet appareil ne le permet pas.',
-                  _ =>
-                    'Utile si le Wi-Fi bloque la recherche. À activer sur les '
-                        'deux appareils. Les fichiers passent toujours par le '
-                        'Wi-Fi.',
-                },
-                style: textTheme.bodySmall?.copyWith(
-                  color: bluetooth.problem == null
-                      ? KatchiColors.nightMuted
-                      : KatchiColors.danger,
-                ),
-              ),
-              value: bluetooth.enabled,
-              onChanged: ref.watch(setBluetoothProvider),
-            ),
-          ),
-        ],
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          section('Sécurité'),
-          KatchiCard(
-            padding: EdgeInsets.zero,
-            child: KatchiLinkTile(
-              icon: Icons.verified_user_outlined,
-              title: 'Appareils de confiance',
-              subtitle: switch (trusted) {
-                0 => 'Aucun appareil enregistré',
-                1 => '1 appareil enregistré',
-                _ => '$trusted appareils enregistrés',
-              },
-              onTap: () => context.go(AppRoutes.trustedDevices),
-            ),
-          ),
-        ],
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          section('Confidentialité'),
-          KatchiCard(
-            child: Text(
-              '${AppInfo.name} est conçu pour les transferts locaux : sans '
-              'compte, sans publicité et sans envoi de vos fichiers vers un '
-              'serveur distant.',
-              style: textTheme.bodyMedium,
-            ),
-          ),
-        ],
-      ),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          section('À propos'),
-          KatchiCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  leading: const Icon(
-                    Icons.info_outline_rounded,
-                    color: KatchiColors.blue,
-                  ),
-                  title: Text(
+    );
+    const trusted = Section(title: 'Personnes retenues', child: TrustedList());
+    final about = Section(
+      title: 'À propos',
+      child: KatchiCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
                     '${AppInfo.name} by ${AppInfo.publisher}',
                     style: textTheme.titleSmall,
                   ),
-                  subtitle: Text(
+                  Text(
                     'Version ${AppInfo.version}',
-                    style: textTheme.bodySmall,
+                    style: textTheme.bodySmall?.copyWith(color: palette.soft),
                   ),
-                ),
-                const Divider(height: 1, color: KatchiColors.border),
-                KatchiLinkTile(
-                  icon: Icons.article_outlined,
-                  title: 'Licences des composants',
-                  onTap: () => showLicensePage(
-                    context: context,
-                    applicationName: AppInfo.name,
-                    applicationVersion: AppInfo.version,
-                    useRootNavigator: true,
+                  const SizedBox(height: 8),
+                  Text(
+                    'Sans compte et sans publicité. Vos fichiers vont '
+                    'directement d’un appareil à l’autre, jamais sur Internet.',
+                    style: textTheme.bodyMedium,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+            line,
+            KatchiLinkTile(
+              icon: Icons.article_outlined,
+              title: 'Licences',
+              onTap: () => showLicensePage(
+                context: context,
+                applicationName: AppInfo.name,
+                applicationVersion: AppInfo.version,
+                useRootNavigator: true,
+              ),
+            ),
+          ],
+        ),
       ),
     );
     const gap = SizedBox(height: 24);
     return KatchiPage(
       title: AppDestination.settings.label,
-      children: [
-        if (context.isWide)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(children: [device, gap, search, gap, security]),
+      children: context.isWide
+          ? [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: mine),
+                  const SizedBox(width: 32),
+                  Expanded(child: Column(children: [trusted, gap, about])),
+                ],
               ),
-              const SizedBox(width: 24),
-              Expanded(child: Column(children: [privacy, gap, about])),
-            ],
-          )
-        else ...[
-          device,
-          gap,
-          search,
-          gap,
-          security,
-          gap,
-          privacy,
-          gap,
-          about,
-        ],
-      ],
+            ]
+          : [mine, gap, trusted, gap, about],
     );
   }
 }

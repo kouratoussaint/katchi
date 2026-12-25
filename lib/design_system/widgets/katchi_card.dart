@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../colors.dart';
 import '../layout.dart';
+import '../palette.dart';
 
-/// Carte blanche à coins arrondis et ombre discrète.
+/// Bloc teinté à coins arrondis.
 class KatchiCard extends StatelessWidget {
   const KatchiCard({
     super.key,
@@ -15,29 +15,12 @@ class KatchiCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        borderRadius: KatchiRadius.medium,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0F071B49),
-            blurRadius: 18,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Material(
-        color: KatchiColors.white,
-        shape: const RoundedRectangleBorder(
-          borderRadius: KatchiRadius.medium,
-          side: BorderSide(color: KatchiColors.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(padding: padding, child: child),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Material(
+    color: context.palette.tint,
+    borderRadius: KatchiRadius.medium,
+    clipBehavior: Clip.antiAlias,
+    child: Padding(padding: padding, child: child),
+  );
 }
 
 /// Ligne ouvrant une autre page, à placer dans une [KatchiCard] sans marge.
@@ -58,22 +41,18 @@ class KatchiLinkTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final palette = context.palette;
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Icon(icon, color: KatchiColors.blue),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      leading: Icon(icon, color: palette.accent),
       title: Text(title, style: textTheme.titleSmall),
       subtitle: subtitle == null
           ? null
           : Text(
               subtitle!,
-              style: textTheme.bodySmall?.copyWith(
-                color: KatchiColors.nightMuted,
-              ),
+              style: textTheme.bodySmall?.copyWith(color: palette.soft),
             ),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: KatchiColors.nightMuted,
-      ),
+      trailing: Icon(Icons.chevron_right_rounded, color: palette.soft),
       onTap: onTap,
     );
   }

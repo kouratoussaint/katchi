@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_info.dart';
+import '../core/preferences.dart';
 import '../core/services.dart';
 import '../design_system/design_system.dart';
 import 'network_lifecycle.dart';
@@ -17,7 +18,11 @@ class KatchiApp extends ConsumerWidget {
     return MaterialApp.router(
       title: AppInfo.name,
       debugShowCheckedModeBanner: false,
-      theme: buildKatchiTheme(),
+      theme: buildKatchiTheme(
+        ref.watch(preferencesProvider.select((p) => p.dark))
+            ? KatchiPalette.night
+            : KatchiPalette.light,
+      ),
       locale: const Locale('fr'),
       supportedLocales: const [Locale('fr')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

@@ -8,23 +8,23 @@ export 'wifi_access.dart';
 
 enum WifiFailure {
   permission(
-    'Android demande une autorisation pour créer ce réseau. KATCHI ne lit '
-    'jamais votre position. Si aucune question ne s’affiche, ouvrez les '
-    'autorisations de KATCHI dans les réglages du téléphone.',
+    'Android demande votre accord pour créer un Wi-Fi. KATCHI ne lit jamais '
+    'votre position. Si aucune question ne s’affiche, donnez l’accord dans '
+    'les réglages du téléphone.',
   ),
   location(
-    'Sur cette version d’Android, activez la position dans les réglages '
-    'rapides, puis réessayez. KATCHI ne la lit pas.',
+    'Sur ce téléphone, allumez la position dans les réglages rapides, puis '
+    'réessayez. KATCHI ne la lit pas.',
   ),
   busy(
-    'Un partage de connexion est déjà actif sur ce téléphone. Utilisez-le '
-    'directement, ou désactivez-le puis réessayez.',
+    'Le partage de connexion est déjà allumé. Utilisez-le, ou éteignez-le '
+    'puis réessayez.',
   ),
-  refused('Ce téléphone n’a pas rejoint le réseau de l’autre appareil.'),
-  unsupported('Ce système ne permet pas à KATCHI de le faire.'),
+  refused('Ce téléphone n’a pas rejoint le Wi-Fi de votre proche.'),
+  unsupported('Cet appareil ne le permet pas.'),
   failed(
-    'Le téléphone n’a pas pu créer le point d’accès. Activez plutôt le partage '
-    'de connexion dans ses réglages.',
+    'Le Wi-Fi KATCHI n’a pas démarré. Allumez plutôt le partage de connexion '
+    'dans les réglages du téléphone.',
   );
 
   const WifiFailure(this.message);

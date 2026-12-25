@@ -21,7 +21,11 @@ void main() {
     ('très large', Size(2560, 1000)),
   ];
 
+  // La galerie n'existe que sur téléphone, et défile par nature.
+  const phoneOnly = {'photos', 'photos-sombre', 'musique'};
+
   for (final scenario in scenarios) {
+    if (phoneOnly.contains(scenario.id)) continue;
     testWidgets('tout est visible sans défiler : ${scenario.title}', (
       tester,
     ) async {
@@ -31,6 +35,7 @@ void main() {
           size: size,
           platform: DevicePlatform.macos,
           overrides: scenario.allOverrides,
+          media: scenario.media,
         );
         expect(tester.takeException(), isNull, reason: name);
         for (final state in tester.stateList<ScrollableState>(
@@ -55,7 +60,7 @@ void main() {
       platform: DevicePlatform.windows,
     );
     Rect card() => tester.getRect(find.byType(ActionCard).first);
-    Rect title() => tester.getRect(find.textContaining('Bienvenue'));
+    Rect title() => tester.getRect(find.text('Derniers partages'));
     final (smallCard, smallTitle) = (card(), title());
 
     tester.view.physicalSize = WindowScale.designSize * 1.4;
@@ -84,11 +89,11 @@ void main() {
     for (final (_, size) in windows) {
       tester.view.physicalSize = size;
       await settle(tester);
-      expect(find.text('Recevoir des fichiers'), findsOneWidget);
+      expect(find.textContaining('Pas de Wi-Fi ici'), findsOneWidget);
     }
-    await tester.tap(find.text('Activer la réception'));
+    await tester.tap(find.text('Réessayer'));
     await settle(tester);
-    expect(find.text('Aucun réseau local'), findsOneWidget);
+    expect(find.textContaining('Pas de Wi-Fi ici'), findsOneWidget);
   });
 
   test('mêmes dimensions dans le code natif', () {
