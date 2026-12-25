@@ -94,6 +94,8 @@ class BonsoirServiceDiscovery implements ServiceDiscovery {
     final started = Completer<void>();
     final subscription = broadcast.eventStream!.listen(
       (event) {
+        // ignore: avoid_print
+        print('ANNONCE ${event.runtimeType} ${event.service?.toJson()}');
         if (event is BonsoirBroadcastStartedEvent && !started.isCompleted) {
           started.complete();
         }
@@ -139,6 +141,8 @@ class BonsoirServiceDiscovery implements ServiceDiscovery {
     }
 
     void handle(BonsoirDiscoveryEvent event) {
+      // ignore: avoid_print
+      print('BRUT ${event.runtimeType} ${event.service?.toJson()}');
       if (controller.isClosed) return;
       switch (event) {
         case BonsoirDiscoveryStartedEvent():

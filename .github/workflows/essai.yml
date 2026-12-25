@@ -1,0 +1,22 @@
+name: Essai mDNS macOS
+on: {push: {branches: ["essai/**"]}}
+permissions: {contents: read}
+jobs:
+  essai:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          git clone --quiet --depth 1 --branch 3.50.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: |
+          nohup bash tool/accepter_reseau_local_macos.sh > accepter.log 2>&1 &
+          (dns-sd -B _katchi._tcp local > b.log 2>&1 &)
+          ifconfig -a | grep -E '^[a-z]|inet '
+      - run: flutter test integration_test/reseau_test.dart -d macos --reporter expanded || true
+      - run: cat b.log
+      - run: (dns-sd -R Temoin _katchi._tcp local 9999 p=macos a=192.168.1.9 n=9999 > r.log 2>&1 &) ; sleep 3; dns-sd -B _katchi._tcp local > b2.log 2>&1 & sleep 8; cat r.log b2.log
+      - run: flutter test integration_test/reseau_test.dart -d macos --reporter expanded || true
+      - run: cat b.log accepter.log
