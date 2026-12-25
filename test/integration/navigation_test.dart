@@ -40,11 +40,11 @@ void main() {
     expect(find.text('Aucun fichier sélectionné'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Recevoir'));
-    expect(find.text('Réception inactive'), findsOneWidget);
+    expect(find.text('Appareil non visible'), findsOneWidget);
     await tapAndCheck(tester, find.text('Demandes entrantes'));
     expect(find.textContaining('accepter chaque demande'), findsOneWidget);
     await tapAndCheck(tester, find.byTooltip('Retour'));
-    expect(find.text('Réception inactive'), findsOneWidget);
+    expect(find.text('Appareil non visible'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Transferts'));
     expect(find.text('Aucun transfert en cours'), findsOneWidget);
@@ -69,6 +69,35 @@ void main() {
       await tapAndCheck(tester, find.text(destination.label).first);
     }
     expect(find.textContaining('Bienvenue sur KATCHI'), findsOneWidget);
+  });
+
+  testWidgets('sans réseau, les actions l’expliquent', (tester) async {
+    await pumpKatchi(tester, size: phone);
+    await tester.ensureVisible(find.text('Rechercher'));
+    await tester.tap(find.text('Rechercher'));
+    await settle(tester);
+    expect(find.text('Aucun réseau local'), findsOneWidget);
+    await tester.tap(find.text('Recevoir').last);
+    await settle(tester);
+    await tester.tap(find.text('Rendre visible'));
+    await settle(tester);
+    expect(find.text('Aucun réseau local'), findsOneWidget);
+    expect(find.textContaining('Port '), findsNothing);
+  });
+
+  testWidgets('saisie d’adresse : Internet est refusé', (tester) async {
+    await pumpKatchi(tester, size: phone);
+    await tester.ensureVisible(find.text('Appareils à proximité'));
+    await tester.tap(find.text('Appareils à proximité'));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Saisir une adresse'));
+    await tester.tap(find.text('Saisir une adresse'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextFormField).first, '8.8.8.8');
+    await tester.enterText(find.byType(TextFormField).last, '443');
+    await tester.tap(find.text('Continuer').last);
+    await settle(tester);
+    expect(find.text('Adresse de réseau local attendue'), findsOneWidget);
   });
 
   testWidgets('le retour système ramène à l’accueil', (tester) async {
