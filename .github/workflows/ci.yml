@@ -143,6 +143,13 @@ jobs:
       - run: flutter test integration_test/reseau_test.dart -d ${{ matrix.appareil }} --reporter expanded
       - if: always() && matrix.cible == 'macOS'
         run: cat accepter.log
+      # Pour information : débit du moteur compilé, les deux côtés sur la machine.
+      - name: Mesurer le débit
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          dart compile exe tool/mesure_transfert.dart -o mesure.exe
+          mkdir -p mesures && ./mesure.exe 600 mesures toutes
 
   reseau-android:
     name: Réseau réel Android

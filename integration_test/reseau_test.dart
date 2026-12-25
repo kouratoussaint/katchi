@@ -166,7 +166,7 @@ void main() {
     debugPrint(
       'débit : ${content.length / 1000 ~/ clock.elapsedMilliseconds} Mo/s',
     );
-    expect(task!.totalBytes, content.length + 4);
+    expect(task!.totalBytes, content.length + utf8.encode('été').length);
     Future<List<int>> read(String path) => File('$folder/$path').readAsBytes();
     expect(listEquals(await read('Vidéo $mark.mp4'), content), isTrue);
     expect(utf8.decode(await read('Cours $mark/sous/notes.txt')), 'été');
