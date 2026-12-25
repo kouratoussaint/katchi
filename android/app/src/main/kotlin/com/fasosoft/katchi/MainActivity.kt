@@ -21,7 +21,7 @@ class MainActivity : FlutterActivity() {
                         call.argument("text")!!,
                         call.argument("percent")!!,
                     )
-                    "end" -> TransferService.end(applicationContext)
+                    "end" -> TransferService.end()
                     else -> return@setMethodCallHandler result.notImplemented()
                 }
                 result.success(null)
@@ -35,7 +35,7 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         wifi?.close()
         wifi = null
-        TransferService.end(applicationContext)
+        TransferService.end()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

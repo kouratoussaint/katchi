@@ -37,7 +37,14 @@ class TransferService : Service() {
                 0
             },
         )
-        if (cpu == null) hold()
+        running = this
+        // Transfert déjà fini : s'arrêter seulement maintenant. Android tue
+        // l'application si un service demandé est retiré avant ce point.
+        if (!wanted) {
+            stopSelf()
+        } else if (cpu == null) {
+            hold()
+        }
         // Le système l'arrête : le transfert est déjà perdu, ne pas relancer.
         return START_NOT_STICKY
     }
@@ -62,6 +69,7 @@ class TransferService : Service() {
     override fun onTimeout(startId: Int, fgsType: Int) = stopSelf()
 
     override fun onDestroy() {
+        running = null
         cpu?.takeIf { it.isHeld }?.release()
         wifi?.takeIf { it.isHeld }?.release()
         super.onDestroy()
@@ -70,11 +78,14 @@ class TransferService : Service() {
     companion object {
         private const val NOTIFICATION = 4101
         private const val CHANNEL = "transfert_en_cours"
+        private var wanted = false
+        private var running: TransferService? = null
         private var title = ""
         private var text = ""
         private var percent = -1
 
         fun begin(context: Context, title: String) {
+            wanted = true
             this.title = title
             text = ""
             percent = -1
@@ -97,12 +108,15 @@ class TransferService : Service() {
         fun update(context: Context, text: String, percent: Int) {
             this.text = text
             this.percent = percent
+            // Avant ou après le service, elle resterait seule à l'écran.
+            if (running == null || !wanted) return
             context.getSystemService(NotificationManager::class.java)
                 .notify(NOTIFICATION, notification(context, title, text, percent))
         }
 
-        fun end(context: Context) {
-            context.stopService(Intent(context, TransferService::class.java))
+        fun end() {
+            wanted = false
+            running?.stopSelf()
         }
 
         private fun notification(

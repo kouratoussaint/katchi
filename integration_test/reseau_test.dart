@@ -369,9 +369,13 @@ void main() {
 
   test('aide du système pendant un transfert', () async {
     const background = SystemTransferBackground();
-    await background.begin('Essai');
-    await background.progress(1, '1 %');
-    await background.end();
+    // Transferts finis aussitôt lancés : Android tuait alors l'application.
+    for (var i = 0; i < 5; i++) {
+      await background.begin('Essai');
+      await background.progress(1, '1 %');
+      await background.end();
+    }
+    await Future<void>.delayed(const Duration(seconds: 12));
   });
 
   test('point d’accès : créé, ou refus expliqué', () async {
