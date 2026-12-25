@@ -78,7 +78,8 @@ class _QrPanelState extends ConsumerState<QrPanel> {
                       child: PrettyQrView.data(
                         data: ready.qrData,
                         decoration: const PrettyQrDecoration(
-                          shape: PrettyQrSquaresSymbol(
+                          shape: PrettyQrSmoothSymbol(
+                            roundFactor: 0,
                             color: KatchiColors.night,
                           ),
                           quietZone: PrettyQrQuietZone.standard,

@@ -87,23 +87,33 @@ class ReceivePage extends ConsumerWidget {
                 label: const Text('Réessayer'),
               ),
             ),
-            ReceiveReady(:final deviceName, announced: true) => EmptyState(
-              icon: Icons.wifi_tethering_rounded,
-              tone: StateTone.success,
-              title: canReceive ? 'Prêt à recevoir' : 'Appareil visible',
-              message:
-                  'Les appareils du même réseau voient celui-ci sous le nom '
-                  '«\u00A0$deviceName\u00A0».',
-              action: stop,
-            ),
-            ReceiveReady(:final permissionDenied) => EmptyState(
+            ReceiveReady(
+              :final deviceName,
+              announcement: Announcement.active,
+            ) =>
+              EmptyState(
+                icon: Icons.wifi_tethering_rounded,
+                tone: StateTone.success,
+                title: canReceive ? 'Prêt à recevoir' : 'Appareil visible',
+                message:
+                    'Les appareils du même réseau voient celui-ci sous le nom '
+                    '«\u00A0$deviceName\u00A0».',
+                action: stop,
+              ),
+            ReceiveReady(:final announcement) => EmptyState(
               icon: Icons.visibility_off_outlined,
               title: 'Joignable par QR Code ou adresse',
-              message: permissionDenied
-                  ? 'Pour apparaître dans les recherches, autorisez KATCHI '
-                        'dans Réglages, Confidentialité, Réseau local.'
-                  : 'Ce réseau ne permet pas d’apparaître dans les '
-                        'recherches des autres appareils.',
+              message: switch (announcement) {
+                Announcement.pending =>
+                  'Si le système demande l’accès au réseau local, acceptez : '
+                      'cet appareil apparaîtra dans les recherches.',
+                Announcement.denied =>
+                  'Pour apparaître dans les recherches, autorisez KATCHI dans '
+                      'Réglages, Confidentialité, Réseau local.',
+                _ =>
+                  'Ce réseau ne permet pas d’apparaître dans les recherches '
+                      'des autres appareils.',
+              },
               action: stop,
             ),
           },

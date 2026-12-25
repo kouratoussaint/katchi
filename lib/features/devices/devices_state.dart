@@ -65,6 +65,8 @@ class DiscoveryController extends Notifier<DiscoveryState> {
   final _reachable = <String, ReachableDevice>{};
   final _probing = <String>{};
 
+  bool _waitingForPermission = false;
+
   /// Change à chaque démarrage ou arrêt : une réponse tardive est ignorée.
   int _generation = 0;
 
@@ -119,6 +121,7 @@ class DiscoveryController extends Notifier<DiscoveryState> {
     _recheck?.cancel();
     _patience?.cancel();
     _patience = null;
+    _waitingForPermission = false;
     _services.clear();
     _reachable.clear();
     _probing.clear();
@@ -134,8 +137,12 @@ class DiscoveryController extends Notifier<DiscoveryState> {
 
   void _handle(DiscoveryEvent event) {
     switch (event) {
+      case LocalNetworkPending():
+        _waitingForPermission = true;
+        state = const DiscoveryPermissionNeeded();
       case DiscoveryStarted():
-        break;
+        _waitingForPermission = false;
+        _publish();
       case ServiceFound(:final record):
         _services[record.name] = record;
         unawaited(_probe(record));
@@ -187,7 +194,7 @@ class DiscoveryController extends Notifier<DiscoveryState> {
   }
 
   void _publish() {
-    if (!isRunning) return;
+    if (!isRunning || _waitingForPermission) return;
     final devices = {
       for (final reachable in _reachable.values)
         reachable.device.id: reachable.device,

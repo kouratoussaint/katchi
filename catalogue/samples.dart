@@ -180,19 +180,20 @@ Scenario _result(String id, String title, TransferRecord record) =>
 
 const _found = DiscoveryResults(devices: [_pc, _iphone], searching: false);
 
-ReceiveReady _ready({bool announced = true}) => ReceiveReady(
-  deviceName: 'Téléphone d’Awa',
-  qrData: QrPayload(
-    addresses: const ['192.168.1.20'],
-    port: 51820,
-    fingerprint: List.filled(32, 7),
-    secret: List.filled(16, 9),
-  ).encode(),
-  qrExpiresAt: DateTime(2026, 12, 24, 15, 1, 45),
-  addresses: const ['192.168.1.20'],
-  port: 51820,
-  announced: announced,
-);
+ReceiveReady _ready([Announcement announcement = Announcement.active]) =>
+    ReceiveReady(
+      deviceName: 'Téléphone d’Awa',
+      qrData: QrPayload(
+        addresses: const ['192.168.1.20'],
+        port: 51820,
+        fingerprint: List.filled(32, 7),
+        secret: List.filled(16, 9),
+      ).encode(),
+      qrExpiresAt: DateTime(2026, 12, 24, 15, 1, 45),
+      addresses: const ['192.168.1.20'],
+      port: 51820,
+      announcement: announcement,
+    );
 
 Scenario _pairing(String id, String title, PairingState state) =>
     Scenario(id, title, '/appareils', [
@@ -272,7 +273,7 @@ final scenarios = [
   _receiving(
     'reception-qr-seul',
     'Recevoir, joignable par QR Code seulement',
-    _ready(announced: false),
+    _ready(Announcement.pending),
   ),
   _receiving(
     'reception-demarrage',

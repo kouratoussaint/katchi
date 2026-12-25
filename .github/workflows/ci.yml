@@ -134,4 +134,9 @@ jobs:
             echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           fi
       - run: flutter pub get --enforce-lockfile
+      # Accepte la question de macOS sur le réseau local, comme un utilisateur.
+      - if: matrix.cible == 'macOS'
+        run: nohup bash tool/accepter_reseau_local_macos.sh > accepter.log 2>&1 &
       - run: flutter test integration_test/reseau_test.dart -d ${{ matrix.appareil }} --reporter expanded
+      - if: always() && matrix.cible == 'macOS'
+        run: cat accepter.log

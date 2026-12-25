@@ -30,6 +30,16 @@ class ReceiveFailed extends ReceiveState {
   const ReceiveFailed();
 }
 
+/// Présence de cet appareil dans les recherches des autres. Le QR Code et
+/// l'adresse fonctionnent dans tous les cas.
+enum Announcement {
+  /// Le système n'a pas encore répondu, par exemple s'il pose une question.
+  pending,
+  active,
+  denied,
+  unavailable,
+}
+
 /// L'appareil répond réellement aux connexions du réseau local.
 class ReceiveReady extends ReceiveState {
   const ReceiveReady({
@@ -38,8 +48,7 @@ class ReceiveReady extends ReceiveState {
     required this.qrExpiresAt,
     required this.addresses,
     required this.port,
-    this.announced = true,
-    this.permissionDenied = false,
+    required this.announcement,
   });
 
   final String deviceName;
@@ -48,10 +57,7 @@ class ReceiveReady extends ReceiveState {
   final List<String> addresses;
   final int port;
 
-  /// Faux si l'annonce mDNS a échoué : le QR Code et l'adresse restent
-  /// utilisables, mais l'appareil n'apparaît pas dans les recherches.
-  final bool announced;
-  final bool permissionDenied;
+  final Announcement announcement;
 }
 
 class ReceiveActions {
@@ -113,26 +119,6 @@ class ReceiveController extends Notifier<ReceiveState> {
         pairing.incomingPaired(paired);
       });
 
-      var announced = true;
-      var denied = false;
-      ServiceHandle? handle;
-      try {
-        handle = await ref
-            .read(serviceDiscoveryProvider)
-            .advertise(
-              ServiceRecord(
-                name: local.name,
-                port: server.port,
-                platform: local.platform,
-                addresses: addresses,
-              ),
-            );
-      } on Object catch (error) {
-        announced = false;
-        denied = error is LocalNetworkDenied;
-      }
-      if (generation != _generation) return await handle?.call();
-      _stopAdvertising = handle;
       server.renewInvitation();
       state = ReceiveReady(
         deviceName: local.name,
@@ -140,8 +126,18 @@ class ReceiveController extends Notifier<ReceiveState> {
         qrExpiresAt: server.invitation.expiresAt,
         addresses: addresses,
         port: server.port,
-        announced: announced,
-        permissionDenied: denied,
+        announcement: Announcement.pending,
+      );
+      // Sans attendre : le système peut poser une question à l'utilisateur.
+      unawaited(
+        _announce(
+          ServiceRecord(
+            name: local.name,
+            port: server.port,
+            platform: local.platform,
+            addresses: addresses,
+          ),
+        ),
       );
       _watch = Timer.periodic(
         const Duration(seconds: 10),
@@ -154,6 +150,23 @@ class ReceiveController extends Notifier<ReceiveState> {
     }
   }
 
+  Future<void> _announce(ServiceRecord record) async {
+    final generation = _generation;
+    ServiceHandle? handle;
+    Announcement result;
+    try {
+      handle = await ref.read(serviceDiscoveryProvider).advertise(record);
+      result = Announcement.active;
+    } on LocalNetworkDenied {
+      result = Announcement.denied;
+    } on Object {
+      result = Announcement.unavailable;
+    }
+    if (generation != _generation) return await handle?.call();
+    _stopAdvertising = handle;
+    _publish(announcement: result);
+  }
+
   Future<void> stop() async {
     await _release();
     state = const ReceiveInactive();
@@ -161,7 +174,7 @@ class ReceiveController extends Notifier<ReceiveState> {
 
   void renewQr() => _publish(renew: true);
 
-  void _publish({required bool renew}) {
+  void _publish({bool renew = false, Announcement? announcement}) {
     final server = _server;
     final current = state;
     if (server == null || current is! ReceiveReady) return;
@@ -172,8 +185,7 @@ class ReceiveController extends Notifier<ReceiveState> {
       qrExpiresAt: server.invitation.expiresAt,
       addresses: current.addresses,
       port: current.port,
-      announced: current.announced,
-      permissionDenied: current.permissionDenied,
+      announcement: announcement ?? current.announcement,
     );
   }
 

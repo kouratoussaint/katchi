@@ -78,6 +78,8 @@ class FakeLan {
     _changes.add(ServiceFound(record));
   }
 
+  void emit(DiscoveryEvent event) => _changes.add(event);
+
   void remove(String name) {
     if (services.remove(name) != null) _changes.add(ServiceLost(name));
   }

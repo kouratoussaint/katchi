@@ -32,6 +32,12 @@ class DiscoveryStarted extends DiscoveryEvent {
   const DiscoveryStarted();
 }
 
+/// Le système attend la réponse de l'utilisateur, ou a déjà refusé : iOS et
+/// macOS ne font pas la différence. La recherche reprend seule après accord.
+class LocalNetworkPending extends DiscoveryEvent {
+  const LocalNetworkPending();
+}
+
 class ServiceFound extends DiscoveryEvent {
   const ServiceFound(this.record);
 
@@ -64,7 +70,13 @@ class BonsoirServiceDiscovery implements ServiceDiscovery {
   const BonsoirServiceDiscovery();
 
   static const type = '_katchi._tcp';
-  static const _startTimeout = Duration(seconds: 8);
+  static const _startTimeout = Duration(seconds: 15);
+
+  /// Temps laissé pour lire et accepter la question du système.
+  static const _applePermissionTimeout = Duration(minutes: 2);
+  static const _appleSilence = Duration(seconds: 3);
+
+  static bool get _isApple => Platform.isIOS || Platform.isMacOS;
 
   @override
   Future<ServiceHandle> advertise(ServiceRecord record) async {
@@ -96,13 +108,14 @@ class BonsoirServiceDiscovery implements ServiceDiscovery {
 
     try {
       await broadcast.start();
-      await started.future.timeout(_startTimeout);
+      await started.future.timeout(
+        _isApple ? _applePermissionTimeout : _startTimeout,
+      );
       return stop;
     } on Object {
       await stop().catchError((_) {});
-      // Sur iOS et macOS, un refus d'autorisation se traduit par une erreur
-      // ou par un silence, selon le moment.
-      if (Platform.isIOS || Platform.isMacOS) throw const LocalNetworkDenied();
+      // Sur iOS et macOS, un refus se traduit par une erreur ou un silence.
+      if (_isApple) throw const LocalNetworkDenied();
       rethrow;
     }
   }
@@ -143,10 +156,10 @@ class BonsoirServiceDiscovery implements ServiceDiscovery {
               if (!controller.isClosed) controller.addError(error);
             },
           );
-          if (Platform.isIOS || Platform.isMacOS) {
-            silence = Timer(_startTimeout, () {
+          if (_isApple) {
+            silence = Timer(_appleSilence, () {
               if (!controller.isClosed) {
-                controller.addError(const LocalNetworkDenied());
+                controller.add(const LocalNetworkPending());
               }
             });
           }

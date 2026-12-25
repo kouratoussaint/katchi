@@ -126,6 +126,24 @@ void main() {
     expect(devices(phone).map((d) => d.name), ['Mac']);
   });
 
+  test('la recherche reprend seule après un accord tardif', () async {
+    final phone = app('Téléphone', DevicePlatform.ios);
+    final mac = app('Mac', DevicePlatform.macos);
+    await mac.read(receiveControllerProvider.notifier).start();
+    await phone.read(discoveryControllerProvider.notifier).start();
+    await until(() => devices(phone).isNotEmpty);
+    lan.emit(const LocalNetworkPending());
+    await until(
+      () => phone.read(discoveryProvider) is DiscoveryPermissionNeeded,
+    );
+    // Une nouvelle annonce ne masque pas la demande d'autorisation.
+    lan.add(lan.services['Mac']!);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(phone.read(discoveryProvider), isA<DiscoveryPermissionNeeded>());
+    lan.emit(const DiscoveryStarted());
+    await until(() => devices(phone).isNotEmpty);
+  });
+
   test('un appareil ne se trouve pas lui-même', () async {
     final mac = app('Mac', DevicePlatform.macos);
     await mac.read(receiveControllerProvider.notifier).start();
@@ -151,9 +169,10 @@ void main() {
       () => denied.read(discoveryProvider) is DiscoveryPermissionNeeded,
     );
     await denied.read(receiveControllerProvider.notifier).start();
-    final ready = denied.read(receiveStateProvider) as ReceiveReady;
-    expect(ready.announced, isFalse);
-    expect(ready.permissionDenied, isTrue);
+    ReceiveReady ready() => denied.read(receiveStateProvider) as ReceiveReady;
+    // Le QR Code est utilisable avant même la réponse du système.
+    expect(ready().qrData, startsWith('katchi://pair'));
+    await until(() => ready().announcement == Announcement.denied);
   });
 
   test('l’identité est conservée, sauf si le trousseau est fermé', () async {
