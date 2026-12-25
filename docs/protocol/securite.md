@@ -60,7 +60,7 @@ L'association dure jusqu'à la fermeture de l'application. La mémorisation (« 
 
 `test/network` ouvre de vraies connexions TLS locales et vérifie : QR Code réutilisé, expiré ou au secret faux ; invalidation au cinquième essai ; signature d'une autre clé ; intermédiaire qui relaie ou qui se fait passer pour chaque appareil ; refus de chaque côté ; données invalides ; TLS 1.2 ; adresses Internet.
 
-`integration_test/reseau_test.dart` vérifie sur une vraie machine le stockage sécurisé, l'association par la carte réseau et mDNS. GitHub Actions le lance sur macOS et Windows. Les deux rôles y tournent sur la même machine : l'essai entre deux appareils se fait à la main.
+`integration_test/reseau_test.dart` vérifie sur une vraie machine le stockage sécurisé, l'association par la carte réseau et mDNS. GitHub Actions le lance sur Android, Windows et macOS. La recherche mDNS n'y est pas vérifiable sur macOS : ces Mac virtuels ne la permettent pas, même à un programme Apple minimal. Les deux rôles y tournent sur la même machine : l'essai entre deux appareils se fait à la main.
 
 ## Paquets
 

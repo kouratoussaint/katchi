@@ -119,7 +119,7 @@ jobs:
         include:
           - cible: macOS
             machine: macos-15-intel
-            appareil: macos
+            appareil: macos --dart-define=SANS_MDNS=true
           - cible: Windows
             machine: windows-latest
             appareil: windows
