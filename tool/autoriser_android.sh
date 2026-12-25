@@ -2,8 +2,12 @@
 # Répond « oui » aux autorisations demandées pendant les essais sur émulateur,
 # dès que l'application est installée.
 # Une image et un son pour l'essai de la galerie.
-adb push assets/branding/katchi_symbole.png /sdcard/Pictures/essai.png
-adb push assets/sons/arrive.wav /sdcard/Music/essai.wav
+# Le stockage n'est pas prêt dès le démarrage de l'émulateur.
+for _ in $(seq 1 60); do
+  adb push assets/branding/katchi_symbole.png /sdcard/Pictures/essai.png &&
+    adb push assets/sons/arrive.wav /sdcard/Music/essai.wav && break
+  sleep 2
+done
 adb shell content call --method scan_volume --uri content://media \
   --arg external_primary
 
