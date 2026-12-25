@@ -80,6 +80,9 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Compiler
         run: ${{ matrix.commande }}
+      - name: Redimensionner la fenêtre macOS
+        if: matrix.cible == 'macOS'
+        run: bash tool/essai_redimensionnement_macos.sh build/macos/Build/Products/Release/KATCHI.app
       - name: Conserver le résultat
         if: matrix.resultat != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
