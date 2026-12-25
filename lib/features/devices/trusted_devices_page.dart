@@ -6,8 +6,8 @@ import '../../app/destinations.dart';
 import '../../core/feature_availability.dart';
 import '../../core/format.dart';
 import '../../core/models/device.dart';
+import '../../core/services.dart';
 import '../../design_system/design_system.dart';
-import '../transfers/transfers_state.dart';
 import 'devices_state.dart';
 
 class TrustedDevicesPage extends ConsumerWidget {
@@ -15,7 +15,7 @@ class TrustedDevicesPage extends ConsumerWidget {
 
   Future<void> _forget(
     BuildContext context,
-    DeviceActions actions,
+    ValueChanged<TrustedDevice> forget,
     TrustedDevice trusted,
   ) async {
     final confirmed = await confirmAction(
@@ -27,13 +27,13 @@ class TrustedDevicesPage extends ConsumerWidget {
       confirmLabel: 'Retirer',
       cancelLabel: 'Conserver',
     );
-    if (confirmed) actions.forget(trusted);
+    if (confirmed) forget(trusted);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final devices = ref.watch(trustedDevicesProvider);
-    final actions = ref.watch(deviceActionsProvider);
+    final forget = ref.watch(deviceActionsProvider)?.forget;
     final now = ref.watch(clockProvider)();
     return KatchiPage(
       title: 'Appareils de confiance',
@@ -70,9 +70,9 @@ class TrustedDevicesPage extends ConsumerWidget {
                     trailing: IconButton(
                       tooltip: 'Retirer ${trusted.device.name}',
                       color: KatchiColors.danger,
-                      onPressed: actions == null
+                      onPressed: forget == null
                           ? null
-                          : () => _forget(context, actions, trusted),
+                          : () => _forget(context, forget, trusted),
                       icon: const Icon(Icons.delete_outline_rounded),
                     ),
                   ),

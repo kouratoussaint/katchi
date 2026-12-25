@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../features/devices/devices_page.dart';
 import '../features/devices/trusted_devices_page.dart';
 import '../features/home/home_page.dart';
+import '../features/pairing/scan_page.dart';
 import '../features/receive/incoming_requests_page.dart';
 import '../features/receive/receive_page.dart';
 import '../features/send/recipient_page.dart';
@@ -15,6 +16,7 @@ import 'destinations.dart';
 
 abstract final class AppRoutes {
   static const recipient = '/envoyer/destinataire';
+  static const scanner = '/appareils/scanner';
   static const incomingRequests = '/recevoir/demandes';
   static const trustedDevices = '/reglages/appareils-de-confiance';
 }
@@ -73,6 +75,9 @@ GoRoute _routeFor(AppDestination destination) => switch (destination) {
   AppDestination.devices => GoRoute(
     path: destination.path,
     builder: (context, state) => const DevicesPage(),
+    routes: [
+      GoRoute(path: 'scanner', builder: (context, state) => const ScanPage()),
+    ],
   ),
   AppDestination.settings => GoRoute(
     path: destination.path,

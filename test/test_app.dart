@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/app/app.dart';
+import 'package:katchi/core/models/device.dart';
+import 'package:katchi/core/services.dart';
+
+import 'network/fakes.dart';
 
 const phone = Size(390, 844);
 const desktop = Size(1280, 800);
@@ -29,7 +33,18 @@ Future<void> pumpKatchi(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(
-    ProviderScope(overrides: overrides, child: const KatchiApp()),
+    ProviderScope(
+      // Aucun test d'écran ne touche au vrai réseau ni au vrai trousseau.
+      overrides: [
+        secretStoreProvider.overrideWithValue(MemoryStore()),
+        localNetworkProvider.overrideWithValue(FakeNetwork(const [])),
+        serviceDiscoveryProvider.overrideWithValue(FakeDiscovery(FakeLan())),
+        devicePlatformProvider.overrideWithValue(DevicePlatform.android),
+        systemDeviceNameProvider.overrideWithValue('Téléphone de test'),
+        ...overrides,
+      ],
+      child: const KatchiApp(),
+    ),
   );
   await settle(tester);
 }

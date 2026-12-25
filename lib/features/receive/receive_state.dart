@@ -1,55 +1,230 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/transfer.dart';
+import '../../core/services.dart';
+import '../../network/discovery/service_discovery.dart';
+import '../../network/pairing/pairing_server.dart';
+import '../devices/local_device.dart';
+import '../pairing/pairing_state.dart';
 
 sealed class ReceiveState {
   const ReceiveState();
 }
 
-/// Réception arrêtée, ou pas encore livrée.
 class ReceiveInactive extends ReceiveState {
   const ReceiveInactive();
 }
 
-class ReceivePermissionNeeded extends ReceiveState {
-  const ReceivePermissionNeeded();
+class ReceiveStarting extends ReceiveState {
+  const ReceiveStarting();
 }
 
 class ReceiveNoNetwork extends ReceiveState {
   const ReceiveNoNetwork();
 }
 
-/// L'appareil est réellement visible sur le réseau sous [deviceName].
+class ReceiveFailed extends ReceiveState {
+  const ReceiveFailed();
+}
+
+/// L'appareil répond réellement aux connexions du réseau local.
 class ReceiveReady extends ReceiveState {
-  const ReceiveReady(this.deviceName);
+  const ReceiveReady({
+    required this.deviceName,
+    required this.qrData,
+    required this.qrExpiresAt,
+    required this.addresses,
+    required this.port,
+    this.announced = true,
+    this.permissionDenied = false,
+  });
 
   final String deviceName;
+  final String qrData;
+  final DateTime qrExpiresAt;
+  final List<String> addresses;
+  final int port;
+
+  /// Faux si l'annonce mDNS a échoué : le QR Code et l'adresse restent
+  /// utilisables, mais l'appareil n'apparaît pas dans les recherches.
+  final bool announced;
+  final bool permissionDenied;
 }
 
 class ReceiveActions {
   const ReceiveActions({
     required this.start,
     required this.stop,
-    required this.requestPermission,
-    required this.accept,
-    required this.refuse,
+    required this.renewQr,
+    this.accept,
+    this.refuse,
   });
 
   final VoidCallback start;
   final VoidCallback stop;
-  final VoidCallback requestPermission;
-  final ValueChanged<IncomingRequest> accept;
-  final ValueChanged<IncomingRequest> refuse;
+  final VoidCallback renewQr;
+
+  /// Nuls tant que la réception de fichiers n'est pas livrée (Lot 04).
+  final ValueChanged<IncomingRequest>? accept;
+  final ValueChanged<IncomingRequest>? refuse;
 }
 
+/// Rend cet appareil visible et répond aux demandes d'association.
+class ReceiveController extends Notifier<ReceiveState> {
+  PairingServer? _server;
+  ServiceHandle? _stopAdvertising;
+  Timer? _watch;
+  int _generation = 0;
+
+  @override
+  ReceiveState build() {
+    ref.onDispose(() => unawaited(_release()));
+    return const ReceiveInactive();
+  }
+
+  bool get isRunning => _server != null;
+
+  Future<void> start() async {
+    await _release();
+    final generation = _generation;
+    state = const ReceiveStarting();
+    PairingServer? server;
+    try {
+      final addresses = await ref.read(localNetworkProvider).addresses();
+      if (generation != _generation) return;
+      if (addresses.isEmpty) {
+        state = const ReceiveNoNetwork();
+        return;
+      }
+      final local = await ref.read(localDeviceProvider.future);
+      if (generation != _generation) return;
+      server = await PairingServer.start(local, now: ref.read(clockProvider));
+      if (generation != _generation) return await server.close();
+      _server = server;
+      final pairing = ref.read(pairingControllerProvider.notifier);
+      server.comparisons.listen(pairing.showIncoming);
+      server.comparisonFailures.listen(pairing.incomingFailed);
+      server.paired.listen((paired) {
+        // Le secret a servi : en préparer un autre.
+        _publish(renew: true);
+        pairing.incomingPaired(paired);
+      });
+
+      var announced = true;
+      var denied = false;
+      ServiceHandle? handle;
+      try {
+        handle = await ref
+            .read(serviceDiscoveryProvider)
+            .advertise(
+              ServiceRecord(
+                name: local.name,
+                port: server.port,
+                platform: local.platform,
+                addresses: addresses,
+              ),
+            );
+      } on Object catch (error) {
+        announced = false;
+        denied = error is LocalNetworkDenied;
+      }
+      if (generation != _generation) return await handle?.call();
+      _stopAdvertising = handle;
+      server.renewInvitation();
+      state = ReceiveReady(
+        deviceName: local.name,
+        qrData: server.qrPayload(addresses).encode(),
+        qrExpiresAt: server.invitation.expiresAt,
+        addresses: addresses,
+        port: server.port,
+        announced: announced,
+        permissionDenied: denied,
+      );
+      _watch = Timer.periodic(
+        const Duration(seconds: 10),
+        (_) => _followNetwork(addresses),
+      );
+    } on Object {
+      if (generation != _generation) return;
+      await _release();
+      state = const ReceiveFailed();
+    }
+  }
+
+  Future<void> stop() async {
+    await _release();
+    state = const ReceiveInactive();
+  }
+
+  void renewQr() => _publish(renew: true);
+
+  void _publish({required bool renew}) {
+    final server = _server;
+    final current = state;
+    if (server == null || current is! ReceiveReady) return;
+    if (renew) server.renewInvitation();
+    state = ReceiveReady(
+      deviceName: current.deviceName,
+      qrData: server.qrPayload(current.addresses).encode(),
+      qrExpiresAt: server.invitation.expiresAt,
+      addresses: current.addresses,
+      port: current.port,
+      announced: current.announced,
+      permissionDenied: current.permissionDenied,
+    );
+  }
+
+  /// Changement de Wi-Fi : le QR Code et l'annonce ne valent plus rien.
+  Future<void> _followNetwork(List<String> known) async {
+    final generation = _generation;
+    final List<String> current;
+    try {
+      current = await ref.read(localNetworkProvider).addresses();
+    } on Object {
+      return;
+    }
+    if (generation != _generation || setEquals({...current}, {...known})) {
+      return;
+    }
+    await start();
+  }
+
+  Future<void> _release() async {
+    _generation++;
+    _watch?.cancel();
+    _watch = null;
+    final server = _server;
+    final stopAdvertising = _stopAdvertising;
+    _server = null;
+    _stopAdvertising = null;
+    try {
+      await stopAdvertising?.call();
+    } on Object {
+      // L'annonce disparaîtra d'elle-même.
+    }
+    await server?.close();
+  }
+}
+
+final receiveControllerProvider =
+    NotifierProvider<ReceiveController, ReceiveState>(ReceiveController.new);
+
 final receiveStateProvider = Provider<ReceiveState>(
-  (ref) => const ReceiveInactive(),
+  (ref) => ref.watch(receiveControllerProvider),
 );
+
+final receiveActionsProvider = Provider<ReceiveActions?>((ref) {
+  final controller = ref.watch(receiveControllerProvider.notifier);
+  return ReceiveActions(
+    start: controller.start,
+    stop: controller.stop,
+    renewQr: controller.renewQr,
+  );
+});
 
 final incomingRequestsProvider = Provider<List<IncomingRequest>>(
   (ref) => const [],
 );
-
-/// Nul tant que la réception n'est pas livrée (Lot 04).
-final receiveActionsProvider = Provider<ReceiveActions?>((ref) => null);

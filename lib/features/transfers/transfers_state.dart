@@ -30,5 +30,3 @@ final historyProvider = Provider<List<TransferRecord>>((ref) => const []);
 
 /// Nul tant que le transfert n'est pas livré (Lot 04).
 final transferActionsProvider = Provider<TransferActions?>((ref) => null);
-
-final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

@@ -1,15 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/device.dart';
+import '../../core/services.dart';
+import '../../network/discovery/service_discovery.dart';
+import '../../network/pairing/pairing_client.dart';
+import '../../network/pairing/pairing_models.dart';
+import 'local_device.dart';
 
 sealed class DiscoveryState {
   const DiscoveryState();
 }
 
-/// La découverte n'est pas livrée dans cette version.
-class DiscoveryUnavailable extends DiscoveryState {
-  const DiscoveryUnavailable();
+/// Aucune recherche en cours : elle commence à la demande de l'utilisateur.
+class DiscoveryIdle extends DiscoveryState {
+  const DiscoveryIdle();
 }
 
 class DiscoveryPermissionNeeded extends DiscoveryState {
@@ -36,19 +43,175 @@ class DeviceActions {
   const DeviceActions({
     required this.search,
     required this.requestPermission,
-    required this.forget,
+    this.forget,
   });
 
   final VoidCallback search;
   final VoidCallback requestPermission;
-  final ValueChanged<TrustedDevice> forget;
+
+  /// Nul tant que les appareils de confiance ne sont pas livrés (Lot 05).
+  final ValueChanged<TrustedDevice>? forget;
 }
 
+/// Cherche les appareils et vérifie régulièrement qu'ils répondent.
+class DiscoveryController extends Notifier<DiscoveryState> {
+  static const _recheckEvery = Duration(seconds: 10);
+  static const _searchLooksEmptyAfter = Duration(seconds: 8);
+
+  StreamSubscription<DiscoveryEvent>? _subscription;
+  Timer? _recheck;
+  Timer? _patience;
+  final _services = <String, ServiceRecord>{};
+  final _reachable = <String, ReachableDevice>{};
+  final _probing = <String>{};
+
+  /// Change à chaque démarrage ou arrêt : une réponse tardive est ignorée.
+  int _generation = 0;
+
+  @override
+  DiscoveryState build() {
+    ref.onDispose(_release);
+    return const DiscoveryIdle();
+  }
+
+  bool get isRunning => _subscription != null;
+
+  Future<void> start() async {
+    _release();
+    final generation = _generation;
+    state = const DiscoveryResults(devices: [], searching: true);
+    if ((await _addresses()).isEmpty) {
+      if (generation == _generation) state = const DiscoveryNoNetwork();
+      return;
+    }
+    if (generation != _generation) return;
+    _subscription = ref
+        .read(serviceDiscoveryProvider)
+        .browse()
+        .listen(
+          _handle,
+          onError: (Object error) {
+            _release();
+            state = error is LocalNetworkDenied
+                ? const DiscoveryPermissionNeeded()
+                : const DiscoveryFailed();
+          },
+        );
+    _patience = Timer(_searchLooksEmptyAfter, () {
+      _patience = null;
+      _publish();
+    });
+    _recheck = Timer.periodic(_recheckEvery, (_) => _recheckAll());
+  }
+
+  void stop() {
+    _release();
+    state = const DiscoveryIdle();
+  }
+
+  ReachableDevice? reachable(String deviceId) =>
+      _reachable.values.where((r) => r.device.id == deviceId).firstOrNull;
+
+  void _release() {
+    _generation++;
+    unawaited(_subscription?.cancel());
+    _subscription = null;
+    _recheck?.cancel();
+    _patience?.cancel();
+    _patience = null;
+    _services.clear();
+    _reachable.clear();
+    _probing.clear();
+  }
+
+  Future<List<String>> _addresses() async {
+    try {
+      return await ref.read(localNetworkProvider).addresses();
+    } on Object {
+      return const [];
+    }
+  }
+
+  void _handle(DiscoveryEvent event) {
+    switch (event) {
+      case DiscoveryStarted():
+        break;
+      case ServiceFound(:final record):
+        _services[record.name] = record;
+        unawaited(_probe(record));
+      case ServiceLost(:final name):
+        _services.remove(name);
+        if (_reachable.remove(name) != null) _publish();
+    }
+  }
+
+  Future<void> _recheckAll() async {
+    final generation = _generation;
+    final empty = (await _addresses()).isEmpty;
+    if (generation != _generation) return;
+    if (empty) {
+      _release();
+      state = const DiscoveryNoNetwork();
+      return;
+    }
+    for (final record in [..._services.values]) {
+      unawaited(_probe(record));
+    }
+  }
+
+  Future<void> _probe(ServiceRecord record) async {
+    if (!_probing.add(record.name)) return;
+    final generation = _generation;
+    final client = ref.read(pairingClientProvider);
+    ReachableDevice? found;
+    for (final address in record.addresses) {
+      try {
+        found = await client.probe(address, record.port);
+        break;
+      } on PairingException {
+        continue;
+      }
+    }
+    if (generation != _generation) return;
+    _probing.remove(record.name);
+    if (!_services.containsKey(record.name)) return;
+    final own = await ref.read(localDeviceProvider.future);
+    if (generation != _generation) return;
+    if (found == null ||
+        listEquals(found.fingerprint, own.identity.fingerprint)) {
+      if (_reachable.remove(record.name) != null) _publish();
+    } else {
+      _reachable[record.name] = found;
+      _publish();
+    }
+  }
+
+  void _publish() {
+    if (!isRunning) return;
+    final devices = {
+      for (final reachable in _reachable.values)
+        reachable.device.id: reachable.device,
+    }.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+    state = DiscoveryResults(devices: devices, searching: _patience != null);
+  }
+}
+
+final discoveryControllerProvider =
+    NotifierProvider<DiscoveryController, DiscoveryState>(
+      DiscoveryController.new,
+    );
+
 final discoveryProvider = Provider<DiscoveryState>(
-  (ref) => const DiscoveryUnavailable(),
+  (ref) => ref.watch(discoveryControllerProvider),
 );
 
-final trustedDevicesProvider = Provider<List<TrustedDevice>>((ref) => const []);
+final deviceActionsProvider = Provider<DeviceActions?>((ref) {
+  final controller = ref.watch(discoveryControllerProvider.notifier);
+  return DeviceActions(
+    search: controller.start,
+    // Le système pose la question lors du premier accès au réseau.
+    requestPermission: controller.start,
+  );
+});
 
-/// Nul tant que la découverte n'est pas livrée (Lot 03).
-final deviceActionsProvider = Provider<DeviceActions?>((ref) => null);
+final trustedDevicesProvider = Provider<List<TrustedDevice>>((ref) => const []);

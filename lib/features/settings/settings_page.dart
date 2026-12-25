@@ -7,12 +7,16 @@ import '../../app/router.dart';
 import '../../core/app_info.dart';
 import '../../design_system/design_system.dart';
 import '../devices/devices_state.dart';
+import '../devices/local_device.dart';
+import '../receive/receive_state.dart';
+import 'rename_dialog.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final name = ref.watch(deviceNameProvider);
     final trusted = ref.watch(trustedDevicesProvider).length;
     final textTheme = Theme.of(context).textTheme;
     Widget section(String title) => Padding(
@@ -26,6 +30,23 @@ class SettingsPage extends ConsumerWidget {
     return KatchiPage(
       title: AppDestination.settings.label,
       children: [
+        section('Cet appareil'),
+        KatchiCard(
+          padding: EdgeInsets.zero,
+          child: KatchiLinkTile(
+            icon: Icons.badge_outlined,
+            title: 'Nom affiché aux autres appareils',
+            subtitle: name ?? 'Chargement…',
+            onTap: () async {
+              final entered = await askForName(context, name ?? '');
+              if (entered == null) return;
+              await ref.read(localDeviceProvider.notifier).rename(entered);
+              final receive = ref.read(receiveControllerProvider.notifier);
+              if (receive.isRunning) await receive.start();
+            },
+          ),
+        ),
+        const SizedBox(height: 24),
         section('Sécurité'),
         KatchiCard(
           padding: EdgeInsets.zero,

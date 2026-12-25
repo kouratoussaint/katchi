@@ -118,9 +118,21 @@ IconData deviceIcon(DevicePlatform platform) => switch (platform) {
 
 /// Appareil joignable : le texte « Disponible » double la pastille verte.
 class DeviceRow extends StatelessWidget {
-  const DeviceRow({super.key, required this.device, this.onTap});
+  const DeviceRow({
+    super.key,
+    required this.device,
+    this.paired = false,
+    this.action,
+    this.onTap,
+  });
 
   final Device device;
+
+  /// Identité vérifiée par QR Code ou par comparaison de code.
+  final bool paired;
+
+  /// Texte de l'action, lorsque la ligne est sélectionnable.
+  final String? action;
   final VoidCallback? onTap;
 
   @override
@@ -129,12 +141,20 @@ class DeviceRow extends StatelessWidget {
       icon: deviceIcon(device.platform),
       color: KatchiColors.blue,
       title: device.name,
-      subtitle: '${device.platform.label} • Disponible',
+      subtitle:
+          '${device.platform.label} • Disponible'
+          '${paired ? ' • Associé' : ''}',
       trailing: onTap == null
-          ? const Icon(
-              Icons.check_circle_rounded,
+          ? Icon(
+              paired ? Icons.verified_user_rounded : Icons.check_circle_rounded,
               color: KatchiColors.success,
               size: 20,
+            )
+          : action != null
+          ? Text(
+              action!,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: KatchiColors.blue),
             )
           : const Icon(
               Icons.chevron_right_rounded,

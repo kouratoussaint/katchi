@@ -34,7 +34,7 @@ void main() {
       'Transferts',
       'Réglages',
     ]);
-    expect(find.text('Aucun appareil détecté'), findsOneWidget);
+    expect(find.text('Trouver un appareil'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Envoyer'));
     expect(find.text('Aucun fichier sélectionné'), findsOneWidget);

@@ -1,0 +1,191 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:bonsoir/bonsoir.dart';
+
+import '../../core/models/device.dart';
+import '../../security/handshake.dart';
+
+/// Service annoncé sur le réseau local. Une annonce n'est qu'un indice :
+/// l'appareil n'est affiché qu'après une connexion réussie.
+class ServiceRecord {
+  const ServiceRecord({
+    required this.name,
+    required this.port,
+    required this.platform,
+    this.addresses = const [],
+  });
+
+  final String name;
+  final int port;
+  final DevicePlatform platform;
+  final List<String> addresses;
+}
+
+sealed class DiscoveryEvent {
+  const DiscoveryEvent();
+}
+
+/// La recherche a réellement démarré.
+class DiscoveryStarted extends DiscoveryEvent {
+  const DiscoveryStarted();
+}
+
+class ServiceFound extends DiscoveryEvent {
+  const ServiceFound(this.record);
+
+  final ServiceRecord record;
+}
+
+class ServiceLost extends DiscoveryEvent {
+  const ServiceLost(this.name);
+
+  final String name;
+}
+
+/// Le système bloque l'accès au réseau local.
+class LocalNetworkDenied implements Exception {
+  const LocalNetworkDenied();
+}
+
+typedef ServiceHandle = Future<void> Function();
+
+abstract interface class ServiceDiscovery {
+  /// Annonce [record] jusqu'à l'appel de la fonction renvoyée.
+  Future<ServiceHandle> advertise(ServiceRecord record);
+
+  /// Cherche tant que le flux est écouté.
+  Stream<DiscoveryEvent> browse();
+}
+
+/// mDNS/DNS-SD avec les interfaces natives de chaque système.
+class BonsoirServiceDiscovery implements ServiceDiscovery {
+  const BonsoirServiceDiscovery();
+
+  static const type = '_katchi._tcp';
+  static const _startTimeout = Duration(seconds: 8);
+
+  @override
+  Future<ServiceHandle> advertise(ServiceRecord record) async {
+    final broadcast = BonsoirBroadcast(
+      printLogs: false,
+      service: BonsoirService(
+        name: mdnsName(record.name),
+        type: type,
+        port: record.port,
+        attributes: {'v': '$protocolVersion', 'p': record.platform.name},
+      ),
+    );
+    await broadcast.initialize();
+    final started = Completer<void>();
+    final subscription = broadcast.eventStream!.listen(
+      (event) {
+        if (event is BonsoirBroadcastStartedEvent && !started.isCompleted) {
+          started.complete();
+        }
+      },
+      onError: (Object error) {
+        if (!started.isCompleted) started.completeError(error);
+      },
+    );
+    Future<void> stop() async {
+      await subscription.cancel();
+      if (!broadcast.isStopped) await broadcast.stop();
+    }
+
+    try {
+      await broadcast.start();
+      await started.future.timeout(_startTimeout);
+      return stop;
+    } on Object {
+      await stop().catchError((_) {});
+      // Sur iOS et macOS, un refus d'autorisation se traduit par une erreur
+      // ou par un silence, selon le moment.
+      if (Platform.isIOS || Platform.isMacOS) throw const LocalNetworkDenied();
+      rethrow;
+    }
+  }
+
+  @override
+  Stream<DiscoveryEvent> browse() {
+    final discovery = BonsoirDiscovery(printLogs: false, type: type);
+    late final StreamController<DiscoveryEvent> controller;
+    StreamSubscription<BonsoirDiscoveryEvent>? subscription;
+    Timer? silence;
+
+    void handle(BonsoirDiscoveryEvent event) {
+      if (controller.isClosed) return;
+      switch (event) {
+        case BonsoirDiscoveryStartedEvent():
+          silence?.cancel();
+          controller.add(const DiscoveryStarted());
+        case BonsoirDiscoveryServiceFoundEvent(:final service):
+          discovery.serviceResolver.resolveService(service);
+        case BonsoirDiscoveryServiceResolvedEvent(:final service) ||
+            BonsoirDiscoveryServiceUpdatedEvent(:final service):
+          final record = _toRecord(service);
+          if (record != null) controller.add(ServiceFound(record));
+        case BonsoirDiscoveryServiceLostEvent(:final service):
+          controller.add(ServiceLost(service.name));
+        default:
+          break;
+      }
+    }
+
+    controller = StreamController<DiscoveryEvent>(
+      onListen: () async {
+        try {
+          await discovery.initialize();
+          subscription = discovery.eventStream!.listen(
+            handle,
+            onError: (Object error) {
+              if (!controller.isClosed) controller.addError(error);
+            },
+          );
+          if (Platform.isIOS || Platform.isMacOS) {
+            silence = Timer(_startTimeout, () {
+              if (!controller.isClosed) {
+                controller.addError(const LocalNetworkDenied());
+              }
+            });
+          }
+          await discovery.start();
+        } on Object catch (error) {
+          if (!controller.isClosed) controller.addError(error);
+        }
+      },
+      onCancel: () async {
+        silence?.cancel();
+        await subscription?.cancel();
+        if (discovery.isReady && !discovery.isStopped) await discovery.stop();
+      },
+    );
+    return controller.stream;
+  }
+
+  static ServiceRecord? _toRecord(BonsoirService service) {
+    final platform = DevicePlatform.values.asNameMap()[service.attributes['p']];
+    if (platform == null || service.port <= 0) return null;
+    return ServiceRecord(
+      name: service.name,
+      port: service.port,
+      platform: platform,
+      addresses: service.hostAddresses,
+    );
+  }
+}
+
+/// Un nom de service mDNS tient sur 63 octets.
+String mdnsName(String name) {
+  final result = StringBuffer();
+  var length = 0;
+  for (final rune in name.runes) {
+    final character = String.fromCharCode(rune);
+    length += utf8.encode(character).length;
+    if (length > 60) break;
+    result.write(character);
+  }
+  final text = result.toString().replaceAll(RegExp(r'\.+$'), '').trim();
+  return text.isEmpty ? 'KATCHI' : text;
+}

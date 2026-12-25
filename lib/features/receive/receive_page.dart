@@ -6,6 +6,7 @@ import '../../app/destinations.dart';
 import '../../app/router.dart';
 import '../../core/feature_availability.dart';
 import '../../design_system/design_system.dart';
+import 'qr_panel.dart';
 import 'receive_state.dart';
 
 class ReceivePage extends ConsumerWidget {
@@ -15,7 +16,15 @@ class ReceivePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(receiveStateProvider);
     final actions = ref.watch(receiveActionsProvider);
+    final canReceive = ref
+        .watch(availableFeaturesProvider)
+        .contains(KatchiFeature.receiving);
     final requests = ref.watch(incomingRequestsProvider).length;
+    final stop = TintedButton(
+      icon: Icons.stop_circle_outlined,
+      label: canReceive ? 'Arrêter la réception' : 'Ne plus être visible',
+      onPressed: actions?.stop,
+    );
     return KatchiPage(
       title: 'Recevoir des fichiers',
       onBack: () => context.go(AppDestination.home.path),
@@ -23,17 +32,15 @@ class ReceivePage extends ConsumerWidget {
         const FeatureNotice(
           feature: KatchiFeature.receiving,
           message:
-              'La réception de fichiers n’est pas encore disponible dans '
-              'cette version.',
+              'La réception de fichiers n’est pas encore disponible. Vous '
+              'pouvez déjà rendre cet appareil visible et l’associer.',
         ),
         KatchiCard(
           child: switch (state) {
             ReceiveInactive() => EmptyState(
               icon: Icons.file_download_off_outlined,
-              title: 'Réception inactive',
-              message:
-                  'Cet appareil n’est pas visible par les autres et ne peut '
-                  'rien recevoir pour le moment.',
+              title: canReceive ? 'Réception inactive' : 'Appareil non visible',
+              message: 'Les autres appareils du réseau ne voient pas celui-ci.',
               action: actions == null
                   ? null
                   : FilledButton(
@@ -42,18 +49,30 @@ class ReceivePage extends ConsumerWidget {
                         foregroundColor: KatchiColors.night,
                       ),
                       onPressed: actions.start,
-                      child: const Text('Activer la réception'),
+                      child: Text(
+                        canReceive ? 'Activer la réception' : 'Rendre visible',
+                      ),
                     ),
             ),
-            ReceivePermissionNeeded() => EmptyState(
-              icon: Icons.lock_outline_rounded,
-              title: 'Autorisation nécessaire',
+            ReceiveStarting() => const EmptyState(
+              illustration: SizedBox.square(
+                dimension: 44,
+                child: CircularProgressIndicator(semanticsLabel: 'Démarrage'),
+              ),
+              title: 'Démarrage…',
+              message: 'KATCHI prépare une connexion chiffrée.',
+            ),
+            ReceiveFailed() => EmptyState(
+              icon: Icons.error_outline_rounded,
+              tone: StateTone.danger,
+              title: 'Démarrage impossible',
               message:
-                  'KATCHI a besoin d’accéder au réseau local pour que les '
-                  'appareils proches puissent vous trouver.',
-              action: FilledButton(
-                onPressed: actions?.requestPermission,
-                child: const Text('Autoriser'),
+                  'Vérifiez le Wi-Fi et le pare-feu de cet appareil, puis '
+                  'réessayez.',
+              action: FilledButton.icon(
+                onPressed: actions?.start,
+                icon: const Icon(Icons.refresh_rounded, size: 20),
+                label: const Text('Réessayer'),
               ),
             ),
             ReceiveNoNetwork() => EmptyState(
@@ -68,21 +87,31 @@ class ReceivePage extends ConsumerWidget {
                 label: const Text('Réessayer'),
               ),
             ),
-            ReceiveReady(:final deviceName) => EmptyState(
+            ReceiveReady(:final deviceName, announced: true) => EmptyState(
               icon: Icons.wifi_tethering_rounded,
               tone: StateTone.success,
-              title: 'Prêt à recevoir',
+              title: canReceive ? 'Prêt à recevoir' : 'Appareil visible',
               message:
                   'Les appareils du même réseau voient celui-ci sous le nom '
-                  '«\u00A0$deviceName\u00A0». Vous devrez accepter chaque demande.',
-              action: TintedButton(
-                icon: Icons.stop_circle_outlined,
-                label: 'Arrêter la réception',
-                onPressed: actions?.stop,
-              ),
+                  '«\u00A0$deviceName\u00A0».',
+              action: stop,
+            ),
+            ReceiveReady(:final permissionDenied) => EmptyState(
+              icon: Icons.visibility_off_outlined,
+              title: 'Joignable par QR Code ou adresse',
+              message: permissionDenied
+                  ? 'Pour apparaître dans les recherches, autorisez KATCHI '
+                        'dans Réglages, Confidentialité, Réseau local.'
+                  : 'Ce réseau ne permet pas d’apparaître dans les '
+                        'recherches des autres appareils.',
+              action: stop,
             ),
           },
         ),
+        if (state is ReceiveReady) ...[
+          const SizedBox(height: 16),
+          QrPanel(ready: state, onRenew: actions?.renewQr),
+        ],
         const SizedBox(height: 16),
         KatchiCard(
           padding: EdgeInsets.zero,

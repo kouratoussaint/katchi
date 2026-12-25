@@ -15,5 +15,5 @@ enum KatchiFeature {
 /// Une fonction n'entre ici qu'avec le lot qui la livre. Tant qu'elle est
 /// absente, l'interface annonce qu'elle n'est pas disponible.
 final availableFeaturesProvider = Provider<Set<KatchiFeature>>(
-  (ref) => const {},
+  (ref) => const {KatchiFeature.discovery},
 );

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design_system/design_system.dart';
+import '../features/pairing/pairing_dialog.dart';
 import '../features/receive/receive_state.dart';
 import 'destinations.dart';
 
@@ -27,19 +28,24 @@ class AppShell extends StatelessWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) shell.goBranch(AppDestination.home.index);
       },
-      child: context.isWide
-          ? Scaffold(
-              body: Row(
-                children: [
-                  _Sidebar(current: current, onOpen: _open),
-                  Expanded(child: shell),
-                ],
+      child: PairingHost(
+        child: context.isWide
+            ? Scaffold(
+                body: Row(
+                  children: [
+                    _Sidebar(current: current, onOpen: _open),
+                    Expanded(child: shell),
+                  ],
+                ),
+              )
+            : Scaffold(
+                body: shell,
+                bottomNavigationBar: _BottomBar(
+                  current: current,
+                  onOpen: _open,
+                ),
               ),
-            )
-          : Scaffold(
-              body: shell,
-              bottomNavigationBar: _BottomBar(current: current, onOpen: _open),
-            ),
+      ),
     );
   }
 }

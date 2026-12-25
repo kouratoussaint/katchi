@@ -3,12 +3,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/device.dart';
 import '../../design_system/design_system.dart';
+import '../pairing/pairing_state.dart';
 import 'devices_state.dart';
 
 /// Appareils à proximité. Aucun appareil ne doit apparaître ici sans preuve de
-/// connectivité, fournie par la découverte réseau (Lot 03).
+/// connectivité, fournie par la découverte réseau.
 class NearbyDevicesSection extends ConsumerWidget {
-  const NearbyDevicesSection({super.key, this.onOpenAll, this.onSelect});
+  const NearbyDevicesSection({
+    super.key,
+    this.onOpenAll,
+    this.onSelect,
+    this.onPair,
+  });
 
   /// Ouvre la page complète. Nul lorsque la section y est déjà affichée.
   final VoidCallback? onOpenAll;
@@ -16,12 +22,16 @@ class NearbyDevicesSection extends ConsumerWidget {
   /// Rend chaque appareil sélectionnable, par exemple comme destinataire.
   final ValueChanged<Device>? onSelect;
 
+  /// Propose l'association des appareils qui ne le sont pas encore.
+  final ValueChanged<Device>? onPair;
+
   static const _previewCount = 3;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final discovery = ref.watch(discoveryProvider);
     final actions = ref.watch(deviceActionsProvider);
+    final pairedIds = ref.watch(pairedIdsProvider);
     final devices = discovery is DiscoveryResults
         ? discovery.devices
         : const <Device>[];
@@ -45,22 +55,27 @@ class NearbyDevicesSection extends ConsumerWidget {
               onTap: onOpenAll,
             ),
           switch (discovery) {
-            DiscoveryUnavailable() => const EmptyState(
+            DiscoveryIdle() => EmptyState(
               icon: Icons.devices_rounded,
-              title: 'Aucun appareil détecté',
+              title: 'Trouver un appareil',
               message:
-                  'La recherche d’appareils n’est pas encore disponible dans '
-                  'cette version.',
+                  'Sur l’autre appareil, ouvrez Recevoir et rendez-le visible.',
+              action: FilledButton.icon(
+                onPressed: actions?.search,
+                icon: const Icon(Icons.search_rounded, size: 20),
+                label: const Text('Rechercher'),
+              ),
             ),
             DiscoveryPermissionNeeded() => EmptyState(
               icon: Icons.lock_outline_rounded,
               title: 'Autorisation nécessaire',
               message:
                   'KATCHI a besoin d’accéder au réseau local pour trouver les '
-                  'appareils proches. Aucun fichier ne passe par Internet.',
+                  'appareils proches. Si aucune question ne s’affiche, '
+                  'autorisez-la dans Réglages, Confidentialité, Réseau local.',
               action: FilledButton(
                 onPressed: actions?.requestPermission,
-                child: const Text('Autoriser'),
+                child: const Text('Réessayer'),
               ),
             ),
             DiscoveryNoNetwork() => EmptyState(
@@ -87,15 +102,14 @@ class NearbyDevicesSection extends ConsumerWidget {
               ),
               title: 'Recherche en cours…',
               message:
-                  'Ouvrez KATCHI sur l’autre appareil, connecté au même '
-                  'réseau.',
+                  'Sur l’autre appareil, ouvrez Recevoir et rendez-le visible.',
             ),
             DiscoveryResults(devices: []) => EmptyState(
               icon: Icons.devices_rounded,
               title: 'Aucun appareil trouvé',
               message:
-                  'Vérifiez que KATCHI est ouvert sur l’autre appareil et '
-                  'qu’il utilise le même réseau.',
+                  'Sur l’autre appareil, ouvrez Recevoir et rendez-le visible. '
+                  'Les deux doivent être sur le même réseau.',
               action: _SearchButton(onPressed: actions?.search),
             ),
             DiscoveryResults() => Padding(
@@ -108,7 +122,14 @@ class NearbyDevicesSection extends ConsumerWidget {
                           : devices.take(_previewCount))
                     DeviceRow(
                       device: device,
-                      onTap: onSelect == null ? null : () => onSelect!(device),
+                      paired: pairedIds.contains(device.id),
+                      onTap: switch ((onSelect, onPair)) {
+                        (final select?, _) => () => select(device),
+                        (_, final pair?) when !pairedIds.contains(device.id) =>
+                          () => pair(device),
+                        _ => null,
+                      },
+                      action: onSelect == null ? 'Associer' : null,
                     ),
                 ],
               ),

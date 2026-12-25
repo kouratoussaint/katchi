@@ -91,15 +91,17 @@ class _RequestCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
             child: ButtonPair(
               first: OutlinedButton(
-                onPressed: actions == null
-                    ? null
-                    : () => actions!.refuse(request),
+                onPressed: switch (actions?.refuse) {
+                  null => null,
+                  final refuse => () => refuse(request),
+                },
                 child: const Text('Refuser'),
               ),
               second: FilledButton(
-                onPressed: actions == null
-                    ? null
-                    : () => actions!.accept(request),
+                onPressed: switch (actions?.accept) {
+                  null => null,
+                  final accept => () => accept(request),
+                },
                 child: const Text('Accepter'),
               ),
             ),

@@ -149,8 +149,8 @@ void main() {
 
   testWidgets('navigation au clavier sur ordinateur', (tester) async {
     await pumpKatchi(tester, size: desktop);
-    // Les actions de l'accueil d'abord (3), puis la barre latérale.
-    for (var i = 0; i < 6; i++) {
+    // Les actions de l'accueil d'abord (4), puis la barre latérale.
+    for (var i = 0; i < 7; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     }
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

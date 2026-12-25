@@ -8,6 +8,10 @@ import 'package:katchi/core/feature_availability.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/models/file_item.dart';
 import 'package:katchi/core/models/transfer.dart';
+import 'package:katchi/core/services.dart';
+import 'package:katchi/network/pairing/pairing_models.dart';
+import 'package:katchi/features/pairing/pairing_state.dart';
+import 'package:katchi/features/devices/local_device.dart';
 import 'package:katchi/features/devices/devices_state.dart';
 import 'package:katchi/features/receive/receive_state.dart';
 import 'package:katchi/features/send/send_state.dart';
@@ -36,6 +40,8 @@ class Scenario {
     sendActionsProvider.overrideWithValue(send),
     deviceActionsProvider.overrideWithValue(_devices),
     receiveActionsProvider.overrideWithValue(_receive),
+    canScanQrProvider.overrideWithValue(true),
+    deviceNameProvider.overrideWithValue('Téléphone d’Awa'),
     transferActionsProvider.overrideWithValue(transfer),
     ...overrides,
   ];
@@ -59,7 +65,7 @@ const _devices = DeviceActions(
 const _receive = ReceiveActions(
   start: _none,
   stop: _none,
-  requestPermission: _none,
+  renewQr: _none,
   accept: _ignore,
   refuse: _ignore,
 );
@@ -174,6 +180,26 @@ Scenario _result(String id, String title, TransferRecord record) =>
 
 const _found = DiscoveryResults(devices: [_pc, _iphone], searching: false);
 
+ReceiveReady _ready({bool announced = true}) => ReceiveReady(
+  deviceName: 'Téléphone d’Awa',
+  qrData: QrPayload(
+    addresses: const ['192.168.1.20'],
+    port: 51820,
+    fingerprint: List.filled(32, 7),
+    secret: List.filled(16, 9),
+  ).encode(),
+  qrExpiresAt: DateTime(2026, 12, 24, 15, 1, 45),
+  addresses: const ['192.168.1.20'],
+  port: 51820,
+  announced: announced,
+);
+
+Scenario _pairing(String id, String title, PairingState state) =>
+    Scenario(id, title, '/appareils', [
+      discoveryProvider.overrideWithValue(_found),
+      pairingStateProvider.overrideWithValue(state),
+    ]);
+
 final scenarios = [
   Scenario('accueil', 'Accueil, appareils trouvés', '/', [
     discoveryProvider.overrideWithValue(_found),
@@ -186,6 +212,32 @@ final scenarios = [
     sendSelectionProvider.overrideWithValue(_selection),
     discoveryProvider.overrideWithValue(_found),
   ]),
+  _discovery('recherche-prete', 'Appareils, au départ', const DiscoveryIdle()),
+  Scenario('appareils', 'Appareils, dont un associé', '/appareils', [
+    discoveryProvider.overrideWithValue(_found),
+    pairedIdsProvider.overrideWithValue(const {'pc'}),
+  ]),
+  _pairing(
+    'assoc-connexion',
+    'Association, connexion',
+    const PairingConnecting(),
+  ),
+  _pairing(
+    'assoc-code',
+    'Association, code à comparer',
+    const PairingComparing(code: '482913', peer: _pc),
+  ),
+  _pairing(
+    'assoc-attente',
+    'Association, attente de l’autre',
+    const PairingComparing(code: '482913', peer: _pc, confirmed: true),
+  ),
+  _pairing('assoc-reussie', 'Association réussie', const PairingSucceeded(_pc)),
+  _pairing(
+    'assoc-echec',
+    'Association impossible',
+    const PairingFailed(PairingFailure.refused),
+  ),
   _discovery(
     'recherche',
     'Appareils, recherche en cours',
@@ -216,15 +268,21 @@ final scenarios = [
     'Recevoir, inactif',
     const ReceiveInactive(),
   ),
+  _receiving('reception-prete', 'Recevoir, prêt', _ready()),
   _receiving(
-    'reception-prete',
-    'Recevoir, prêt',
-    const ReceiveReady('Téléphone d’Awa'),
+    'reception-qr-seul',
+    'Recevoir, joignable par QR Code seulement',
+    _ready(announced: false),
   ),
   _receiving(
-    'reception-autorisation',
-    'Recevoir, autorisation nécessaire',
-    const ReceivePermissionNeeded(),
+    'reception-demarrage',
+    'Recevoir, démarrage',
+    const ReceiveStarting(),
+  ),
+  _receiving(
+    'reception-echec',
+    'Recevoir, démarrage impossible',
+    const ReceiveFailed(),
   ),
   _receiving(
     'reception-sans-reseau',

@@ -1,0 +1,107 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:katchi/core/models/device.dart';
+import 'package:katchi/network/discovery/service_discovery.dart';
+import 'package:katchi/network/local_network.dart';
+import 'package:katchi/network/pairing/pairing_models.dart';
+import 'package:katchi/security/device_identity.dart';
+import 'package:katchi/security/secret_store.dart';
+
+Future<LocalDevice> localDevice(
+  String name, [
+  DevicePlatform platform = DevicePlatform.android,
+]) async => LocalDevice(
+  identity: await DeviceIdentity.generate(),
+  name: name,
+  platform: platform,
+);
+
+/// Ce que ferait un attaquant placé entre les deux appareils : il termine
+/// chaque connexion TLS avec sa propre identité et recopie les messages.
+Future<SecureServerSocket> startRelay(
+  DeviceIdentity attacker,
+  int target,
+) async {
+  final server = await SecureServerSocket.bind(
+    InternetAddress.loopbackIPv4,
+    0,
+    attacker.serverContext(),
+  );
+  server.listen((victim) async {
+    try {
+      final real = await SecureSocket.connect(
+        InternetAddress.loopbackIPv4,
+        target,
+        onBadCertificate: (_) => true,
+      );
+      victim.listen(real.add, onDone: real.destroy, onError: (_) {});
+      real.listen(victim.add, onDone: victim.destroy, onError: (_) {});
+    } on Object {
+      victim.destroy();
+    }
+  }, onError: (_) {});
+  return server;
+}
+
+class MemoryStore implements SecretStore {
+  MemoryStore({this.broken = false});
+
+  final bool broken;
+  final values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async =>
+      broken ? throw StateError('trousseau indisponible') : values[key];
+
+  @override
+  Future<void> write(String key, String value) async =>
+      broken ? throw StateError('trousseau indisponible') : values[key] = value;
+}
+
+class FakeNetwork implements LocalNetwork {
+  FakeNetwork([this.current = const ['127.0.0.1']]);
+
+  List<String> current;
+
+  @override
+  Future<List<String>> addresses() async => current;
+}
+
+/// Réseau local en mémoire partagé par plusieurs appareils de test.
+class FakeLan {
+  final services = <String, ServiceRecord>{};
+  final _changes = StreamController<DiscoveryEvent>.broadcast();
+
+  void add(ServiceRecord record) {
+    services[record.name] = record;
+    _changes.add(ServiceFound(record));
+  }
+
+  void remove(String name) {
+    if (services.remove(name) != null) _changes.add(ServiceLost(name));
+  }
+}
+
+class FakeDiscovery implements ServiceDiscovery {
+  FakeDiscovery(this.lan, {this.permissionDenied = false});
+
+  final FakeLan lan;
+  final bool permissionDenied;
+
+  @override
+  Future<ServiceHandle> advertise(ServiceRecord record) async {
+    if (permissionDenied) throw const LocalNetworkDenied();
+    lan.add(record);
+    return () async => lan.remove(record.name);
+  }
+
+  @override
+  Stream<DiscoveryEvent> browse() async* {
+    if (permissionDenied) throw const LocalNetworkDenied();
+    for (final record in [...lan.services.values]) {
+      yield ServiceFound(record);
+    }
+    yield* lan._changes.stream;
+  }
+}

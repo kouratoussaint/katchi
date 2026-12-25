@@ -40,9 +40,11 @@ void main() {
     expect(_contrast(muted, KatchiColors.background), greaterThan(4.5));
   });
 
-  test('aucune fonction n’est annoncée disponible au Lot 01', () {
+  test('seule la découverte est annoncée disponible au Lot 03', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    expect(container.read(availableFeaturesProvider), isEmpty);
+    expect(container.read(availableFeaturesProvider), {
+      KatchiFeature.discovery,
+    });
   });
 }

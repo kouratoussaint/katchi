@@ -18,7 +18,7 @@ flutter run
 ## Vérifier
 
 ```bash
-dart format --output=none --set-exit-if-changed lib test catalogue
+dart format --output=none --set-exit-if-changed lib test catalogue integration_test
 flutter analyze
 flutter test
 ```
