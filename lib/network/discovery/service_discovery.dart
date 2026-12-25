@@ -6,6 +6,7 @@ import 'package:bonsoir/bonsoir.dart';
 
 import '../../core/models/device.dart';
 import '../../security/handshake.dart';
+import '../local_network.dart';
 
 /// Service annoncé sur le réseau local. Une annonce n'est qu'un indice :
 /// l'appareil n'est affiché qu'après une connexion réussie.
@@ -86,7 +87,7 @@ class BonsoirServiceDiscovery implements ServiceDiscovery {
         name: mdnsName(record.name),
         type: type,
         port: record.port,
-        attributes: {'v': '$protocolVersion', 'p': record.platform.name},
+        attributes: recordAttributes(record),
       ),
     );
     await broadcast.initialize();
@@ -127,6 +128,16 @@ class BonsoirServiceDiscovery implements ServiceDiscovery {
     StreamSubscription<BonsoirDiscoveryEvent>? subscription;
     Timer? silence;
 
+    void add(BonsoirService service) {
+      final record = parseRecord(
+        name: service.name,
+        port: service.port,
+        hostAddresses: service.hostAddresses,
+        attributes: service.attributes,
+      );
+      if (record != null) controller.add(ServiceFound(record));
+    }
+
     void handle(BonsoirDiscoveryEvent event) {
       if (controller.isClosed) return;
       switch (event) {
@@ -134,11 +145,12 @@ class BonsoirServiceDiscovery implements ServiceDiscovery {
           silence?.cancel();
           controller.add(const DiscoveryStarted());
         case BonsoirDiscoveryServiceFoundEvent(:final service):
+          // Sur Apple, l'annonce est lisible sans attendre la résolution.
+          add(service);
           discovery.serviceResolver.resolveService(service);
         case BonsoirDiscoveryServiceResolvedEvent(:final service) ||
             BonsoirDiscoveryServiceUpdatedEvent(:final service):
-          final record = _toRecord(service);
-          if (record != null) controller.add(ServiceFound(record));
+          add(service);
         case BonsoirDiscoveryServiceLostEvent(:final service):
           controller.add(ServiceLost(service.name));
         default:
@@ -176,17 +188,43 @@ class BonsoirServiceDiscovery implements ServiceDiscovery {
     );
     return controller.stream;
   }
+}
 
-  static ServiceRecord? _toRecord(BonsoirService service) {
-    final platform = DevicePlatform.values.asNameMap()[service.attributes['p']];
-    if (platform == null || service.port <= 0) return null;
-    return ServiceRecord(
-      name: service.name,
-      port: service.port,
-      platform: platform,
-      addresses: service.hostAddresses,
-    );
+/// Contenu de l'annonce. L'adresse et le port y figurent aussi : selon le
+/// système, la résolution mDNS ne renvoie parfois qu'une adresse IPv6.
+Map<String, String> recordAttributes(ServiceRecord record) => {
+  'v': '$protocolVersion',
+  'p': record.platform.name,
+  'n': '${record.port}',
+  'a': record.addresses.take(8).join(','),
+};
+
+/// Lit une annonce. Nul si elle est incomplète ou ne vient pas de KATCHI. Son
+/// contenu n'est qu'un indice, vérifié ensuite par une connexion.
+ServiceRecord? parseRecord({
+  required String name,
+  required int port,
+  required List<String> hostAddresses,
+  required Map<String, String> attributes,
+}) {
+  final platform = DevicePlatform.values.asNameMap()[attributes['p']];
+  final realPort = port > 0 ? port : int.tryParse(attributes['n'] ?? '') ?? 0;
+  final addresses = {
+    ...hostAddresses,
+    ...?attributes['a']?.split(',').take(8),
+  }.where(isLocalAddress).toList();
+  if (platform == null ||
+      realPort <= 0 ||
+      realPort > 65535 ||
+      addresses.isEmpty) {
+    return null;
   }
+  return ServiceRecord(
+    name: name,
+    port: realPort,
+    platform: platform,
+    addresses: addresses,
+  );
 }
 
 /// Un nom de service mDNS tient sur 63 octets.

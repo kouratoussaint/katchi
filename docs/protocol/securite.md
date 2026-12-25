@@ -1,6 +1,6 @@
-# Modèle de sécurité : proposition
+# Modèle de sécurité
 
-**Statut : proposition du 24/12/2026, à valider avant tout code réseau.** Couvre l'identité, l'association et la vérification des clés (Lot 03), et le cadre du transfert (Lot 04).
+**Statut : validé le 25/12/2026.** Les sections 1 à 4 sont implémentées (Lot 03). La section 5 cadre le Lot 04.
 
 ## Ce que le modèle doit garantir
 
@@ -20,7 +20,7 @@ Hors de portée : un appareil déjà piraté, ou une personne qui tient en main 
 ## 2. Découverte
 
 - Service mDNS `_katchi._tcp`, annoncé seulement quand la réception est activée et l'application ouverte.
-- L'annonce contient la version du protocole, le nom et le type d'appareil. Pas d'empreinte : elle permettrait de suivre un appareil d'un réseau à l'autre.
+- L'annonce contient la version du protocole, le nom, le type d'appareil, ses adresses locales et son port. Pas d'empreinte : elle permettrait de suivre un appareil d'un réseau à l'autre.
 - Un appareil n'est affiché « Disponible » qu'après une connexion TLS réussie, jamais sur la seule foi de l'annonce.
 - Si le réseau filtre mDNS : QR Code, ou saisie de l'adresse et du port.
 
@@ -56,30 +56,20 @@ L'association dure jusqu'à la fermeture de l'application. La mémorisation (« 
 - Après l'accord, le destinataire crée un jeton aléatoire de 256 bits, valable pour ce transfert et cet appareil seulement, et qui expire après 10 minutes d'inactivité.
 - Chaque fichier est vérifié par SHA-256 avant d'être déclaré reçu.
 
-## Essai réalisé
+## Vérifications
 
-Prototype jetable, hors du dépôt, avec Dart 3.14.4 sous Linux, sur une seule machine. Il valide le principe, pas le comportement sur de vrais appareils.
+`test/network` ouvre de vraies connexions TLS locales et vérifie : QR Code réutilisé, expiré ou au secret faux ; invalidation au cinquième essai ; signature d'une autre clé ; intermédiaire qui relaie ou qui se fait passer pour chaque appareil ; refus de chaque côté ; données invalides ; TLS 1.2 ; adresses Internet.
 
-| Situation | Résultat |
-|---|---|
-| QR Code correct ; appareil connu | Acceptés |
-| QR Code réutilisé, expiré, ou secret faux | Refusés |
-| Appareil inconnu | Refusé |
-| Intermédiaire, avec QR Code puis avec un appareil connu | Refusé |
-| Code à comparer, sans intermédiaire | Même code des deux côtés |
-| Code à comparer, intermédiaire actif, 300 essais | Codes toujours différents |
-| Client limité à TLS 1.2 | Refusé |
+`integration_test/reseau_test.dart` vérifie sur une vraie machine le stockage sécurisé, l'association par la carte réseau et mDNS. GitHub Actions le lance sur macOS et Windows. Les deux rôles y tournent sur la même machine : l'essai entre deux appareils se fait à la main.
 
-Dans le prototype, le secret était invalidé dès le premier essai faux. La limite de 5 proposée ici évite qu'un tiers annule un QR Code avec un seul message.
+## Paquets
 
-## Paquets proposés
-
-Relevés sur pub.dev le 24/12/2026. Leur compilation sur les quatre cibles reste à prouver.
+Compilés sur les quatre cibles.
 
 | Besoin | Paquet | Licence | Remarque |
 |---|---|---|---|
-| Certificat et signature | `basic_utils` 5.8.2, `pointycastle` 4.0.0 | MIT | Dernières versions en février 2025, à surveiller |
-| Stockage de la clé | `flutter_secure_storage` 11.2.0 | BSD-3 | Sur macOS, demande la capacité Keychain Sharing |
+| Certificat et signature | `basic_utils` 5.8.2, `crypto` | MIT, BSD-3 | Dernière version de `basic_utils` en février 2025, à surveiller |
+| Stockage de la clé | `flutter_secure_storage` 11.2.0 | BSD-3 | Sur macOS, trousseau de session : fonctionne sans signature Apple |
 | mDNS | `bonsoir` 7.1.6 | MIT | Interfaces natives des quatre systèmes |
 | Afficher un QR Code | `pretty_qr_code` 3.6.0 | MIT | Dart pur |
 | Lire un QR Code | `flutter_zxing` 4.2.0 | MIT | Lecture locale, sur téléphone |
@@ -102,6 +92,9 @@ Références : [Android, réseau local](https://developer.android.com/privacy-an
 
 ## Limites à connaître
 
+- Sur macOS et iOS, le système ne dit pas s'il attend une réponse ou si l'accès au réseau local est refusé. KATCHI affiche alors la demande d'autorisation et reprend seul après accord.
+- Sans signature Apple stable, macOS peut redemander l'accès au trousseau ou au réseau à chaque nouvelle version d'essai.
+- Si le trousseau est indisponible, l'identité ne dure que le temps de l'ouverture. Elle n'est jamais écrite ailleurs.
 - Le nom de l'appareil est visible par tout le réseau pendant la réception.
 - Certains Wi-Fi publics isolent les appareils entre eux : aucun transfert n'y est possible, même par QR Code. Un point d'accès personnel contourne ce blocage.
-- Installer l'application sur un iPhone demande une signature Apple. Sur Mac, elle est nécessaire pour un stockage fiable de la clé et de l'autorisation réseau.
+- Installer l'application sur un iPhone demande une signature Apple. Sur Mac, elle évite de répéter les autorisations.

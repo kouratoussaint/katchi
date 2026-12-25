@@ -4,7 +4,7 @@
 
 Application gratuite de transfert local de fichiers entre appareils proches, pour Android, iOS, Windows et macOS. Sans Internet, sans compte et sans publicité.
 
-> **État : Lot 02.** L'interface est complète. Aucun transfert, aucune découverte d'appareil et aucune sélection de fichier ne fonctionne encore ; l'interface l'indique.
+> **État : Lot 03.** Les appareils se trouvent et s'associent sur le réseau local. L'envoi et la réception de fichiers ne fonctionnent pas encore ; l'interface l'indique.
 
 ## Lancer le projet
 

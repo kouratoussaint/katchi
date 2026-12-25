@@ -1,8 +1,10 @@
 # Livraisons et état des plateformes
 
-## Lot 03, en préparation
+## 0.2.0 : Lot 03, en validation
 
-Modèle de sécurité proposé dans `docs/protocol/securite.md`. Aucun code réseau.
+- Identité de l'appareil, recherche mDNS, association par QR Code ou par code à comparer, saisie d'adresse, nom modifiable.
+- Correction du plantage de la version macOS au redimensionnement.
+- Aucun fichier ne peut encore être envoyé ni reçu.
 
 ## Lot 02, validé le 24/12/2026
 

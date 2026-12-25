@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:katchi/app/app.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
 import 'package:katchi/network/local_network.dart';
@@ -8,6 +11,7 @@ import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/network/pairing/pairing_server.dart';
 import 'package:katchi/security/device_identity.dart';
 import 'package:katchi/security/secret_store.dart';
+import 'package:pretty_qr_code/pretty_qr_code.dart';
 
 /// Vrais services du système : trousseau, mDNS et connexions TLS sur la carte
 /// réseau. Les deux rôles tournent sur la même machine ; l'essai entre deux
@@ -52,11 +56,21 @@ void main() {
         name: name,
         port: server.port,
         platform: DevicePlatform.macos,
+        addresses: await const SystemLocalNetwork().addresses(),
       ),
     );
     addTearDown(stop);
     final found = await discovery
         .browse()
+        .map((event) {
+          // Utile pour comprendre un échec sur une machine distante.
+          debugPrint(switch (event) {
+            ServiceFound(:final record) =>
+              'trouvé ${record.name} ${record.addresses} ${record.port}',
+            _ => '$event',
+          });
+          return event;
+        })
         .where((e) => e is ServiceFound && e.record.name == name)
         .cast<ServiceFound>()
         .firstWhere((e) => e.record.addresses.any(isLocalAddress))
@@ -68,4 +82,19 @@ void main() {
     );
     expect(reached.device.name, name);
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  testWidgets('l’application affiche un vrai QR Code', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: KatchiApp()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Recevoir').first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Rendre visible'));
+    await tester.tap(find.text('Rendre visible'));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+      if (find.byType(PrettyQrView).evaluate().isNotEmpty) break;
+    }
+    expect(find.byType(PrettyQrView), findsOneWidget);
+    expect(find.textContaining('Port '), findsOneWidget);
+  });
 }

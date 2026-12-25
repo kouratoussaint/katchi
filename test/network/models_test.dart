@@ -82,6 +82,32 @@ void main() {
     expect(name('192.168.1.5'), 'Android 100');
   });
 
+  test('annonce : IPv6 seule, incomplète ou adresse Internet', () {
+    const record = ServiceRecord(
+      name: 'Mac',
+      port: 51820,
+      platform: DevicePlatform.macos,
+      addresses: ['192.168.1.20'],
+    );
+    final attributes = recordAttributes(record);
+    ServiceRecord? parse(
+      int port,
+      List<String> hosts,
+      Map<String, String> attributes,
+    ) => parseRecord(
+      name: 'Mac',
+      port: port,
+      hostAddresses: hosts,
+      attributes: attributes,
+    );
+    final ipv6Only = parse(51820, ['fe80::1'], attributes)!;
+    expect(ipv6Only.addresses, ['192.168.1.20']);
+    expect(parse(0, const [], attributes)!.port, 51820);
+    expect(parse(51820, ['10.0.0.2'], {'p': 'ios'})!.addresses, ['10.0.0.2']);
+    expect(parse(51820, ['8.8.8.8'], {'p': 'ios'}), isNull);
+    expect(parse(51820, ['10.0.0.2'], const {}), isNull);
+  });
+
   test('nom de service mDNS de 60 octets au plus', () {
     expect(mdnsName('é' * 40).length, 30);
     expect(mdnsName('...'), 'KATCHI');
