@@ -69,6 +69,7 @@ class WithoutWifiPage extends ConsumerWidget {
             ? 'Comment faire'
             : 'Ou par les réglages du téléphone',
         steps: state is HotspotOn ? _joinSteps : _hostSteps(platform),
+        note: state is! HotspotOn && platform.isMobile ? _dataWarning : null,
       ),
     );
     return KatchiPage(
@@ -107,14 +108,12 @@ class WithoutWifiPage extends ConsumerWidget {
           'ou partage de connexion.',
       'Connectez l’autre appareil à ce réseau Wi-Fi.',
       'Revenez dans KATCHI et activez la réception sur l’un des deux.',
-      _dataWarning,
     ],
     DevicePlatform.ios => const [
       'Ouvrez Réglages, Partage de connexion, puis « Autoriser d’autres '
           'utilisateurs ».',
       'Connectez l’autre appareil à ce réseau Wi-Fi.',
       'Revenez dans KATCHI et activez la réception sur l’un des deux.',
-      _dataWarning,
     ],
     DevicePlatform.windows => const [
       'Le plus simple : créez le point d’accès sur un téléphone Android, dans '
@@ -196,10 +195,11 @@ class _Active extends StatelessWidget {
 }
 
 class _Steps extends StatelessWidget {
-  const _Steps({required this.title, required this.steps});
+  const _Steps({required this.title, required this.steps, this.note});
 
   final String title;
   final List<String> steps;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -228,6 +228,16 @@ class _Steps extends StatelessWidget {
                 ),
                 Expanded(child: Text(step, style: textTheme.bodyMedium)),
               ],
+            ),
+          ),
+        if (note case final note?)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Text(
+              note,
+              style: textTheme.bodySmall?.copyWith(
+                color: KatchiColors.nightMuted,
+              ),
             ),
           ),
       ],

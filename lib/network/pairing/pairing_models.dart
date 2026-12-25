@@ -6,7 +6,7 @@ import '../../core/models/device.dart';
 import '../../security/device_identity.dart';
 import '../../security/handshake.dart';
 import '../local_network.dart';
-import '../local_wifi.dart';
+import '../wifi_access.dart';
 
 /// Ce que cet appareil annonce de lui-même.
 class LocalDevice {

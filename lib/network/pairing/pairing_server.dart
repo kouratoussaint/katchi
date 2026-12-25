@@ -7,7 +7,7 @@ import '../../core/models/device.dart';
 import '../../security/device_identity.dart';
 import '../../security/handshake.dart';
 import '../local_network.dart';
-import '../local_wifi.dart';
+import '../wifi_access.dart';
 import '../transport/message_channel.dart';
 import 'pairing_exchange.dart';
 import 'pairing_models.dart';

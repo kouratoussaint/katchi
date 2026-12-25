@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -336,17 +337,34 @@ void main() {
   });
 
   test('service de transfert Android : présent, puis retiré', () async {
-    const background = SystemTransferBackground();
+    // Par le canal lui-même, pour voir une éventuelle erreur.
+    const channel = MethodChannel('katchi/background');
+    const title = 'Essai en arrière-plan';
     final plugin = FlutterLocalNotificationsPlugin();
-    Future<Iterable<String?>> titles() async =>
-        (await plugin.getActiveNotifications()).map((n) => n.title);
-    await background.begin('Essai en arrière-plan');
-    await background.progress(42, '42 %');
-    await Future<void>.delayed(const Duration(seconds: 2));
-    expect(await titles(), contains('Essai en arrière-plan'));
-    await background.end();
-    await Future<void>.delayed(const Duration(seconds: 2));
-    expect(await titles(), isNot(contains('Essai en arrière-plan')));
+    Future<void> until({required bool shown}) async {
+      final clock = Stopwatch()..start();
+      while (clock.elapsed < const Duration(seconds: 25)) {
+        final active = await plugin.getActiveNotifications();
+        if (active.any((n) => n.title == title) == shown) {
+          return debugPrint(
+            'service ${shown ? 'visible' : 'retiré'} après '
+            '${clock.elapsed.inSeconds} s',
+          );
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      fail('service ${shown ? 'jamais visible' : 'jamais retiré'}');
+    }
+
+    await channel.invokeMethod<void>('begin', {'title': title});
+    await channel.invokeMethod<void>('progress', {
+      'percent': 42,
+      'text': '42 %',
+    });
+    // Android attend jusqu'à dix secondes avant de montrer un service bref.
+    await until(shown: true);
+    await channel.invokeMethod<void>('end');
+    await until(shown: false);
   }, skip: defaultTargetPlatform != TargetPlatform.android);
 
   test('aide du système pendant un transfert', () async {
