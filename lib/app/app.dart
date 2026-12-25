@@ -5,6 +5,7 @@ import '../core/app_info.dart';
 import '../core/preferences.dart';
 import '../core/services.dart';
 import '../design_system/design_system.dart';
+import 'back_button.dart';
 import 'network_lifecycle.dart';
 import 'router.dart';
 import 'window_scale.dart';
@@ -29,6 +30,7 @@ class KatchiApp extends ConsumerWidget {
       builder: (context, child) => NetworkLifecycle(
         child: desktop ? WindowScale(child: child!) : child!,
       ),
+      onNavigationNotification: keepBackButton,
       routerConfig: ref.watch(routerProvider),
     );
   }

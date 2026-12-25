@@ -45,12 +45,12 @@ void main() {
       ],
     );
     for (final (button, expected) in [
-      ('Poursuivre', AppExitResponse.cancel),
-      ('Annuler et quitter', AppExitResponse.exit),
+      ('Continuer', AppExitResponse.cancel),
+      ('Arrêter et quitter', AppExitResponse.exit),
     ]) {
       final answer = requestExit();
       await settle(tester);
-      expect(find.text('Quitter pendant le transfert ?'), findsOneWidget);
+      expect(find.text('Quitter pendant le partage\u00A0?'), findsOneWidget);
       await tester.tap(find.text(button));
       await settle(tester);
       expect(await answer, expected);

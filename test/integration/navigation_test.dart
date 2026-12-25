@@ -103,14 +103,6 @@ void main() {
     }
   });
 
-  testWidgets('le retour système ramène à l’accueil', (tester) async {
-    await pumpKatchi(tester, size: phone);
-    await tapAndCheck(tester, find.text('Réglages'));
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('Derniers partages'), findsOneWidget);
-  });
-
   for (final (name, size, scale) in formats) {
     testWidgets('aucun débordement : $name', (tester) async {
       await pumpKatchi(tester, size: size, textScale: scale);

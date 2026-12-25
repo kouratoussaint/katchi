@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../design_system/design_system.dart';
 import '../features/pairing/pairing_sheet.dart';
 import '../features/receive/receive_state.dart';
+import 'back_button.dart';
 import 'destinations.dart';
 import 'exit_guard.dart';
 import 'navigation.dart';
@@ -29,12 +30,8 @@ class AppShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = AppDestination.values[shell.currentIndex];
     void open(AppDestination destination) => _open(ref, destination);
-    return PopScope(
-      // Retour système : revenir à l'accueil avant de quitter l'application.
-      canPop: current == AppDestination.home,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) open(AppDestination.home);
-      },
+    return BackButtonHandler(
+      shell: shell,
       child: PairingHost(
         child: TransferHost(
           child: ExitGuard(

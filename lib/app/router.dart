@@ -18,8 +18,8 @@ import 'destinations.dart';
 
 abstract final class AppRoutes {
   static const recipient = '/envoyer/destinataire';
-  static const sendScanner = '/envoyer/scanner';
-  static const sendHelp = '/envoyer/aide';
+  static const sendScanner = '/envoyer/destinataire/scanner';
+  static const sendHelp = '/envoyer/destinataire/aide';
   static const receiveHelp = '/recevoir/aide';
   static const scanner = '/appareils/scanner';
   static const devicesHelp = '/appareils/aide';
@@ -51,29 +51,33 @@ final routerProvider = Provider<GoRouter>((ref) {
 });
 
 /// Sous-page, ouverte et refermée par le même balayage que les sections.
-GoRoute _sub(String path, Widget page) => GoRoute(
-  path: path,
-  pageBuilder: (context, state) => CustomTransitionPage(
-    key: state.pageKey,
-    transitionDuration: const Duration(milliseconds: 420),
-    reverseTransitionDuration: const Duration(milliseconds: 320),
-    transitionsBuilder: (context, animation, _, child) {
-      if (MediaQuery.disableAnimationsOf(context)) return child;
-      return AnimatedBuilder(
-        animation: animation,
-        child: child,
-        builder: (context, child) => ClipPath(
-          clipper: animation.isCompleted
-              ? null
-              : SweepClipper(Curves.easeInOutCubic.transform(animation.value)),
-          clipBehavior: animation.isCompleted ? Clip.none : Clip.antiAlias,
-          child: child,
-        ),
-      );
-    },
-    child: page,
-  ),
-);
+GoRoute _sub(String path, Widget page, [List<RouteBase> routes = const []]) =>
+    GoRoute(
+      path: path,
+      routes: routes,
+      pageBuilder: (context, state) => CustomTransitionPage(
+        key: state.pageKey,
+        transitionDuration: const Duration(milliseconds: 420),
+        reverseTransitionDuration: const Duration(milliseconds: 320),
+        transitionsBuilder: (context, animation, _, child) {
+          if (MediaQuery.disableAnimationsOf(context)) return child;
+          return AnimatedBuilder(
+            animation: animation,
+            child: child,
+            builder: (context, child) => ClipPath(
+              clipper: animation.isCompleted
+                  ? null
+                  : SweepClipper(
+                      Curves.easeInOutCubic.transform(animation.value),
+                    ),
+              clipBehavior: animation.isCompleted ? Clip.none : Clip.antiAlias,
+              child: child,
+            ),
+          );
+        },
+        child: page,
+      ),
+    );
 
 GoRoute _routeFor(AppDestination destination) => switch (destination) {
   AppDestination.home => GoRoute(
@@ -84,9 +88,11 @@ GoRoute _routeFor(AppDestination destination) => switch (destination) {
     path: destination.path,
     builder: (context, state) => const SendPage(),
     routes: [
-      _sub('destinataire', const RecipientPage()),
-      _sub('scanner', const ScanPage(toSend: true)),
-      _sub('aide', const HelpPage(from: AppRoutes.recipient)),
+      // Le retour du téléphone doit suivre la flèche de l'écran.
+      _sub('destinataire', const RecipientPage(), [
+        _sub('scanner', const ScanPage(toSend: true)),
+        _sub('aide', const HelpPage(from: AppRoutes.recipient)),
+      ]),
     ],
   ),
   AppDestination.receive => GoRoute(

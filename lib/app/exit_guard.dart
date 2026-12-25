@@ -6,6 +6,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design_system/design_system.dart';
 import '../features/transfers/transfers_state.dart';
 
+/// Vrai si rien n'empêche de quitter, ou si la personne accepte d'arrêter le
+/// partage en cours. L'autre appareil est alors prévenu.
+Future<bool> confirmExit(BuildContext context, WidgetRef ref) async {
+  if (ref.read(activeTransferProvider) == null) return true;
+  final transfers = ref.read(transferControllerProvider.notifier);
+  final confirmed = await confirmAction(
+    context,
+    title: 'Quitter pendant le partage\u00A0?',
+    message: 'Il s’arrêtera sur les deux appareils.',
+    confirmLabel: 'Arrêter et quitter',
+    cancelLabel: 'Continuer',
+  );
+  if (confirmed) await transfers.cancelAndWait();
+  return confirmed;
+}
+
 /// Sur ordinateur, demande confirmation avant de quitter pendant un transfert,
 /// puis prévient l'autre appareil.
 class ExitGuard extends ConsumerStatefulWidget {
@@ -34,21 +50,11 @@ class _ExitGuardState extends ConsumerState<ExitGuard> {
   }
 
   Future<AppExitResponse> _confirm() async {
-    final transfers = ref.read(transferControllerProvider.notifier);
-    if (ref.read(activeTransferProvider) == null) return AppExitResponse.exit;
     if (_asking) return AppExitResponse.cancel;
     _asking = true;
-    final confirmed = await confirmAction(
-      context,
-      title: 'Quitter pendant le transfert ?',
-      message: 'Le transfert sera annulé sur les deux appareils.',
-      confirmLabel: 'Annuler et quitter',
-      cancelLabel: 'Poursuivre',
-    );
+    final confirmed = await confirmExit(context, ref);
     _asking = false;
-    if (!confirmed) return AppExitResponse.cancel;
-    await transfers.cancelAndWait();
-    return AppExitResponse.exit;
+    return confirmed ? AppExitResponse.exit : AppExitResponse.cancel;
   }
 
   @override

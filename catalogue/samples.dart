@@ -748,7 +748,12 @@ final _light = [
     ],
     apps: SampleApps(),
   ),
-  Scenario('aide-envoi', 'Aide, depuis Envoyer', '/envoyer/aide', const []),
+  Scenario(
+    'aide-envoi',
+    'Aide, depuis Envoyer',
+    '/envoyer/destinataire/aide',
+    const [],
+  ),
 ];
 
 @visibleForTesting

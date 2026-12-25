@@ -1,5 +1,12 @@
 # Livraisons et état des plateformes
 
+## 0.7.1 : bouton retour, en validation
+
+- Le bouton ou le geste retour d'Android rouvre l'écran précédent : la sous-page se ferme, puis la section d'avant revient telle qu'elle était.
+- Sur l'accueil, un premier appui affiche « Appuyez encore sur Retour pour quitter », un second quitte.
+- Pendant un partage, KATCHI demande avant de quitter.
+- Corrigé : sur Android 16, le système pouvait fermer l'application sans la prévenir.
+
 ## 0.7.0 : envoi d'applications, en validation
 
 - Sur Android, onglet « Applis » : les applications installées par la personne, avec leur icône. Celles du système n'y sont pas.
