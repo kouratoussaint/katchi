@@ -168,8 +168,7 @@ class ActiveTransferView extends StatelessWidget {
             textAlign: TextAlign.center,
             style: textTheme.bodyMedium,
           ),
-        ],
-        if (!waiting && item != null) ...[
+        ] else if (!waiting && item != null) ...[
           const SizedBox(height: 12),
           KatchiCard(
             padding: EdgeInsets.zero,
