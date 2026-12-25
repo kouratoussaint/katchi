@@ -55,7 +55,7 @@ void main() {
       controller.show(TransfersState(active: active));
       await settle(tester);
       expect(find.text('Transfert depuis : Mac'), findsOneWidget);
-      expect(find.text('Pause'), findsNothing, reason: 'Lot 05');
+      expect(find.text('Pause'), findsOneWidget);
 
       controller.show(
         TransfersState(

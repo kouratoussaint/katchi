@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/services.dart';
+import 'package:katchi/storage/local_store.dart';
 import 'package:katchi/features/devices/devices_state.dart';
 import 'package:katchi/features/devices/local_device.dart';
 import 'package:katchi/features/pairing/pairing_state.dart';
@@ -30,6 +31,8 @@ void main() {
           FakeDiscovery(lan, permissionDenied: denied),
         ),
         devicePlatformProvider.overrideWithValue(platform),
+        localStoreProvider.overrideWith((_) => LocalStore.temporary()),
+        notificationsProvider.overrideWithValue(FakeNotifications()),
         systemDeviceNameProvider.overrideWith((_) => name),
       ],
     );

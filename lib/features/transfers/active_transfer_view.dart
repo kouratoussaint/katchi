@@ -24,6 +24,7 @@ class ActiveTransferView extends StatelessWidget {
     TransferStatus.running =>
       'Transfert ${_sending ? 'vers' : 'depuis'} : ${transfer.peer.name}',
     TransferStatus.paused => 'Transfert en pause',
+    TransferStatus.interrupted => 'Connexion perdue, reprise automatique…',
     TransferStatus.verifying => 'Vérification des fichiers',
   };
 
@@ -157,6 +158,15 @@ class ActiveTransferView extends StatelessWidget {
                 Expanded(child: stat),
               ],
             ],
+          ),
+        ],
+        if (transfer.status == TransferStatus.interrupted) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Ce qui est déjà arrivé est conservé. Remettez les deux appareils '
+            'sur le même réseau, avec KATCHI ouvert, dans les 10 minutes.',
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium,
           ),
         ],
         if (!waiting && item != null) ...[

@@ -3,12 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/destinations.dart';
-import '../../core/feature_availability.dart';
 import '../../core/format.dart';
 import '../../core/models/device.dart';
 import '../../core/services.dart';
 import '../../design_system/design_system.dart';
-import 'devices_state.dart';
+import 'trusted_state.dart';
 
 class TrustedDevicesPage extends ConsumerWidget {
   const TrustedDevicesPage({super.key});
@@ -22,7 +21,7 @@ class TrustedDevicesPage extends ConsumerWidget {
       context,
       title: 'Retirer cet appareil ?',
       message:
-          '«\u00A0${trusted.device.name}\u00A0» devra de nouveau être approuvé avant un '
+          '«\u00A0${trusted.device.name}\u00A0» devra de nouveau être associé avant un '
           'transfert.',
       confirmLabel: 'Retirer',
       cancelLabel: 'Conserver',
@@ -33,25 +32,21 @@ class TrustedDevicesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final devices = ref.watch(trustedDevicesProvider);
-    final forget = ref.watch(deviceActionsProvider)?.forget;
+    final forget = ref.watch(forgetDeviceProvider);
     final now = ref.watch(clockProvider)();
     return KatchiPage(
       title: 'Appareils de confiance',
       onBack: () => context.go(AppDestination.settings.path),
       backOnWide: true,
       children: [
-        const FeatureNotice(
-          feature: KatchiFeature.trustedDevices,
-          message:
-              'L’ajout d’appareils de confiance n’est pas encore disponible '
-              'dans cette version.',
-        ),
         if (devices.isEmpty)
           const KatchiCard(
             child: EmptyState(
               icon: Icons.verified_user_outlined,
               title: 'Aucun appareil de confiance',
-              message: 'Les appareils que vous aurez approuvés seront ici.',
+              message:
+                  'Après une association, choisissez « Faire confiance » pour '
+                  'ne plus avoir à la refaire.',
             ),
           )
         else
@@ -70,9 +65,7 @@ class TrustedDevicesPage extends ConsumerWidget {
                     trailing: IconButton(
                       tooltip: 'Retirer ${trusted.device.name}',
                       color: KatchiColors.danger,
-                      onPressed: forget == null
-                          ? null
-                          : () => _forget(context, forget, trusted),
+                      onPressed: () => _forget(context, forget, trusted),
                       icon: const Icon(Icons.delete_outline_rounded),
                     ),
                   ),

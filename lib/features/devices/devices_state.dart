@@ -40,17 +40,10 @@ class DiscoveryResults extends DiscoveryState {
 }
 
 class DeviceActions {
-  const DeviceActions({
-    required this.search,
-    required this.requestPermission,
-    this.forget,
-  });
+  const DeviceActions({required this.search, required this.requestPermission});
 
   final VoidCallback search;
   final VoidCallback requestPermission;
-
-  /// Nul tant que les appareils de confiance ne sont pas livrés (Lot 05).
-  final ValueChanged<TrustedDevice>? forget;
 }
 
 /// Cherche les appareils et vérifie régulièrement qu'ils répondent.
@@ -95,6 +88,13 @@ class DiscoveryController extends Notifier<DiscoveryState> {
     if (!isRunning) return;
     _services[key] = record;
     unawaited(_probe(record));
+  }
+
+  void forget(Device device) {
+    final key = 'associé ${device.id}';
+    _known.remove(key);
+    _services.remove(key);
+    if (_reachable.remove(key) != null) _publish();
   }
 
   Future<void> start() async {
@@ -247,5 +247,3 @@ final deviceActionsProvider = Provider<DeviceActions?>((ref) {
     requestPermission: controller.start,
   );
 });
-
-final trustedDevicesProvider = Provider<List<TrustedDevice>>((ref) => const []);

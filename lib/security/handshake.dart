@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
-/// 2 : trames typées et transfert de fichiers.
-const protocolVersion = 2;
+/// 2 : trames typées et transfert de fichiers. 3 : pause et reprise.
+const protocolVersion = 3;
 
 final _random = Random.secure();
 

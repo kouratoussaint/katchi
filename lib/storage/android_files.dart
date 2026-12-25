@@ -22,9 +22,10 @@ Future<T?> _call<T>(String method, [Object? arguments]) async {
 /// le précédent a été consommé.
 Stream<Uint8List> readAndroidDocument(
   String uri, {
+  int start = 0,
   int blockSize = 1024 * 1024,
 }) async* {
-  final id = await _call<int>('openInput', uri);
+  final id = await _call<int>('openInput', {'uri': uri, 'start': start});
   try {
     while (true) {
       final block = await _call<Uint8List>('read', {

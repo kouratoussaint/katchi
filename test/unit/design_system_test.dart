@@ -1,6 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:katchi/core/feature_availability.dart';
 import 'package:katchi/design_system/design_system.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,16 +36,5 @@ void main() {
       greaterThan(4.5),
     );
     expect(_contrast(muted, KatchiColors.background), greaterThan(4.5));
-  });
-
-  test('historique et appareils de confiance restent annoncés à venir', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    expect(
-      KatchiFeature.values.toSet().difference(
-        container.read(availableFeaturesProvider),
-      ),
-      {KatchiFeature.history, KatchiFeature.trustedDevices},
-    );
   });
 }

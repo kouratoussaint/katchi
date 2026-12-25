@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/app/app.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/services.dart';
+import 'package:katchi/storage/local_store.dart';
 
 import 'network/fakes.dart';
 
@@ -41,6 +42,8 @@ Future<void> pumpKatchi(
         localNetworkProvider.overrideWithValue(FakeNetwork(const [])),
         serviceDiscoveryProvider.overrideWithValue(FakeDiscovery(FakeLan())),
         devicePlatformProvider.overrideWithValue(platform),
+        localStoreProvider.overrideWith((_) => LocalStore.temporary()),
+        notificationsProvider.overrideWithValue(FakeNotifications()),
         systemDeviceNameProvider.overrideWith((_) => 'Téléphone de test'),
         ...overrides,
       ],

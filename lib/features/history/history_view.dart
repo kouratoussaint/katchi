@@ -1,12 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/feature_availability.dart';
 import '../../core/format.dart';
 import '../../core/models/transfer.dart';
 import '../../core/services.dart';
 import '../../design_system/design_system.dart';
-import '../transfers/transfers_state.dart';
+import 'history_state.dart';
 
 /// Historique local, regroupé par jour.
 class HistoryView extends ConsumerWidget {
@@ -25,11 +24,6 @@ class HistoryView extends ConsumerWidget {
         vertical: 18,
       ),
       children: [
-        const FeatureNotice(
-          feature: KatchiFeature.history,
-          message:
-              'L’historique n’est pas encore disponible dans cette version.',
-        ),
         if (days.isEmpty)
           const KatchiCard(
             child: EmptyState(
@@ -54,6 +48,25 @@ class HistoryView extends ConsumerWidget {
           ),
           const SizedBox(height: 20),
         ],
+        if (days.isNotEmpty)
+          Center(
+            child: TextButton.icon(
+              onPressed: () async {
+                final confirmed = await confirmAction(
+                  context,
+                  title: 'Effacer l’historique ?',
+                  message:
+                      'La liste sera vidée sur cet appareil. Les fichiers '
+                      'reçus ne sont pas touchés.',
+                  confirmLabel: 'Effacer',
+                  cancelLabel: 'Conserver',
+                );
+                if (confirmed) ref.read(clearHistoryProvider)();
+              },
+              icon: const Icon(Icons.delete_outline_rounded, size: 20),
+              label: const Text('Effacer l’historique'),
+            ),
+          ),
       ],
     );
   }

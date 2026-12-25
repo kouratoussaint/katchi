@@ -1,5 +1,14 @@
 # Livraisons et état des plateformes
 
+## 0.4.0 : Lot 05, en validation
+
+- Pause et reprise depuis les deux appareils.
+- Après une coupure, le transfert reprend seul là où il s'était arrêté, pendant 10 minutes.
+- Appareils de confiance : plus besoin de refaire l'association. L'accord reste demandé à chaque envoi.
+- Historique local des 500 derniers transferts, effaçable.
+- Notifications quand KATCHI n'est pas au premier plan.
+- Les deux appareils doivent avoir la même version : le protocole a changé.
+
 ## 0.3.1 : nom des appareils
 
 - Le nom affiché est celui du téléphone ou de l'ordinateur, sinon son modèle. Android donnait auparavant toujours « localhost », remplacé par un numéro.

@@ -13,6 +13,12 @@ class ChannelException implements Exception {
   String toString() => 'ChannelException($reason)';
 }
 
+/// La connexion a cessé de fonctionner. Contrairement aux autres erreurs, un
+/// transfert peut reprendre sur une nouvelle connexion.
+class ConnectionLost extends ChannelException {
+  const ConnectionLost([super.reason = 'connexion perdue']);
+}
+
 sealed class Frame {
   const Frame();
 }
@@ -68,7 +74,13 @@ class MessageChannel {
 
   /// Se termine quand le système a pris les données en charge : l'expéditeur
   /// avance au rythme du réseau, sans accumuler en mémoire.
-  Future<void> sendData(List<int> bytes) => _write(_data, bytes);
+  Future<void> sendData(List<int> bytes, {required Duration timeout}) async {
+    try {
+      await _write(_data, bytes).timeout(timeout);
+    } on Object {
+      throw const ConnectionLost();
+    }
+  }
 
   Future<void> _write(int kind, List<int> body) {
     // Une seule écriture à la fois : dart:io interdit d'écrire pendant flush.
@@ -94,7 +106,7 @@ class MessageChannel {
     _reads = frame;
     return frame.timeout(
       timeout,
-      onTimeout: () => throw const ChannelException('délai dépassé'),
+      onTimeout: () => throw const ConnectionLost('délai dépassé'),
     );
   }
 
@@ -130,9 +142,9 @@ class MessageChannel {
       try {
         more = await _input.moveNext();
       } on Object {
-        throw const ChannelException('connexion perdue');
+        throw const ConnectionLost();
       }
-      if (!more) throw const ChannelException('connexion fermée');
+      if (!more) throw const ConnectionLost('connexion fermée');
       _buffer.add(_input.current);
     }
     final all = _buffer.takeBytes();
@@ -148,6 +160,10 @@ class MessageChannel {
   Future<void> close() => _closing ??= _close();
 
   Future<void>? _closing;
+  final _closed = Completer<void>();
+
+  /// Se termine quand cette connexion ne sert plus.
+  Future<void> get closed => _closed.future;
 
   Future<void> _close() async {
     const patience = Duration(seconds: 3);
@@ -161,6 +177,7 @@ class MessageChannel {
       // Déjà fermée par l'autre appareil.
     }
     _socket.destroy();
+    _closed.complete();
   }
 
   Future<void> _drain() async {

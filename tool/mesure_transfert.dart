@@ -36,9 +36,13 @@ Future<void> main(List<String> arguments) async {
   );
   final server = await PairingServer.start(
     receiver,
-    onTransfer: (channel, _) {
+    onTransfer: (channel, _) async {
       final task = ReceiveTask(storage: storage);
-      return task.run(channel, onRequest: task.accept);
+      await task.run(
+        channel,
+        await greetSender(channel),
+        onRequest: task.accept,
+      );
     },
   );
   for (final block in [256 * 1024, 1024 * 1024, 4 * 1024 * 1024]) {

@@ -4,7 +4,6 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:katchi/app/router.dart';
-import 'package:katchi/core/feature_availability.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/models/file_item.dart';
 import 'package:katchi/core/models/transfer.dart';
@@ -13,6 +12,8 @@ import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/features/pairing/pairing_state.dart';
 import 'package:katchi/features/devices/local_device.dart';
 import 'package:katchi/features/devices/devices_state.dart';
+import 'package:katchi/features/devices/trusted_state.dart';
+import 'package:katchi/features/history/history_state.dart';
 import 'package:katchi/features/receive/receive_state.dart';
 import 'package:katchi/features/send/send_state.dart';
 import 'package:katchi/features/transfers/transfers_page.dart';
@@ -34,7 +35,6 @@ class Scenario {
       _with(_send, transfer);
 
   List<Override> _with(SendActions send, TransferActions transfer) => [
-    availableFeaturesProvider.overrideWithValue(KatchiFeature.values.toSet()),
     initialLocationProvider.overrideWithValue(path),
     clockProvider.overrideWithValue(() => DateTime(2026, 12, 24, 15)),
     sendActionsProvider.overrideWithValue(send),
@@ -58,11 +58,7 @@ const _send = SendActions(
   remove: _ignore,
   sendTo: _ignore,
 );
-const _devices = DeviceActions(
-  search: _none,
-  requestPermission: _none,
-  forget: _ignore,
-);
+const _devices = DeviceActions(search: _none, requestPermission: _none);
 const _receive = ReceiveActions(
   start: _none,
   stop: _none,
@@ -249,7 +245,16 @@ final scenarios = [
     'Association, attente de l’autre',
     const PairingComparing(code: '482913', peer: _pc, confirmed: true),
   ),
-  _pairing('assoc-reussie', 'Association réussie', const PairingSucceeded(_pc)),
+  _pairing(
+    'assoc-reussie',
+    'Association réussie, faire confiance ?',
+    const PairingSucceeded(_pc),
+  ),
+  _pairing(
+    'assoc-confiance',
+    'Association, appareil déjà de confiance',
+    const PairingSucceeded(_pc, trusted: true),
+  ),
   _pairing(
     'assoc-echec',
     'Association impossible',
@@ -319,6 +324,11 @@ final scenarios = [
   _transferring('transfert', 'Transfert en cours', TransferStatus.running),
   _transferring('pause', 'Transfert en pause', TransferStatus.paused),
   _transferring(
+    'interrompu',
+    'Transfert interrompu',
+    TransferStatus.interrupted,
+  ),
+  _transferring(
     'verification',
     'Transfert, vérification',
     TransferStatus.verifying,
@@ -341,6 +351,7 @@ final scenarios = [
   _result('refuse', 'Demande refusée', _record(TransferOutcome.refused)),
   Scenario('historique', 'Historique', '/transferts', [
     initialTransfersTabProvider.overrideWithValue(TransfersTab.history),
+    clearHistoryProvider.overrideWithValue(_none),
     historyProvider.overrideWithValue([
       _record(TransferOutcome.completed),
       _record(
@@ -371,6 +382,7 @@ final scenarios = [
     'Appareils de confiance',
     '/reglages/appareils-de-confiance',
     [
+      forgetDeviceProvider.overrideWithValue(_ignore),
       trustedDevicesProvider.overrideWithValue([
         TrustedDevice(device: _pc, since: DateTime(2026, 12, 23)),
         TrustedDevice(device: _iphone, since: DateTime(2026, 12, 1)),

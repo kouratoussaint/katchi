@@ -3,11 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:katchi/app/app.dart';
 import 'package:katchi/core/models/device.dart';
+import 'package:katchi/core/models/transfer.dart';
+import 'package:katchi/core/notifications.dart';
 import 'package:katchi/core/services.dart';
 import 'package:katchi/features/devices/local_device.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
@@ -15,9 +18,11 @@ import 'package:katchi/network/local_network.dart';
 import 'package:katchi/network/pairing/pairing_client.dart';
 import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/network/pairing/pairing_server.dart';
+import 'package:katchi/network/transport/message_channel.dart';
 import 'package:katchi/security/device_identity.dart';
 import 'package:katchi/security/secret_store.dart';
 import 'package:katchi/storage/android_files.dart';
+import 'package:katchi/storage/local_store.dart';
 import 'package:katchi/storage/outgoing_files.dart';
 import 'package:katchi/storage/received_files.dart';
 import 'package:katchi/storage/system_storage.dart';
@@ -27,6 +32,8 @@ import 'package:katchi/transfer/engine/transfer_task.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../test/transfer/relay.dart';
 
 /// Vrais services du système : trousseau, mDNS et connexions TLS sur la carte
 /// réseau. Les deux rôles tournent sur la même machine ; l'essai entre deux
@@ -141,7 +148,11 @@ void main() {
       receiver,
       onTransfer: (channel, _) async {
         final current = task = ReceiveTask(storage: storage);
-        await current.run(channel, onRequest: current.accept);
+        await current.run(
+          channel,
+          await greetSender(channel),
+          onRequest: current.accept,
+        );
       },
     );
     addTearDown(server.close);
@@ -219,6 +230,108 @@ void main() {
     );
   }, skip: defaultTargetPlatform != TargetPlatform.android);
 
+  test('coupure en plein fichier, puis reprise', () async {
+    final platform = ProviderContainer().read(devicePlatformProvider);
+    final storage = await systemReceivedFiles(platform);
+    final work = await Directory.systemTemp.createTemp('katchi');
+    addTearDown(() => work.delete(recursive: true));
+    final name = 'Reprise ${DateTime.now().millisecondsSinceEpoch}.bin';
+    final content = Uint8List(48 * 1024 * 1024);
+    for (var i = 0; i < content.length; i += 512) {
+      content[i] = i >> 9;
+    }
+    await File('${work.path}/$name').writeAsBytes(content);
+    final picked = await const SystemOutgoingFiles().fromPaths([
+      '${work.path}/$name',
+    ]);
+    final receiver = await device('Essai');
+    final sender = await device('Client');
+    final task = ReceiveTask(storage: storage);
+    final server = await PairingServer.start(
+      receiver,
+      onTransfer: (channel, _) async {
+        final first = await greetSender(channel);
+        if (first['t'] == 'resume' && task.opens(first['token'])) {
+          task.resumeOn(channel);
+          return await channel.closed;
+        }
+        await task.run(channel, first, onRequest: task.accept);
+      },
+    );
+    addTearDown(server.close);
+    final relay = await Relay.start(server.port);
+    addTearDown(relay.close);
+    Future<MessageChannel> connect() => const PairingClient().openTransfer(
+      sender,
+      address: '127.0.0.1',
+      port: relay.port,
+      expected: receiver.identity.fingerprint,
+    );
+    final thresholds = [4 * 1024 * 1024, 20 * 1024 * 1024];
+    task.updates.listen((update) {
+      if (thresholds.isNotEmpty && update.transferredBytes > thresholds.first) {
+        thresholds.removeAt(0);
+        relay.cut();
+      }
+    });
+    await SendTask(files: mergeOutgoing(picked))
+        .run(await connect(), reconnect: connect);
+    expect(relay.cuts, 2);
+    final folder = switch (platform) {
+      DevicePlatform.android => '/storage/emulated/0/Download/KATCHI',
+      DevicePlatform.ios => (await getApplicationDocumentsDirectory()).path,
+      _ => '${(await getDownloadsDirectory())!.path}/KATCHI',
+    };
+    final copy = File('$folder/$name');
+    expect(listEquals(await copy.readAsBytes(), content), isTrue);
+    await copy.delete();
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('historique écrit dans le dossier de l’application', () async {
+    final folder = await getApplicationSupportDirectory();
+    final file = File('${folder.path}/essai.db');
+    if (file.existsSync()) file.deleteSync();
+    TransferRecord record() => TransferRecord(
+      direction: TransferDirection.send,
+      peerName: 'Été',
+      outcome: TransferOutcome.completed,
+      fileCount: 1,
+      bytes: 1,
+      finishedAt: DateTime(2026),
+    );
+    LocalStore.open(file)
+      ..addRecord(record())
+      ..close();
+    final store = LocalStore.open(file);
+    expect(store.history().single.peerName, 'Été');
+    store.close();
+    file.deleteSync();
+  });
+
+  test('notifications : préparation sans erreur', () async {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      // Échoue si l'icône manque.
+      expect(
+        await FlutterLocalNotificationsPlugin().initialize(
+          settings: const InitializationSettings(
+            android: AndroidInitializationSettings('ic_notification'),
+          ),
+        ),
+        isTrue,
+      );
+    } else {
+      final notifications = LocalNotifications();
+      await notifications.prepare().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => debugPrint('le système attend une réponse'),
+      );
+      if (defaultTargetPlatform == TargetPlatform.windows) {
+        await notifications.show(KatchiNotification.result, 'Essai', 'KATCHI');
+        await notifications.dismiss(KatchiNotification.result);
+      }
+    }
+  });
+
   test('nom réel de l’appareil', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -228,6 +341,19 @@ void main() {
     final shown = defaultDeviceName(name, platform, List.filled(32, 0));
     expect(shown, isNot('${platform.label} 100'), reason: 'nom de secours');
   });
+
+  test('lecture d’un document Android à partir d’une position', () async {
+    final file = File('${Directory.systemTemp.path}/position.bin');
+    await file.writeAsBytes(List.generate(2500, (i) => i & 255));
+    final rest = await readAndroidDocument(
+      file.uri.toString(),
+      start: 1300,
+    ).toList();
+    expect(
+      rest.expand((b) => b).toList(),
+      (await file.readAsBytes()).sublist(1300),
+    );
+  }, skip: defaultTargetPlatform != TargetPlatform.android);
 
   test('la mise en veille est suspendue puis rétablie', () async {
     await WakelockPlus.enable();

@@ -12,13 +12,13 @@ Un seul projet Flutter pour les quatre plateformes. Identifiant : `com.fasosoft.
 | `lib/network/discovery` | Annonce et recherche mDNS | Lot 03 |
 | `lib/network/pairing` | Association par QR Code ou code à comparer | Lot 03 |
 | `lib/network/transport` | Trames sur la connexion TLS | Lots 03 et 04 |
-| `lib/transfer` | Moteur et liste des fichiers | Lot 04, reprise au Lot 05 |
+| `lib/transfer` | Moteur et liste des fichiers | Lots 04 et 05 |
 | `lib/security` | Identité et preuves | Lot 03 |
-| `lib/storage` | Fichiers choisis et reçus | Lot 04, métadonnées au Lot 05 |
+| `lib/storage` | Fichiers choisis et reçus | Lots 04 et 05 |
 
 ## Règle « ne rien simuler »
 
-`availableFeaturesProvider` liste les fonctions réellement livrées. Il y manque l'historique et les appareils de confiance (Lot 05). Tant qu'une fonction n'y figure pas, son écran affiche qu'elle n'est pas disponible. Des tests vérifient qu'aucune donnée des maquettes n'apparaît dans l'application.
+Une action qui n'existe pas sur un système n'y est pas proposée (`SendActions`, `TransferActions`). Des tests vérifient qu'aucune donnée des maquettes n'apparaît dans l'application.
 
 ## Dépendances
 
@@ -29,7 +29,14 @@ Un seul projet Flutter pour les quatre plateformes. Identifiant : `com.fasosoft.
 | `go_router` | Navigation, choix du dossier technique |
 | `flutter_lints` | Règles d'analyse (développement) |
 
-Les versions sont verrouillées par `pubspec.lock`. Les paquets réseau et de sécurité sont décrits dans [le modèle de sécurité](../protocol/securite.md). SQLite sera ajouté avec l'historique, après le même examen.
+Les versions sont verrouillées par `pubspec.lock`. Les paquets réseau et de sécurité sont décrits dans [le modèle de sécurité](../protocol/securite.md). ### Robustesse (Lot 05), examinés le 25/12/2026
+
+| Paquet | Usage | Licence |
+|---|---|---|
+| `sqlite3` 3.9.4 | Historique et appareils de confiance, sur les quatre systèmes | MIT |
+| `flutter_local_notifications` 23.2.0 | Notifications du système, sans serveur | BSD-3 |
+
+`sqflite` a été écarté : il n'existe pas pour Windows. La base est `katchi.db`, dans le dossier privé de l'application. Elle garde les 500 derniers transferts, sans aucun nom de fichier.
 
 ### Fichiers (Lot 04), examinés le 25/12/2026
 

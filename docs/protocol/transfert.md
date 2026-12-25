@@ -1,4 +1,4 @@
-# Transfert de fichiers, protocole version 2
+# Transfert de fichiers, protocole version 3
 
 Fait suite au [modèle de sécurité](securite.md). « KTP » reste un nom de travail. Une seule session à la fois par appareil.
 
@@ -19,18 +19,36 @@ L'expéditeur (E) se connecte au destinataire (D), dont l'empreinte est déjà c
 
 | Sens | Message | Contenu |
 |---|---|---|
-| D → E | `ready` | D peut lire une proposition |
+| D → E | `ready` | D attend une proposition (`offer`) ou une reprise (`resume`) |
 | E → D | `offer` | Nombre d'entrées et taille totale |
 | E → D | `files` | Pages de `[chemin, taille]`. Taille -1 : dossier vide |
 | E → D | `offer-end` | Fin de la liste |
 | D → E | `accept` | Jeton aléatoire de 256 bits, après l'accord de la personne |
 | E → D | `start` | Le même jeton |
-| E → D | `file`, données, `end` | Pour chaque fichier : numéro, contenu, SHA-256 |
+| E → D | `file`, données, `end` | Pour chaque fichier : numéro et position de départ, contenu, SHA-256 du fichier entier |
+| Les deux | `pause`, `play` | Voir plus bas |
 | D → E | `progress` | Octets réellement écrits, cinq fois par seconde au plus et au moins toutes les cinq secondes |
 | E → D | `done` | Tout est envoyé |
 | D → E | `received` | Tout est vérifié et enregistré |
 
 `wait` signale une source lente, par exemple un document en ligne. `refuse`, `cancel` et `error` peuvent arriver à tout moment et mettent fin à la session. L'expéditeur n'annonce « terminé » qu'après `received`. La progression qu'il affiche est celle du destinataire, pas celle de ses propres tampons.
+
+## Pause
+
+Chaque côté peut demander une pause ou la fin d'une pause. L'expéditeur seul décide et renvoie l'état obtenu, `pause` ou `play` : deux demandes croisées ne peuvent donc pas laisser les deux écrans en désaccord. Une pause de plus de 10 minutes met fin à la session.
+
+## Reprise après une coupure
+
+1. Chaque côté remarque la perte : connexion fermée, ou 20 secondes sans aucun signe de vie.
+2. D garde les fichiers provisoires, sa position et l'empreinte en cours. E tente de se reconnecter toutes les 1 à 5 secondes, pendant 10 minutes.
+3. E prouve de nouveau son identité, puis envoie `resume` avec le jeton de la session. D contrôle l'appareil et le jeton, puis répond `resumed` avec le numéro du fichier et l'octet où continuer.
+4. E envoie la suite seulement. Il recalcule à part l'empreinte du fichier entier : un fichier modifié pendant la coupure est donc refusé.
+
+Si D avait déjà tout enregistré, il répond `received`. Une nouvelle proposition du même appareil remplace une session interrompue.
+
+Le port d'écoute est propre à chaque appareil et ne change pas d'une ouverture à l'autre, sauf s'il est déjà pris. L'expéditeur retrouve ainsi le destinataire sans nouvelle recherche.
+
+**Envoi complet à refaire** si l'un des deux appareils ferme KATCHI, si la coupure dure plus de 10 minutes, ou si elle survient avant l'accord. Les fichiers provisoires sont alors effacés, au plus tard à la réception suivante.
 
 ## Règles du destinataire
 
@@ -39,7 +57,7 @@ L'expéditeur (E) se connecte au destinataire (D), dont l'empreinte est déjà c
 - Au plus 20 000 entrées et 32 niveaux de dossiers.
 - Rien n'est écrasé : un nom déjà pris devient `nom (2).ext`.
 - L'espace libre est contrôlé avant le premier octet sur Android et Windows. Les systèmes Apple libèrent de la place à la demande : un disque plein y est signalé pendant l'écriture.
-- Tout ou rien : les fichiers restent provisoires jusqu'à la vérification du dernier. Une annulation, une coupure ou une empreinte fausse supprime le lot entier.
+- Tout ou rien : les fichiers restent provisoires jusqu'à la vérification du dernier. Une annulation, une coupure sans reprise ou une empreinte fausse supprime le lot entier.
 
 ## Emplacement des fichiers reçus
 
@@ -53,7 +71,8 @@ L'expéditeur (E) se connecte au destinataire (D), dont l'empreinte est déjà c
 ## Délais
 
 - Accord : 2 minutes.
-- Aucune donnée échangée pendant 30 secondes : connexion considérée perdue. Le jeton disparaît avec elle ; cette règle est plus stricte que les 10 minutes prévues au départ, tant que la reprise n'existe pas.
+- Signe de vie toutes les 5 secondes ; 20 secondes de silence : connexion considérée perdue.
+- Session en pause ou interrompue : 10 minutes, puis le jeton expire.
 
 ## Limites connues
 
@@ -61,7 +80,3 @@ L'expéditeur (E) se connecte au destinataire (D), dont l'empreinte est déjà c
 - Android 10 : un dossier vide n'est pas créé.
 - Les raccourcis (liens symboliques) d'un dossier ne sont pas envoyés.
 - Sur téléphone, le système peut couper un transfert si KATCHI reste en arrière-plan (Lot 06).
-
-## Reste à faire (Lot 05)
-
-Pause et reprise, avec conservation des blocs validés ; historique ; appareils de confiance ; notifications.

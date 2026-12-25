@@ -27,18 +27,31 @@ class PairingServer {
     InternetAddress? address,
     DateTime Function() now = DateTime.now,
     TransferHandler? onTransfer,
+    int preferredPort = 0,
   }) async {
-    final socket = await SecureServerSocket.bind(
+    Future<SecureServerSocket> bind(int port) => SecureServerSocket.bind(
       address ?? InternetAddress.anyIPv4,
-      0,
+      port,
       local.identity.serverContext(),
     );
+    SecureServerSocket socket;
+    try {
+      socket = await bind(preferredPort);
+    } on SocketException {
+      // Déjà pris, par exemple par une autre application.
+      socket = await bind(0);
+    }
     final server = PairingServer._(socket, local, now, onTransfer);
     server.renewInvitation();
     // Un échec TLS concerne une seule connexion : le service continue.
     socket.listen(server._accept, onError: (_) {});
     return server;
   }
+
+  /// Port propre à cet appareil, le même à chaque ouverture : un appareil déjà
+  /// associé le retrouve sans recherche, et un transfert interrompu reprend.
+  static int usualPort(List<int> fingerprint) =>
+      49152 + (fingerprint[2] * 256 + fingerprint[3]) % 16384;
 
   static const _maxConnections = 8;
 

@@ -7,6 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/models/transfer.dart';
 import 'package:katchi/core/services.dart';
+import 'package:katchi/features/devices/local_device.dart';
+import 'package:katchi/features/devices/trusted_state.dart';
+import 'package:katchi/features/history/history_state.dart';
+import 'package:katchi/network/pairing/pairing_client.dart';
+import 'package:katchi/network/pairing/pairing_models.dart';
+import 'package:katchi/storage/local_store.dart';
 import 'package:katchi/features/devices/devices_state.dart';
 import 'package:katchi/features/pairing/pairing_state.dart';
 import 'package:katchi/features/receive/receive_state.dart';
@@ -16,6 +22,7 @@ import 'package:katchi/storage/outgoing_files.dart';
 import 'package:katchi/storage/received_files.dart';
 
 import '../network/fakes.dart';
+import 'relay.dart';
 
 /// Deux applications complètes s'échangent de vrais fichiers.
 void main() {
@@ -28,10 +35,26 @@ void main() {
   });
   tearDown(() => base.delete(recursive: true));
 
-  ProviderContainer app(String name, {FakeLan? network}) {
+  /// Le même [secrets] et le même nom font la même installation, rouverte.
+  ProviderContainer app(
+    String name, {
+    FakeLan? network,
+    MemoryStore? secrets,
+    FakeNotifications? notifications,
+    bool visible = true,
+  }) {
     final container = ProviderContainer(
       overrides: [
-        secretStoreProvider.overrideWithValue(MemoryStore()),
+        secretStoreProvider.overrideWithValue(secrets ?? MemoryStore()),
+        localStoreProvider.overrideWith((ref) {
+          final store = LocalStore.open(File('${base.path}/$name.db'));
+          ref.onDispose(store.close);
+          return store;
+        }),
+        notificationsProvider.overrideWithValue(
+          notifications ?? FakeNotifications(),
+        ),
+        appVisibleProvider.overrideWithValue(() => visible),
         localNetworkProvider.overrideWithValue(FakeNetwork()),
         serviceDiscoveryProvider.overrideWithValue(
           FakeDiscovery(network ?? lan),
@@ -58,6 +81,8 @@ void main() {
       sendSelectionProvider,
       transferControllerProvider,
       transferActionsProvider,
+      trustedDevicesProvider,
+      historyProvider,
     ]) {
       container.listen(provider, (_, _) {});
     }
@@ -79,11 +104,27 @@ void main() {
   }
 
   /// Associe par QR Code ; le téléphone voit ensuite le Mac.
-  Future<Device> pair(ProviderContainer phone, ProviderContainer mac) async {
+  /// Avec [relay], le téléphone ne connaît le Mac qu'à travers ce câble.
+  Future<Device> pair(
+    ProviderContainer phone,
+    ProviderContainer mac, {
+    Future<Relay> Function(int port)? relay,
+  }) async {
     final controller = mac.read(receiveControllerProvider.notifier);
     if (!controller.isRunning) await controller.start();
-    final qr = (mac.read(receiveStateProvider) as ReceiveReady).qrData;
+    final ready = mac.read(receiveStateProvider) as ReceiveReady;
+    var qr = ready.qrData;
+    if (relay != null) {
+      final payload = QrPayload.parse(qr);
+      qr = QrPayload(
+        addresses: const ['127.0.0.1'],
+        port: (await relay(ready.port)).port,
+        fingerprint: payload.fingerprint,
+        secret: payload.secret,
+      ).encode();
+    }
     await phone.read(pairingControllerProvider.notifier).pairWithQr(qr);
+    expect(phone.read(pairingStateProvider), isA<PairingSucceeded>());
     await phone.read(discoveryControllerProvider.notifier).start();
     Device? found() => switch (phone.read(discoveryProvider)) {
       DiscoveryResults(devices: [final device, ...]) => device,
@@ -173,7 +214,9 @@ void main() {
     for (final side in [mac, phone]) {
       side.read(pairingControllerProvider.notifier).decide(identical: true);
     }
-    // L'envoi suit l'association, sans tout recommencer.
+    // L'envoi suit l'association, une fois la question de confiance réglée.
+    await until(() => phone.read(pairingStateProvider) is PairingSucceeded);
+    phone.read(pairingControllerProvider.notifier).close();
     await until(() => requests(mac).isNotEmpty);
     expect(phone.read(pairingStateProvider), isA<PairingIdle>());
   });
@@ -221,7 +264,7 @@ void main() {
     await until(() => requests(mac).isNotEmpty);
     await mac.read(receiveControllerProvider.notifier).stop();
     await until(() => last(phone) != null && requests(mac).isEmpty);
-    expect(last(phone)!.failure, TransferFailure.connectionLost);
+    expect(last(phone)!.outcome, TransferOutcome.refused);
     expect(mac.read(transferBusyProvider), isFalse);
   });
 
@@ -235,5 +278,172 @@ void main() {
     expect(selection.problem, isNotNull);
     expect(selection.adding, isFalse);
     expect(selection.items, hasLength(1));
+  });
+
+  group('Lot 05', () {
+    late Relay relay;
+    Future<Relay> wire(int port) async {
+      relay = await Relay.start(port);
+      addTearDown(relay.close);
+      return relay;
+    }
+
+    /// Envoie un gros fichier et rend la main quand il est bien parti.
+    Future<void> startBig(
+      ProviderContainer phone,
+      ProviderContainer mac,
+    ) async {
+      final device = await pair(phone, mac, relay: wire);
+      await choose(phone, 'gros.bin', 90 * 1024 * 1024);
+      sendTo(phone, device);
+      await until(() => requests(mac).isNotEmpty);
+      receive(mac).accept!(requests(mac).single);
+      await until(
+        () =>
+            (mac.read(activeTransferProvider)?.transferredBytes ?? 0) >
+            1024 * 1024,
+      );
+    }
+
+    test(
+      'coupure : reprise seule, une ligne d’historique par appareil',
+      () async {
+        final notifications = FakeNotifications();
+        final phone = app('Téléphone', network: FakeLan());
+        final mac = app('Mac', notifications: notifications, visible: false);
+        await startBig(phone, mac);
+        relay.cut();
+        await until(
+          () =>
+              phone.read(activeTransferProvider)?.status ==
+              TransferStatus.interrupted,
+        );
+        await until(() => last(mac) != null && last(phone) != null);
+        for (final side in [phone, mac]) {
+          expect(last(side)!.outcome, TransferOutcome.completed);
+        }
+        await until(
+          () =>
+              phone.read(historyProvider).length == 1 &&
+              mac.read(historyProvider).length == 1,
+        );
+        expect(
+          File('${base.path}/Mac/gros.bin').lengthSync(),
+          90 * 1024 * 1024,
+        );
+        expect(notifications.shown.map((n) => n.$2), [
+          'Téléphone veut vous envoyer des fichiers',
+          'Connexion perdue avec Téléphone',
+          'Transfert terminé',
+        ]);
+        phone.read(clearHistoryProvider)();
+        await until(() => phone.read(historyProvider).isEmpty);
+      },
+    );
+
+    test('réception redémarrée : même port, le transfert continue', () async {
+      final phone = app('Téléphone', network: FakeLan());
+      final mac = app('Mac');
+      await startBig(phone, mac);
+      final port = (mac.read(receiveStateProvider) as ReceiveReady).port;
+      await mac.read(receiveControllerProvider.notifier).start();
+      expect((mac.read(receiveStateProvider) as ReceiveReady).port, port);
+      await until(() => last(mac) != null && last(phone) != null);
+      expect(last(mac)!.outcome, TransferOutcome.completed);
+      expect(last(phone)!.outcome, TransferOutcome.completed);
+    });
+
+    test('pause depuis l’écran du destinataire', () async {
+      final phone = app('Téléphone', network: FakeLan());
+      final mac = app('Mac');
+      await startBig(phone, mac);
+      mac.read(transferActionsProvider)!.pause!();
+      await until(
+        () => [phone, mac].every(
+          (side) =>
+              side.read(activeTransferProvider)?.status ==
+              TransferStatus.paused,
+        ),
+      );
+      expect(phone.read(activeTransferProvider)!.bytesPerSecond, isNull);
+      phone.read(transferActionsProvider)!.resume!();
+      await until(() => last(mac) != null && last(phone) != null);
+      expect(last(mac)!.outcome, TransferOutcome.completed);
+    });
+
+    test('le jeton d’un appareil ne sert pas à un autre', () async {
+      final phone = app('Téléphone', network: FakeLan());
+      final tablet = app('Tablette');
+      final mac = app('Mac');
+      await startBig(phone, mac);
+      mac.read(transferActionsProvider)!.pause!();
+      await pair(tablet, mac);
+      final peer = tablet.read(pairedDevicesProvider).values.single;
+      final channel = await const PairingClient().openTransfer(
+        await tablet.read(localDeviceProvider.future),
+        address: peer.route!.$1,
+        port: peer.route!.$2,
+        expected: peer.fingerprint,
+      );
+      expect((await channel.receive())['t'], 'ready');
+      channel.send({'t': 'resume', 'token': 'deviné'});
+      expect((await channel.receive())['code'], 'expired');
+      await channel.close();
+      expect(
+        mac.read(activeTransferProvider)!.status,
+        isNot(TransferStatus.interrupted),
+      );
+      mac.read(transferActionsProvider)!.cancel();
+      await until(() => last(phone) != null);
+    });
+
+    test('confiance : conservée après fermeture, accord toujours demandé, '
+        'puis retirée', () async {
+      final phoneKeys = MemoryStore();
+      final macKeys = MemoryStore();
+      final firstPhone = app('Téléphone', secrets: phoneKeys);
+      final firstMac = app('Mac', secrets: macKeys);
+      await pair(firstPhone, firstMac);
+      await until(
+        () => firstMac.read(pairingStateProvider) is PairingSucceeded,
+      );
+      for (final side in [firstPhone, firstMac]) {
+        await side.read(pairingControllerProvider.notifier).trust();
+        expect(side.read(pairingStateProvider), isA<PairingIdle>());
+        expect(side.read(trustedDevicesProvider), hasLength(1));
+      }
+      await firstMac.read(receiveControllerProvider.notifier).stop();
+      firstPhone.dispose();
+      firstMac.dispose();
+
+      // Réseau qui bloque la recherche : l'adresse connue suffit.
+      final phone = app('Téléphone', secrets: phoneKeys, network: FakeLan());
+      final mac = app('Mac', secrets: macKeys);
+      await mac.read(receiveControllerProvider.notifier).start();
+      await until(() => phone.read(pairedIdsProvider).length == 1);
+      await phone.read(discoveryControllerProvider.notifier).start();
+      await until(
+        () => switch (phone.read(discoveryProvider)) {
+          DiscoveryResults(:final devices) => devices.isNotEmpty,
+          _ => false,
+        },
+      );
+      await choose(phone, 'a.txt', 5);
+      final device =
+          (phone.read(discoveryProvider) as DiscoveryResults).devices.single;
+      sendTo(phone, device);
+      await until(() => requests(mac).isNotEmpty);
+      expect(phone.read(pairingStateProvider), isA<PairingIdle>());
+      expect(File('${base.path}/Mac/a.txt').existsSync(), isFalse);
+      receive(mac).refuse!(requests(mac).single);
+      await until(() => last(phone) != null);
+
+      // Confiance retirée sur le Mac : l'envoi suivant est refusé.
+      mac.read(forgetDeviceProvider)(mac.read(trustedDevicesProvider).single);
+      await until(() => mac.read(trustedDevicesProvider).isEmpty);
+      sendTo(phone, device);
+      await until(() => last(phone)!.failure == TransferFailure.notPaired);
+      expect(requests(mac), isEmpty);
+    });
   });
 }

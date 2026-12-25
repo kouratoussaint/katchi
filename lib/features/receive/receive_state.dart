@@ -94,6 +94,7 @@ class ReceiveController extends Notifier<ReceiveState> {
   bool get isRunning => _server != null;
 
   Future<void> start() async {
+    unawaited(ref.read(notificationsProvider).prepare());
     await _release();
     final generation = _generation;
     state = const ReceiveStarting();
@@ -111,6 +112,7 @@ class ReceiveController extends Notifier<ReceiveState> {
         local,
         now: ref.read(clockProvider),
         onTransfer: ref.read(transferControllerProvider.notifier).receive,
+        preferredPort: PairingServer.usualPort(local.identity.fingerprint),
       );
       if (generation != _generation) return await server.close();
       _server = server;
@@ -172,6 +174,8 @@ class ReceiveController extends Notifier<ReceiveState> {
   }
 
   Future<void> stop() async {
+    // Prévenir l'expéditeur : sinon il attendrait une reprise.
+    await ref.read(transferControllerProvider.notifier).endReception();
     await _release();
     state = const ReceiveInactive();
   }
@@ -207,7 +211,8 @@ class ReceiveController extends Notifier<ReceiveState> {
     }
     // Redémarrer couperait un transfert qui passe peut-être par une autre
     // carte réseau : le prochain contrôle s'en chargera.
-    if (ref.read(transferControllerProvider.notifier).isBusy) return;
+    final transfers = ref.read(transferControllerProvider.notifier);
+    if (transfers.isBusy && !transfers.isInterrupted) return;
     await start();
   }
 

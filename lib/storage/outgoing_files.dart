@@ -151,13 +151,13 @@ class AndroidOutgoingFiles implements OutgoingFiles {
   static SourceFile _source(SafDocumentFile document, String path) =>
       SourceFile(
         entry: ManifestEntry.file(path, max(0, document.length)),
-        open: () => readAndroidDocument(document.uri),
+        open: (start) => readAndroidDocument(document.uri, start: start),
       );
 }
 
 SourceFile _emptyFolder(String path) => SourceFile(
   entry: ManifestEntry.emptyFolder(path),
-  open: () => const Stream.empty(),
+  open: (_) => const Stream.empty(),
 );
 
 OutgoingItem _folderItem(String id, String name, List<SourceFile> files) {

@@ -78,6 +78,13 @@ jobs:
           fi
       - run: flutter --version
       - run: flutter pub get --enforce-lockfile
+      # Des composants récents exigent le SDK iOS 26, comme l'App Store.
+      - name: Choisir le Xcode le plus récent
+        if: matrix.cible == 'iOS'
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1)"
+          xcodebuild -version && xcodebuild -showsdks | grep -i iphoneos
       - name: Compiler
         run: ${{ matrix.commande }}
       - name: Créer l'image disque macOS

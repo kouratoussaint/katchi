@@ -50,7 +50,12 @@ class FilesChannel(private val context: Context) : MethodChannel.MethodCallHandl
         try {
             when (call.method) {
                 "sdk" -> result.success(Build.VERSION.SDK_INT)
-                "openInput" -> result.success(openInput(Uri.parse(call.arguments())))
+                "openInput" -> result.success(
+                    openInput(
+                        Uri.parse(call.argument("uri")!!),
+                        call.argument<Number>("start")!!.toLong(),
+                    ),
+                )
                 "read" -> result.success(read(call.argument("id")!!, call.argument("count")!!))
                 "closeInput" -> {
                     inputs.remove(call.arguments<Int>()!!)?.close()
@@ -68,8 +73,20 @@ class FilesChannel(private val context: Context) : MethodChannel.MethodCallHandl
         }
     }
 
-    private fun openInput(uri: Uri): Int {
-        inputs[++nextInput] = resolver.openInputStream(uri) ?: throw IOException("illisible")
+    private fun openInput(uri: Uri, start: Long): Int {
+        val input = resolver.openInputStream(uri) ?: throw IOException("illisible")
+        // « skip » peut avancer moins que demandé.
+        var left = start
+        while (left > 0) {
+            val skipped = input.skip(left)
+            if (skipped > 0) {
+                left -= skipped
+            } else {
+                if (input.read() < 0) break
+                left--
+            }
+        }
+        inputs[++nextInput] = input
         return nextInput
     }
 

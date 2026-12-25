@@ -7,7 +7,6 @@ export 'widgets/brand_logo.dart';
 export 'widgets/brand_waves.dart';
 export 'widgets/confirm_dialog.dart';
 export 'widgets/empty_state.dart';
-export 'widgets/feature_notice.dart';
 export 'widgets/focus_ring.dart';
 export 'widgets/katchi_card.dart';
 export 'widgets/katchi_page.dart';

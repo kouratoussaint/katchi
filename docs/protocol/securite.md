@@ -1,6 +1,6 @@
 # Modèle de sécurité
 
-**Statut : validé le 25/12/2026.** Les sections 1 à 4 sont implémentées (Lot 03), la section 5 aussi (Lot 04, détails dans [transfert.md](transfert.md)).
+**Statut : validé le 25/12/2026.** Les sections 1 à 4 sont implémentées (Lot 03), la section 5 aussi (Lots 04 et 05, détails dans [transfert.md](transfert.md)).
 
 ## Ce que le modèle doit garantir
 
@@ -48,7 +48,7 @@ L'appareil qui reçoit s'engage sur son nombre aléatoire avant de voir celui de
 
 ### Durée
 
-L'association dure jusqu'à la fermeture de l'application. La mémorisation (« appareil de confiance ») arrive au Lot 05.
+L'association dure jusqu'à la fermeture de l'application, sauf si la personne choisit « Faire confiance ». L'empreinte vérifiée est alors conservée sur l'appareil, avec son nom et sa dernière adresse. Chaque appareil décide pour lui-même : il faut faire ce choix des deux côtés. La confiance se retire dans Réglages, avec effet immédiat. Elle évite l'association, jamais l'accord.
 
 ## 5. Accord et transfert (Lot 04)
 
@@ -85,6 +85,7 @@ Compilés sur les quatre cibles.
 | iOS | Réseau local, service `_katchi._tcp` déclaré, caméra | Première recherche, scan |
 | macOS 15 et plus | Réseau local ; droits réseau client et serveur | Première recherche |
 | Windows | Pare-feu Windows | Première réception |
+| Android 13 et plus, iOS, macOS | Notifications ; un refus ne bloque rien | Première réception ou premier envoi |
 
 Flutter 3.50.4 vise le SDK Android 36 : `ACCESS_LOCAL_NETWORK` n'est pas à demander maintenant, mais l'écran d'autorisation est prêt.
 

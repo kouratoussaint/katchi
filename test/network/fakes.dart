@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:katchi/core/models/device.dart';
+import 'package:katchi/core/notifications.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
 import 'package:katchi/network/local_network.dart';
 import 'package:katchi/network/pairing/pairing_models.dart';
@@ -106,4 +107,16 @@ class FakeDiscovery implements ServiceDiscovery {
     }
     yield* lan._changes.stream;
   }
+}
+
+class FakeNotifications implements SystemNotifications {
+  final shown = <(KatchiNotification, String)>[];
+
+  @override
+  Future<void> prepare() async {}
+  @override
+  Future<void> show(KatchiNotification kind, String title, String body) async =>
+      shown.add((kind, title));
+  @override
+  Future<void> dismiss(KatchiNotification kind) async {}
 }

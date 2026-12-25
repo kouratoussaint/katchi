@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/format.dart';
 import '../../core/models/device.dart';
 import '../../core/models/file_item.dart';
 import '../../core/models/transfer.dart';
+import '../../core/notifications.dart';
 import '../../core/services.dart';
+import '../../network/pairing/pairing_client.dart';
 import '../../network/pairing/pairing_models.dart';
 import '../../network/transport/message_channel.dart';
 import '../../security/handshake.dart';
@@ -18,6 +21,8 @@ import '../../transfer/engine/transfer_task.dart';
 import '../../transfer/protocol/manifest.dart';
 import '../devices/devices_state.dart';
 import '../devices/local_device.dart';
+import '../devices/trusted_state.dart';
+import '../history/history_state.dart';
 import '../pairing/pairing_state.dart';
 
 /// Une action nulle n'est pas proposée à l'écran.
@@ -32,7 +37,6 @@ class TransferActions {
 
   final VoidCallback cancel;
 
-  /// Nuls jusqu'au Lot 05.
   final VoidCallback? pause;
   final VoidCallback? resume;
   final VoidCallback? retry;
@@ -56,6 +60,17 @@ class TransferController extends Notifier<TransfersState> {
   VoidCallback? _retry;
   bool _canReveal = false;
 
+  /// Appareil de la session en cours.
+  Device? _peer;
+  String? _lastSender;
+
+  /// Dernière réception, même achevée : l'expéditeur peut n'avoir pas reçu la
+  /// confirmation et la redemander.
+  ReceiveTask? _lastReceived;
+
+  /// Se termine quand la session en cours libère la place.
+  Completer<void> _free = Completer<void>()..complete();
+
   @override
   TransfersState build() {
     ref.onDispose(() => _task?.cancel());
@@ -64,6 +79,7 @@ class TransferController extends Notifier<TransfersState> {
 
   /// Vrai aussi pendant l'attente d'une réponse.
   bool get isBusy => _busy;
+  bool get isInterrupted => state.active?.status == TransferStatus.interrupted;
   VoidCallback? get retry => _retry;
   bool get canReveal => _canReveal;
 
@@ -74,8 +90,9 @@ class TransferController extends Notifier<TransfersState> {
     VoidCallback? onCompleted,
   }) async {
     if (_busy) return;
-    _busy = true;
+    _begin(peer);
     _retry = null;
+    unawaited(ref.read(notificationsProvider).prepare());
     final sources = mergeOutgoing(items);
     final task = _task = SendTask(files: sources);
     await _follow(
@@ -85,7 +102,12 @@ class TransferController extends Notifier<TransfersState> {
       items: [for (final outgoing in items) outgoing.item],
       entries: [for (final source in sources) source.entry],
       totalBytes: task.totalBytes,
-      body: () async => task.run(await task.guard(_open(peer))),
+      body: () async {
+        ReachableDevice? last;
+        Future<MessageChannel> connect() =>
+            _open(peer, last: last, onRoute: (route) => last = route);
+        await task.run(await task.guard(connect()), reconnect: connect);
+      },
       onEnd: (end) {
         if (end.outcome == TransferOutcome.completed) {
           onCompleted?.call();
@@ -100,19 +122,37 @@ class TransferController extends Notifier<TransfersState> {
     );
   }
 
-  Future<MessageChannel> _open(Device peer) async {
+  void _begin(Device peer) {
+    _busy = true;
+    _peer = peer;
+    _free = Completer<void>();
+  }
+
+  void _release() {
+    _task = null;
+    _peer = null;
+    _busy = false;
+    if (!_free.isCompleted) _free.complete();
+  }
+
+  /// [last] est la dernière adresse qui a fonctionné. Après une coupure, la
+  /// recherche peut ne pas avoir encore retrouvé l'appareil.
+  Future<MessageChannel> _open(
+    Device peer, {
+    required ValueChanged<ReachableDevice> onRoute,
+    ReachableDevice? last,
+  }) async {
     final paired = ref.read(pairedDevicesProvider)[peer.id];
     if (paired == null) {
       throw const TransferStopped.failed(TransferFailure.notPaired);
     }
-    final routes = ref
-        .read(discoveryControllerProvider.notifier)
-        .routes(peer.id);
+    final discovery = ref.read(discoveryControllerProvider.notifier);
+    if (last != null && !discovery.isRunning) unawaited(discovery.start());
     final local = await ref.read(localDeviceProvider.future);
     // Une adresse peut être périmée si la réception a redémarré entre-temps.
-    for (final route in routes) {
+    for (final route in [...discovery.routes(peer.id), ?last]) {
       try {
-        return await ref
+        final channel = await ref
             .read(pairingClientProvider)
             .openTransfer(
               local,
@@ -121,6 +161,8 @@ class TransferController extends Notifier<TransfersState> {
               // L'empreinte vérifiée lors de l'association fait foi.
               expected: paired.fingerprint,
             );
+        onRoute(route);
+        return channel;
       } on PairingException {
         continue;
       }
@@ -130,27 +172,52 @@ class TransferController extends Notifier<TransfersState> {
 
   /// Appelé par le serveur pour chaque session entrante authentifiée.
   Future<void> receive(MessageChannel channel, PairedDevice peer) async {
+    void refuse(TransferFailure reason) =>
+        channel.send({'t': 'error', 'code': reason.name});
+
     final paired = ref.read(pairedDevicesProvider)[peer.device.id];
-    final refusal =
-        paired == null ||
-            !constantTimeEquals(paired.fingerprint, peer.fingerprint)
-        ? TransferFailure.notPaired
-        : _busy
-        ? TransferFailure.busy
-        : null;
-    if (refusal != null) {
-      channel.send({'t': 'error', 'code': refusal.name});
-      return;
+    if (paired == null ||
+        !constantTimeEquals(paired.fingerprint, peer.fingerprint)) {
+      return refuse(TransferFailure.notPaired);
     }
-    _busy = true;
     final sender = peer.device;
+    final trusted = ref.read(trustedPeersProvider.notifier);
+    if (trusted.contains(sender.id) && paired.device.name != sender.name) {
+      unawaited(trusted.trust(peer));
+      ref.read(pairedDevicesProvider.notifier).add(peer);
+    }
+    final offer = await greetSender(channel);
+    if (!ref.mounted) return;
+    final last = _lastReceived;
+    if (offer['t'] == 'resume') {
+      // Le jeton ne vaut que pour l'appareil à qui il a été donné.
+      if (last == null ||
+          _lastSender != sender.id ||
+          !last.opens(offer['token'])) {
+        return refuse(TransferFailure.expired);
+      }
+      last.resumeOn(channel);
+      return channel.closed;
+    }
+    // Un nouvel envoi du même appareil remplace celui qu'il a abandonné.
+    if (_busy && _peer?.id == sender.id && isInterrupted) {
+      _task?.cancel();
+      await _free.future;
+    }
+    if (_busy || !ref.mounted) return refuse(TransferFailure.busy);
+
+    _begin(sender);
     ReceiveTask? task;
     try {
       final storage = await ref.read(receivedFilesProvider.future);
-      final current = _task = task = ReceiveTask(storage: storage);
+      final current = _task = task = _lastReceived = ReceiveTask(
+        storage: storage,
+      );
+      _lastSender = sender.id;
       final accepted = Completer<void>();
       final done = current.run(
         channel,
+        offer,
         onRequest: () {
           if (!ref.mounted) return;
           state = TransfersState(
@@ -161,10 +228,21 @@ class TransferController extends Notifier<TransfersState> {
               items: summarizeManifest(current.entries),
             ),
           );
+          _notify(
+            KatchiNotification.request,
+            '${sender.name} veut vous envoyer des fichiers',
+            '${formatBytes(current.totalBytes)}. Ouvrez KATCHI pour répondre '
+                'dans les 2 minutes.',
+          );
         },
         onAccepted: accepted.complete,
       );
       await Future.any([accepted.future, done.then((_) {}, onError: (_) {})]);
+      if (ref.mounted) {
+        unawaited(
+          ref.read(notificationsProvider).dismiss(KatchiNotification.request),
+        );
+      }
       if (!accepted.isCompleted || !ref.mounted) return;
       _retry = null;
       _canReveal = storage.canReveal;
@@ -179,8 +257,24 @@ class TransferController extends Notifier<TransfersState> {
         body: () => done,
       );
     } finally {
-      if (identical(_task, task)) _release();
+      if (identical(_task, task)) {
+        _release();
+        if (ref.mounted) state = TransfersState(last: state.last);
+      }
     }
+  }
+
+  /// Refuse la demande ou arrête la réception en cours, et laisse le temps de
+  /// prévenir l'expéditeur.
+  Future<void> endReception() async {
+    final task = _task;
+    if (task is! ReceiveTask) return;
+    if (state.request != null) {
+      task.refuse();
+    } else {
+      task.cancel();
+    }
+    await _free.future.timeout(const Duration(seconds: 5), onTimeout: () {});
   }
 
   void accept() => switch (_task) {
@@ -194,6 +288,8 @@ class TransferController extends Notifier<TransfersState> {
   };
 
   void cancel() => _task?.cancel();
+  void pause() => _task?.pause();
+  void resume() => _task?.resume();
 
   Future<void> openReceivedFiles() async {
     try {
@@ -201,12 +297,6 @@ class TransferController extends Notifier<TransfersState> {
     } on Object {
       // L'emplacement est déjà écrit en clair à l'écran.
     }
-  }
-
-  void _release() {
-    _task = null;
-    _busy = false;
-    if (ref.mounted) state = TransfersState(last: state.last);
   }
 
   /// Affiche le transfert à partir de ses seules mesures, puis son résultat.
@@ -222,13 +312,23 @@ class TransferController extends Notifier<TransfersState> {
     String? savedIn,
   }) async {
     final clock = Stopwatch();
-    final speed = SpeedMeter();
+    var speed = SpeedMeter();
     void show(TransferUpdate update) {
       if (!ref.mounted) return;
       final running = update.status == TransferStatus.running;
       if (running) {
         clock.start();
         speed.add(clock.elapsed, update.transferredBytes);
+      } else {
+        // Une pause ou une coupure ne doit pas fausser la vitesse.
+        speed = SpeedMeter();
+      }
+      if (update.status == TransferStatus.interrupted && !isInterrupted) {
+        _notify(
+          KatchiNotification.result,
+          'Connexion perdue avec ${peer.name}',
+          'Le transfert reprendra seul si elle revient dans les 10 minutes.',
+        );
       }
       final entry = entries[update.fileIndex];
       state = TransfersState(
@@ -274,24 +374,39 @@ class TransferController extends Notifier<TransfersState> {
     }
     unawaited(awake(false));
     unawaited(updates.cancel());
-    _task = null;
-    _busy = false;
+    _release();
     if (!ref.mounted) return;
     onEnd?.call(stopped);
     final completed = stopped.outcome == TransferOutcome.completed;
-    state = TransfersState(
-      last: TransferRecord(
-        direction: direction,
-        peerName: peer.name,
-        outcome: stopped.outcome,
-        failure: stopped.failure,
-        fileCount: entries.where((entry) => !entry.isFolder).length,
-        bytes: totalBytes,
-        finishedAt: ref.read(clockProvider)(),
-        duration: clock.elapsed,
-        savedIn: completed ? savedIn : null,
-      ),
+    final record = TransferRecord(
+      direction: direction,
+      peerName: peer.name,
+      outcome: stopped.outcome,
+      failure: stopped.failure,
+      fileCount: entries.where((entry) => !entry.isFolder).length,
+      bytes: totalBytes,
+      finishedAt: ref.read(clockProvider)(),
+      duration: clock.elapsed,
+      savedIn: completed ? savedIn : null,
     );
+    state = TransfersState(last: record);
+    unawaited(ref.read(historyControllerProvider.notifier).add(record));
+    _notify(
+      KatchiNotification.result,
+      switch (stopped.outcome) {
+        TransferOutcome.completed => 'Transfert terminé',
+        TransferOutcome.cancelled => 'Transfert annulé',
+        TransferOutcome.refused => 'Demande refusée',
+        TransferOutcome.failed => 'Échec du transfert',
+      },
+      '${peer.name}, ${formatFileCount(record.fileCount)}, '
+      '${formatBytes(totalBytes)}',
+    );
+  }
+
+  void _notify(KatchiNotification kind, String title, String body) {
+    if (ref.read(appVisibleProvider)()) return;
+    unawaited(ref.read(notificationsProvider).show(kind, title, body));
   }
 }
 
@@ -322,15 +437,14 @@ final transferBusyProvider = Provider<bool>(
   ),
 );
 
-/// Historique local, du plus récent au plus ancien. Livré au Lot 05.
-final historyProvider = Provider<List<TransferRecord>>((ref) => const []);
-
 final transferActionsProvider = Provider<TransferActions?>((ref) {
   // Les actions possibles changent avec le dernier résultat.
   ref.watch(lastResultProvider);
   final controller = ref.watch(transferControllerProvider.notifier);
   return TransferActions(
     cancel: controller.cancel,
+    pause: controller.pause,
+    resume: controller.resume,
     retry: controller.retry,
     openReceivedFiles: controller.canReveal
         ? controller.openReceivedFiles

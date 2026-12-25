@@ -18,6 +18,9 @@ import 'package:katchi/transfer/engine/send_task.dart';
 import 'package:katchi/transfer/engine/transfer_task.dart';
 
 import '../network/fakes.dart';
+import 'relay.dart';
+
+const _patience = Duration(seconds: 10);
 
 /// Moteur complet : vrais fichiers, vraies connexions TLS sur la machine.
 void main() {
@@ -26,6 +29,7 @@ void main() {
   late Directory target;
   late LocalDevice phone;
   late LocalDevice mac;
+  late Relay relay;
 
   setUpAll(() async {
     phone = await localDevice('Téléphone');
@@ -63,10 +67,18 @@ void main() {
     ]),
   );
 
+  Future<MessageChannel> connect() => const PairingClient().openTransfer(
+    phone,
+    address: '127.0.0.1',
+    port: relay.port,
+    expected: mac.identity.fingerprint,
+  );
+
   /// Ouvre une session réelle et rend le résultat du côté qui reçoit.
   Future<(MessageChannel, ReceiveTask, Future<TransferStopped?>)> open({
     void Function(ReceiveTask)? onRequest,
     ReceivedFiles? files,
+    bool resumable = false,
   }) async {
     final task = ReceiveTask(storage: files ?? storage());
     final end = Completer<TransferStopped?>();
@@ -75,9 +87,17 @@ void main() {
       onTransfer: (channel, peer) async {
         expect(peer.fingerprint, phone.identity.fingerprint);
         try {
+          final first = await greetSender(channel);
+          if (first['t'] == 'resume') {
+            expect(task.opens(first['token']), isTrue);
+            task.resumeOn(channel);
+            return await channel.closed;
+          }
           await task.run(
             channel,
+            first,
             onRequest: () => (onRequest ?? (task) => task.accept())(task),
+            resumable: resumable,
           );
           end.complete(null);
         } on TransferStopped catch (stopped) {
@@ -86,21 +106,18 @@ void main() {
       },
     );
     addTearDown(server.close);
-    final channel = await const PairingClient().openTransfer(
-      phone,
-      address: '127.0.0.1',
-      port: server.port,
-      expected: mac.identity.fingerprint,
-    );
-    return (channel, task, end.future);
+    relay = await Relay.start(server.port);
+    addTearDown(relay.close);
+    return (await connect(), task, end.future);
   }
 
   Future<TransferStopped?> sending(
     SendTask task,
-    MessageChannel channel,
-  ) async {
+    MessageChannel channel, {
+    bool resumable = false,
+  }) async {
     try {
-      await task.run(channel);
+      await task.run(channel, reconnect: resumable ? connect : null);
       return null;
     } on TransferStopped catch (stopped) {
       return stopped;
@@ -250,6 +267,155 @@ void main() {
     expect(await received(), ['a.txt']);
   });
 
+  group('reprise', () {
+    /// Coupe la connexion chaque fois que [task] atteint un de ces seuils.
+    void cutAt(TransferTask task, List<int> thresholds) {
+      final left = [...thresholds];
+      task.updates.listen((update) {
+        if (left.isNotEmpty && update.transferredBytes >= left.first) {
+          left.removeAt(0);
+          relay.cut();
+        }
+      });
+    }
+
+    test('plusieurs coupures, contenu identique', () async {
+      const mib = 1024 * 1024;
+      await write('a.bin', random(3 * mib));
+      final big = Uint8List(60 * mib);
+      for (var i = 0; i < big.length; i += 4096) {
+        big[i] = i >> 12;
+      }
+      await write('gros.bin', big);
+      await write('fin.txt', [1, 2]);
+      final task = SendTask(
+        files: await pick(['a.bin', 'gros.bin', 'fin.txt']),
+      );
+      final (channel, receive, end) = await open(resumable: true);
+      final seen = <TransferStatus>{};
+      final progress = <int>[];
+      task.updates.listen((update) {
+        seen.add(update.status);
+        progress.add(update.transferredBytes);
+      });
+      cutAt(receive, [2 * mib, 12 * mib, 30 * mib]);
+      expect(await sending(task, channel, resumable: true), isNull);
+      expect(await end, isNull);
+      expect(relay.cuts, 3);
+      expect(seen, contains(TransferStatus.interrupted));
+      expect(progress, [...progress]..sort(), reason: 'rien n’est renvoyé');
+      expect(await received(), ['a.bin', 'fin.txt', 'gros.bin']);
+      final copy = await File('${target.path}/gros.bin').readAsBytes();
+      expect(sha256.convert(copy), sha256.convert(big));
+      // La suite seulement est repartie, avec au plus quelques blocs en vol.
+      expect(relay.forwarded, lessThan(63 * mib + 3 * 24 * mib));
+    });
+
+    test('début du fichier modifié pendant la coupure', () async {
+      await write('a.bin', Uint8List(40 * 1024 * 1024));
+      final task = SendTask(files: await pick(['a.bin']));
+      final (channel, receive, end) = await open(resumable: true);
+      receive.updates
+          .firstWhere((u) => u.transferredBytes > 5 * 1024 * 1024)
+          .then((_) async {
+            final file = await File('${source.path}/a.bin')
+                .open(mode: FileMode.append);
+            await file.setPosition(0);
+            await file.writeByte(9);
+            await file.close();
+            relay.cut();
+          });
+      final stopped = await sending(task, channel, resumable: true);
+      expect(stopped!.failure, TransferFailure.integrity);
+      await end;
+      expect(await received(), isEmpty);
+    });
+
+    test('coupure pendant l’enregistrement final', () async {
+      await write('a.bin', random(1000));
+      final slow = _SlowStorage(storage());
+      final task = SendTask(files: await pick(['a.bin']));
+      final (channel, _, end) = await open(resumable: true, files: slow);
+      unawaited(
+        slow.committing.future.then((_) async {
+          relay.cut();
+          await Future<void>.delayed(const Duration(seconds: 3));
+          slow.finish.complete();
+        }),
+      );
+      // Réussite annoncée des deux côtés, sans deuxième exemplaire.
+      expect(await sending(task, channel, resumable: true), isNull);
+      expect(await end, isNull);
+      expect(await received(), ['a.bin']);
+    });
+
+    test('annulé pendant la coupure par le destinataire', () async {
+      await write('a.bin', Uint8List(40 * 1024 * 1024));
+      final task = SendTask(files: await pick(['a.bin']));
+      final (channel, receive, end) = await open(resumable: true);
+      cutAt(receive, [1024 * 1024]);
+      receive.updates
+          .firstWhere((u) => u.status == TransferStatus.interrupted)
+          .then((_) => receive.cancel());
+      final stopped = await sending(task, channel, resumable: true);
+      expect(stopped!.outcome, TransferOutcome.cancelled);
+      expect((await end)!.outcome, TransferOutcome.cancelled);
+      expect(await received(), isEmpty);
+    });
+
+    test('annulé pendant la coupure par l’expéditeur', () async {
+      await write('a.bin', Uint8List(40 * 1024 * 1024));
+      final task = SendTask(files: await pick(['a.bin']));
+      final (channel, receive, end) = await open(resumable: true);
+      cutAt(receive, [1024 * 1024]);
+      task.updates
+          .firstWhere((u) => u.status == TransferStatus.interrupted)
+          .then((_) {
+            relay.blocked = true;
+            task.cancel();
+          });
+      final stopped = await sending(task, channel, resumable: true);
+      expect(stopped!.outcome, TransferOutcome.cancelled);
+      receive.cancel();
+      await end;
+      expect(await received(), isEmpty);
+    });
+  });
+
+  for (final bySender in [true, false]) {
+    test('pause demandée par ${bySender ? 'l’expéditeur' : 'le destinataire'}, '
+        'puis reprise par l’autre', () async {
+      await write('a.bin', Uint8List(80 * 1024 * 1024));
+      final task = SendTask(files: await pick(['a.bin']));
+      final (channel, receive, end) = await open();
+      final TransferTask first = bySender ? task : receive;
+      final TransferTask second = bySender ? receive : task;
+      final last = {task: 0, receive: 0};
+      for (final side in [task, receive]) {
+        side.updates.listen((u) => last[side] = u.transferredBytes);
+      }
+      final bothPaused = Future.wait([
+        for (final side in [task, receive])
+          side.updates.firstWhere((u) => u.status == TransferStatus.paused),
+      ]);
+      receive.updates
+          .firstWhere((u) => u.transferredBytes > 1024 * 1024)
+          .then((_) => first.pause());
+      final sent = sending(task, channel);
+      await bothPaused;
+      // Laisser arriver ce qui était en route, puis plus rien ne bouge.
+      await Future<void>.delayed(const Duration(seconds: 1));
+      final before = last[receive]!;
+      expect(before, lessThan(80 * 1024 * 1024));
+      await Future<void>.delayed(const Duration(seconds: 1));
+      expect(last[receive], before);
+      second.resume();
+      expect(await sent, isNull);
+      expect(await end, isNull);
+      expect(await received(), ['a.bin']);
+    });
+  }
+
   group('expéditeur malveillant', () {
     /// Suit le protocole à la main jusqu'à l'accord.
     Future<(MessageChannel, Future<TransferStopped?>, Object?)> attack(
@@ -310,8 +476,8 @@ void main() {
       ]);
       channel
         ..send({'t': 'start', 'token': token})
-        ..send({'t': 'file', 'i': 0});
-      await channel.sendData([1, 2, 3]);
+        ..send({'t': 'file', 'i': 0, 'from': 0});
+      await channel.sendData([1, 2, 3], timeout: _patience);
       channel.send({
         't': 'end',
         'i': 0,
@@ -327,8 +493,8 @@ void main() {
       ]);
       channel
         ..send({'t': 'start', 'token': token})
-        ..send({'t': 'file', 'i': 0});
-      await channel.sendData([1, 2, 3, 4]);
+        ..send({'t': 'file', 'i': 0, 'from': 0});
+      await channel.sendData([1, 2, 3, 4], timeout: _patience);
       await finish(channel, end);
     });
 
@@ -338,8 +504,8 @@ void main() {
       ]);
       channel
         ..send({'t': 'start', 'token': token})
-        ..send({'t': 'file', 'i': 0});
-      await channel.sendData(random(100));
+        ..send({'t': 'file', 'i': 0, 'from': 0});
+      await channel.sendData(random(100), timeout: _patience);
       await channel.close();
       final stopped = await finish(channel, end);
       expect(stopped.failure, TransferFailure.connectionLost);
@@ -357,7 +523,7 @@ void main() {
     );
     final channel = MessageChannel(socket);
     await channel.receive();
-    await channel.sendData([1, 2, 3]);
+    await channel.sendData([1, 2, 3], timeout: _patience);
     await expectLater(channel.receive(), throwsA(isA<ChannelException>()));
     await channel.close();
   });
@@ -373,4 +539,43 @@ class _FullStorage implements ReceivedFiles {
   String get label => '';
   @override
   Future<void> reveal() async {}
+}
+
+/// Retient l'enregistrement final jusqu'à [finish].
+class _SlowStorage implements ReceivedFiles {
+  _SlowStorage(this._real);
+
+  final ReceivedFiles _real;
+  final committing = Completer<void>();
+  final finish = Completer<void>();
+
+  @override
+  Future<ReceivedBatch> begin(int expectedBytes) async =>
+      _SlowBatch(this, await _real.begin(expectedBytes));
+  @override
+  bool get canReveal => false;
+  @override
+  String get label => '';
+  @override
+  Future<void> reveal() async {}
+}
+
+class _SlowBatch implements ReceivedBatch {
+  _SlowBatch(this._storage, this._real);
+
+  final _SlowStorage _storage;
+  final ReceivedBatch _real;
+
+  @override
+  Future<ReceivedOutput> createFile(String path) => _real.createFile(path);
+  @override
+  Future<void> createFolder(String path) => _real.createFolder(path);
+  @override
+  Future<void> discard() => _real.discard();
+  @override
+  Future<void> commit() async {
+    _storage.committing.complete();
+    await _storage.finish.future;
+    await _real.commit();
+  }
 }

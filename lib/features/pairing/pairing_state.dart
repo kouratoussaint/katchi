@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/device.dart';
 import '../../core/services.dart';
 import '../../network/pairing/pairing_models.dart';
+import '../../storage/local_store.dart';
 import '../devices/devices_state.dart';
 import '../devices/local_device.dart';
+import '../devices/trusted_state.dart';
 
 sealed class PairingState {
   const PairingState();
@@ -36,9 +38,12 @@ class PairingComparing extends PairingState {
 }
 
 class PairingSucceeded extends PairingState {
-  const PairingSucceeded(this.peer);
+  const PairingSucceeded(this.peer, {this.trusted = false});
 
   final Device peer;
+
+  /// Vrai si l'appareil est déjà de confiance : il n'y a rien à demander.
+  final bool trusted;
 }
 
 class PairingFailed extends PairingState {
@@ -47,10 +52,30 @@ class PairingFailed extends PairingState {
   final PairingFailure failure;
 }
 
-/// Appareils associés, oubliés à la fermeture de l'application.
+/// Appareils associés : ceux de confiance, et ceux de cette ouverture.
 class PairedDevicesController extends Notifier<Map<String, PairedDevice>> {
   @override
-  Map<String, PairedDevice> build() => const {};
+  Map<String, PairedDevice> build() {
+    ref.listen(trustedPeersProvider, (_, trusted) => _addTrusted(trusted));
+    final trusted = ref.read(trustedPeersProvider);
+    for (final peer in trusted) {
+      _remember(peer.paired);
+    }
+    return {for (final peer in trusted) peer.paired.device.id: peer.paired};
+  }
+
+  void _addTrusted(List<TrustedPeer> trusted) {
+    final added = [
+      for (final peer in trusted)
+        if (!state.containsKey(peer.paired.device.id)) peer.paired,
+    ];
+    if (added.isEmpty) return;
+    added.forEach(_remember);
+    state = {...state, for (final paired in added) paired.device.id: paired};
+  }
+
+  void _remember(PairedDevice paired) =>
+      ref.read(discoveryControllerProvider.notifier).remember(paired);
 
   void add(PairedDevice paired) => state = {...state, paired.device.id: paired};
 
@@ -70,6 +95,7 @@ final pairedIdsProvider = Provider<Set<String>>(
 /// Déroulé d'une association, qu'elle vienne d'ici ou de l'autre appareil.
 class PairingController extends Notifier<PairingState> {
   PendingComparison? _pending;
+  Completer<void>? _closed;
 
   /// Identifie la tentative en cours : le résultat d'une tentative quittée par
   /// l'utilisateur ne doit plus rien afficher.
@@ -115,9 +141,9 @@ class PairingController extends Notifier<PairingState> {
     try {
       final local = await ref.read(localDeviceProvider.future);
       final paired = await action(local);
-      ref.read(pairedDevicesProvider.notifier).add(paired);
       ref.read(discoveryControllerProvider.notifier).remember(paired);
-      if (attempt == _attempt) _finish(PairingSucceeded(paired.device));
+      final result = _paired(paired);
+      if (attempt == _attempt) _finish(result);
     } on PairingException catch (error) {
       if (attempt == _attempt) _finish(PairingFailed(error.failure));
     } on Object {
@@ -138,8 +164,34 @@ class PairingController extends Notifier<PairingState> {
   }
 
   void incomingPaired(PairedDevice paired) {
+    final result = _paired(paired);
+    if (state is! PairingConnecting) _finish(result);
+  }
+
+  PairingSucceeded _paired(PairedDevice paired) {
     ref.read(pairedDevicesProvider.notifier).add(paired);
-    if (state is! PairingConnecting) _finish(PairingSucceeded(paired.device));
+    final trust = ref.read(trustedPeersProvider.notifier);
+    final trusted = trust.contains(paired.device.id);
+    // Nom ou adresse peuvent avoir changé depuis.
+    if (trusted) unawaited(trust.trust(paired));
+    return PairingSucceeded(paired.device, trusted: trusted);
+  }
+
+  /// Conserve l'association après la fermeture de KATCHI, puis ferme.
+  Future<void> trust() async {
+    final current = state;
+    if (current is! PairingSucceeded) return;
+    final paired = ref.read(pairedDevicesProvider)[current.peer.id];
+    if (paired != null) {
+      await ref.read(trustedPeersProvider.notifier).trust(paired);
+    }
+    close();
+  }
+
+  /// Se termine quand la personne a fermé la fenêtre d'association.
+  Future<void> get closed async {
+    if (state is PairingIdle) return;
+    await (_closed ??= Completer<void>()).future;
   }
 
   void incomingFailed(PairingFailure failure) {
@@ -164,6 +216,8 @@ class PairingController extends Notifier<PairingState> {
     _pending?.decide(identical: false);
     _attempt++;
     _finish(const PairingIdle());
+    _closed?.complete();
+    _closed = null;
   }
 
   void _show(PendingComparison pending) {

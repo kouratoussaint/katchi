@@ -1,18 +1,21 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../network/discovery/service_discovery.dart';
 import '../network/local_network.dart';
 import '../network/pairing/pairing_client.dart';
 import '../security/secret_store.dart';
+import '../storage/local_store.dart';
 import '../storage/outgoing_files.dart';
 import '../storage/received_files.dart';
 import '../storage/system_storage.dart';
 import 'device_name.dart';
 import 'models/device.dart';
+import 'notifications.dart';
 
 /// Accès au système et au réseau, remplaçables dans les tests.
 final secretStoreProvider = Provider<SecretStore>(
@@ -65,5 +68,30 @@ final keepAwakeProvider = Provider<Future<void> Function(bool)>(
     } on Object {
       // Sans effet sur le transfert, sauf si l'appareil s'endort.
     }
+  },
+);
+
+/// Historique et appareils de confiance.
+final localStoreProvider = FutureProvider<LocalStore>((ref) async {
+  LocalStore store;
+  try {
+    final folder = await getApplicationSupportDirectory();
+    store = LocalStore.open(File('${folder.path}/katchi.db'));
+  } on Object {
+    store = LocalStore.temporary();
+  }
+  ref.onDispose(store.close);
+  return store;
+});
+
+final notificationsProvider = Provider<SystemNotifications>(
+  (ref) => LocalNotifications(),
+);
+
+/// Vrai si KATCHI est au premier plan : l'écran suffit alors.
+final appVisibleProvider = Provider<bool Function()>(
+  (ref) => () {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
   },
 );

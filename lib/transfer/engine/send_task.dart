@@ -10,12 +10,12 @@ import '../protocol/manifest.dart';
 import 'hash_worker.dart';
 import 'transfer_task.dart';
 
-/// Contenu à envoyer, lu en flux.
+/// Contenu à envoyer, lu en flux à partir d'une position.
 class SourceFile {
   const SourceFile({required this.entry, required this.open});
 
   final ManifestEntry entry;
-  final Stream<List<int>> Function() open;
+  final Stream<List<int>> Function(int start) open;
 }
 
 /// Envoie des fichiers à un appareil déjà authentifié.
@@ -33,56 +33,64 @@ class SendTask extends TransferTask {
   final int blockSize;
   final int totalBytes;
 
+  late final String _token;
   int _confirmed = 0;
   int _index = 0;
   int _indexStart = 0;
+  bool _sending = false;
+  bool _interrupted = false;
   DateTime _lastSent = DateTime.now();
-  bool _allSent = false;
-  final _received = Completer<void>();
-
-  static const _keepAliveEvery = Duration(seconds: 10);
+  Completer<void> _received = Completer<void>();
 
   /// Se termine quand le destinataire a tout vérifié et enregistré.
-  Future<void> run(MessageChannel channel) => runWith(channel, () async {
-    unawaited(_received.future.then((_) {}, onError: (_) {}));
-    checkEnd(await guard(channel.receive()));
+  ///
+  /// [reconnect] ouvre une nouvelle session avec le même appareil après une
+  /// coupure. Sans lui, une coupure met fin au transfert.
+  Future<void> run(
+    MessageChannel channel, {
+    Future<MessageChannel> Function()? reconnect,
+  }) => runWith(channel, () async {
+    checkEnd(await online(channel.receive()));
     _sendOffer(channel);
     publish(const TransferUpdate(status: TransferStatus.waitingForApproval));
-    final answer = await guard(
+    final answer = await online(
       channel.receive(timeout: approvalTimeout + const Duration(seconds: 10)),
     );
     checkEnd(answer);
-    if (answer['t'] != 'accept') throw const ChannelException('réponse');
-    channel.send({'t': 'start', 'token': answer['token']});
-
-    _publish();
-    unawaited(_listen(channel));
-    final alive = Timer.periodic(_keepAliveEvery, (_) {
-      // Source lente, par exemple un document en ligne : dire que l'on est là.
-      if (DateTime.now().difference(_lastSent) >= _keepAliveEvery) {
-        channel.send({'t': 'wait'});
-      }
-    });
-    final hash = await HashWorker.start();
-    try {
-      for (final (index, file) in files.indexed) {
-        if (!file.entry.isFolder) await _sendFile(channel, hash, index, file);
-      }
-    } finally {
-      alive.cancel();
-      hash.stop();
+    final token = answer['token'];
+    if (answer['t'] != 'accept' || token is! String) {
+      throw const ChannelException('réponse');
     }
-    _allSent = true;
-    channel.send({'t': 'done'});
-    publish(
-      TransferUpdate(
-        status: TransferStatus.verifying,
-        transferredBytes: totalBytes,
-        fileIndex: files.length - 1,
-      ),
-    );
-    await guard(_received.future);
+    _token = token;
+    channel.send({'t': 'start', 'token': token});
+
+    (int, int)? position = (0, 0);
+    while (position != null) {
+      try {
+        return await _sendFrom(position);
+      } on ConnectionLost {
+        breakConnection();
+        if (reconnect == null) rethrow;
+        position = await _resumeSession(reconnect);
+      }
+    }
   });
+
+  @override
+  void pause() => _tellPaused(true);
+
+  @override
+  void resume() => _tellPaused(false);
+
+  /// L'expéditeur décide de la pause ; le destinataire ne fait que demander.
+  /// Les deux écrans montrent ainsi toujours le même état.
+  void _tellPaused(bool paused) {
+    final channel = connection;
+    if (channel == null || !_sending) return;
+    setPaused(paused: paused);
+    channel.send({'t': isPaused ? 'pause' : 'play'});
+    _publish();
+  }
 
   void _sendOffer(MessageChannel channel) {
     channel.send({'t': 'offer', 'count': files.length, 'bytes': totalBytes});
@@ -105,27 +113,148 @@ class SendTask extends TransferTask {
     channel.send({'t': 'offer-end'});
   }
 
+  /// Envoie tout ce qui suit la position [start] : fichier et octet.
+  Future<void> _sendFrom((int, int) start) async {
+    final channel = connection!;
+    _received = Completer<void>();
+    unawaited(_received.future.then((_) {}, onError: (_) {}));
+    _sending = true;
+    _interrupted = false;
+    if (isPaused) channel.send({'t': 'pause'});
+    _publish();
+    unawaited(_listen(channel));
+    final alive = Timer.periodic(keepAliveEvery, (_) {
+      // En pause, ou source lente comme un document en ligne.
+      if (DateTime.now().difference(_lastSent) >= keepAliveEvery) {
+        channel.send({'t': 'wait'});
+      }
+    });
+    final hash = await HashWorker.start();
+    try {
+      for (var i = start.$1; i < files.length; i++) {
+        if (files[i].entry.isFolder) continue;
+        await _sendFile(channel, hash, i, i == start.$1 ? start.$2 : 0);
+      }
+    } finally {
+      alive.cancel();
+      hash.stop();
+      _sending = false;
+    }
+    channel.send({'t': 'done'});
+    publish(
+      TransferUpdate(
+        status: TransferStatus.verifying,
+        transferredBytes: totalBytes,
+        fileIndex: files.length - 1,
+      ),
+    );
+    await online(_received.future);
+  }
+
+  /// Rouvre la session. Rend la position où continuer, ou rien si le
+  /// destinataire avait déjà tout enregistré.
+  Future<(int, int)?> _resumeSession(
+    Future<MessageChannel> Function() reconnect,
+  ) async {
+    _interrupted = true;
+    _publish();
+    final waiting = Stopwatch()..start();
+    var delay = const Duration(seconds: 1);
+    while (true) {
+      await guard(Future<void>.delayed(delay));
+      if (waiting.elapsed > sessionTimeout) {
+        throw const TransferStopped.failed(TransferFailure.connectionLost);
+      }
+      if (delay < const Duration(seconds: 5)) delay *= 2;
+      final opening = reconnect();
+      try {
+        final channel = await guard(opening);
+        checkEnd(await guard(channel.receive()));
+        channel.send({'t': 'resume', 'token': _token});
+        while (true) {
+          final answer = await guard(
+            channel.receive(timeout: transferIdleTimeout),
+          );
+          checkEnd(answer);
+          switch (answer) {
+            case {'t': 'progress'}:
+              continue;
+            case {'t': 'received'}:
+              attach(channel);
+              return null;
+            case {'t': 'resumed', 'i': final int index, 'from': final int from}
+                when _isPosition(index, from):
+              attach(channel);
+              return (index, from);
+            default:
+              throw const ChannelException('reprise');
+          }
+        }
+      } on Object {
+        unawaited(
+          opening.then((late) => late.close()).then((_) {}, onError: (_) {}),
+        );
+        // Arrêt voulu ici, ou session refusée par l'autre appareil.
+        if (isStopped) rethrow;
+      }
+    }
+  }
+
+  bool _isPosition(int index, int from) {
+    if (index == files.length) return from == 0;
+    if (index < 0 || index > files.length || from < 0) return false;
+    return from == 0 || from <= files[index].entry.size;
+  }
+
   Future<void> _sendFile(
     MessageChannel channel,
     HashWorker hash,
     int index,
-    SourceFile file,
+    int from,
   ) async {
-    channel.send({'t': 'file', 'i': index});
+    final file = files[index];
     final size = file.entry.size;
-    var sent = 0;
+    channel.send({'t': 'file', 'i': index, 'from': from});
+    var sent = from;
+    // L'empreinte couvre toujours le fichier entier. Après une reprise, elle
+    // est recalculée à part, pendant l'envoi de la suite.
+    final whole = from == 0 ? null : _hashWhole(hash, file);
+    whole?.ignore();
+    await _read(file, from, (block) async {
+      await whilePaused();
+      sent += block.length;
+      if (sent > size) {
+        throw const TransferStopped.failed(TransferFailure.sourceChanged);
+      }
+      if (whole == null) await guard(hash.add(block));
+      await online(channel.sendData(block, timeout: transferIdleTimeout));
+      _lastSent = DateTime.now();
+    });
+    if (sent != size) {
+      throw const TransferStopped.failed(TransferFailure.sourceChanged);
+    }
+    channel.send({
+      't': 'end',
+      'i': index,
+      'sha256': base64.encode(await online(whole ?? hash.finish())),
+    });
+  }
+
+  Future<Uint8List> _hashWhole(HashWorker hash, SourceFile file) async {
+    await _read(file, 0, (block) => online(hash.add(block)));
+    return hash.finish();
+  }
+
+  Future<void> _read(
+    SourceFile file,
+    int start,
+    Future<void> Function(Uint8List block) use,
+  ) async {
     try {
-      final blocks = StreamIterator(_blocks(file.open(), blockSize));
+      final blocks = StreamIterator(_blocks(file.open(start), blockSize));
       try {
-        while (await guard(blocks.moveNext())) {
-          final block = blocks.current;
-          sent += block.length;
-          if (sent > size) {
-            throw const TransferStopped.failed(TransferFailure.sourceChanged);
-          }
-          await guard(hash.add(block));
-          await guard(channel.sendData(block).timeout(transferIdleTimeout));
-          _lastSent = DateTime.now();
+        while (await online(blocks.moveNext())) {
+          await use(blocks.current);
         }
       } finally {
         await blocks.cancel();
@@ -134,14 +263,6 @@ class SendTask extends TransferTask {
       if (error is! FileSystemException && error is! StorageDenied) rethrow;
       throw const TransferStopped.failed(TransferFailure.accessDenied);
     }
-    if (sent != size) {
-      throw const TransferStopped.failed(TransferFailure.sourceChanged);
-    }
-    channel.send({
-      't': 'end',
-      'i': index,
-      'sha256': base64.encode(await guard(hash.finish())),
-    });
   }
 
   /// Regroupe les petits morceaux d'un flux en blocs réguliers.
@@ -169,7 +290,11 @@ class SendTask extends TransferTask {
     }
     publish(
       TransferUpdate(
-        status: TransferStatus.running,
+        status: _interrupted
+            ? TransferStatus.interrupted
+            : isPaused
+            ? TransferStatus.paused
+            : TransferStatus.running,
         transferredBytes: _confirmed,
         fileIndex: _index,
         fileBytes: _confirmed - _indexStart,
@@ -187,15 +312,21 @@ class SendTask extends TransferTask {
             final bytes = message['bytes'];
             if (bytes is int && bytes >= _confirmed && bytes <= totalBytes) {
               _confirmed = bytes;
-              if (!_allSent) _publish();
+              if (_sending) _publish();
             }
+          case 'pause':
+            _tellPaused(true);
+          case 'play':
+            _tellPaused(false);
           case 'received':
             if (!_received.isCompleted) _received.complete();
             return;
         }
       }
+    } on ConnectionLost {
+      if (identical(connection, channel)) breakConnection();
     } on Object catch (error) {
-      if (!_received.isCompleted) stop(translate(error));
+      if (identical(connection, channel)) stop(translate(error));
     }
   }
 }

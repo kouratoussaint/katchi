@@ -6,8 +6,8 @@ import '../../app/destinations.dart';
 import '../../app/router.dart';
 import '../../core/app_info.dart';
 import '../../design_system/design_system.dart';
-import '../devices/devices_state.dart';
 import '../devices/local_device.dart';
+import '../devices/trusted_state.dart';
 import '../receive/receive_state.dart';
 import 'rename_dialog.dart';
 

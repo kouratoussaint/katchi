@@ -3,7 +3,15 @@ import 'file_item.dart';
 
 enum TransferDirection { send, receive }
 
-enum TransferStatus { waitingForApproval, running, paused, verifying }
+enum TransferStatus {
+  waitingForApproval,
+  running,
+  paused,
+
+  /// Connexion perdue : KATCHI attend qu'elle revienne pour continuer.
+  interrupted,
+  verifying,
+}
 
 /// Transfert en cours. Chaque valeur doit provenir du moteur de transfert.
 class ActiveTransfer {
@@ -74,6 +82,10 @@ enum TransferFailure {
   unreachable(
     'Appareil injoignable. Vérifiez que la réception y est active et que les '
     'deux appareils sont sur le même réseau.',
+  ),
+  expired(
+    'Le transfert est resté arrêté trop longtemps, ou l’autre appareil a été '
+    'fermé. Recommencez l’envoi.',
   ),
   invalidRequest(
     'La liste des fichiers contient un nom qui ne peut pas être reçu.',

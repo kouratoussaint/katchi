@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/models/device.dart';
 import '../core/services.dart';
 import '../features/devices/devices_state.dart';
 import '../features/receive/receive_state.dart';
@@ -54,7 +55,10 @@ class _NetworkLifecycleState extends ConsumerState<NetworkLifecycle> {
   void _resume() {
     if (_keptRunning) {
       _keptRunning = false;
-      if (ref.read(transferControllerProvider.notifier).isBusy) return;
+      final transfers = ref.read(transferControllerProvider.notifier);
+      // iOS ferme les connexions sans prévenir ; ailleurs, elles survivent.
+      final alive = ref.read(devicePlatformProvider) != DevicePlatform.ios;
+      if (transfers.isBusy && alive && !transfers.isInterrupted) return;
       // Le système a pu fermer ces connexions pendant l'absence.
       _resumeDiscovery = ref
           .read(discoveryControllerProvider.notifier)

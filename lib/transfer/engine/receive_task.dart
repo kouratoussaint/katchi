@@ -10,6 +10,13 @@ import '../protocol/manifest.dart';
 import 'hash_worker.dart';
 import 'transfer_task.dart';
 
+/// Accueille une session entrante et rend son premier message : une
+/// proposition, ou la reprise d'un transfert interrompu.
+Future<Map<String, Object?>> greetSender(MessageChannel channel) {
+  channel.send({'t': 'ready'});
+  return channel.receive();
+}
+
 /// Reçoit des fichiers d'un appareil déjà authentifié et associé.
 class ReceiveTask extends TransferTask {
   ReceiveTask({required this.storage});
@@ -20,8 +27,24 @@ class ReceiveTask extends TransferTask {
   late final int totalBytes;
   final _decision = Completer<bool>();
 
+  String? _token;
+  bool _interrupted = false;
+  bool _saved = false;
+
+  /// Nouvelle connexion, en attente d'être utilisée.
+  MessageChannel? _incoming;
+  Completer<void>? _arrival;
+
+  /// Premier fichier incomplet, octets déjà enregistrés, et total.
+  int _index = 0;
+  int _written = 0;
+  int _done = 0;
+  ReceivedOutput? _output;
+
+  int _reported = -1;
+  int _silence = 0;
+
   static const _progressEvery = Duration(milliseconds: 200);
-  static const _silentTicks = 25;
 
   void accept() => _decide(true);
   void refuse() => _decide(false);
@@ -30,16 +53,57 @@ class ReceiveTask extends TransferTask {
     if (!_decision.isCompleted) _decision.complete(accepted);
   }
 
-  /// [onRequest] est appelé quand la proposition est complète et contrôlée,
-  /// [onAccepted] quand la personne l'a acceptée.
-  /// Se termine quand tout est vérifié et enregistré.
+  @override
+  void pause() => connection?.send({'t': 'pause'});
+
+  @override
+  void resume() => connection?.send({'t': 'play'});
+
+  bool get isInterrupted => _interrupted;
+
+  /// Vrai si [token] ouvre cette session. L'identité de l'appareil doit déjà
+  /// avoir été contrôlée.
+  bool opens(Object? token) {
+    final own = _token;
+    return own != null &&
+        token is String &&
+        constantTimeEquals(utf8.encode(token), utf8.encode(own));
+  }
+
+  /// Poursuit sur une nouvelle connexion, même si la perte de l'ancienne
+  /// n'avait pas encore été remarquée ici.
+  void resumeOn(MessageChannel channel) {
+    if (_saved) {
+      channel.send({'t': 'received'});
+      unawaited(channel.close());
+      return;
+    }
+    if (isStopped) {
+      channel.send({'t': 'cancel'});
+      unawaited(channel.close());
+      return;
+    }
+    unawaited(_incoming?.close());
+    _incoming = channel;
+    breakConnection();
+    if (_arrival case final arrival? when !arrival.isCompleted) {
+      arrival.complete();
+    }
+  }
+
+  /// [offer] est le premier message de l'expéditeur. [onRequest] est appelé
+  /// quand la proposition est complète et contrôlée, [onAccepted] quand la
+  /// personne l'a acceptée. Se termine quand tout est vérifié et enregistré.
+  ///
+  /// Si [resumable] est faux, une coupure met fin au transfert.
   Future<void> run(
-    MessageChannel channel, {
+    MessageChannel channel,
+    Map<String, Object?> offer, {
     required void Function() onRequest,
     void Function()? onAccepted,
+    bool resumable = true,
   }) => runWith(channel, () async {
-    channel.send({'t': 'ready'});
-    await _readOffer(channel);
+    await _readOffer(channel, offer);
     onRequest();
 
     // Le prochain message est « start », ou un abandon de l'expéditeur.
@@ -60,33 +124,89 @@ class ReceiveTask extends TransferTask {
     onAccepted?.call();
 
     final batch = await storage.begin(totalBytes);
+    final hash = await HashWorker.start();
+    Timer? timer;
     try {
-      final token = base64.encode(secureRandomBytes(32));
-      channel.send({'t': 'accept', 'token': token});
-      final start = await guard(next);
-      checkEnd(start);
-      if (start['t'] != 'start' ||
-          !constantTimeEquals(
-            utf8.encode('${start['token']}'),
-            utf8.encode(token),
-          )) {
-        throw const ChannelException('jeton');
+      _token = base64.encode(secureRandomBytes(32));
+      channel.send({'t': 'accept', 'token': _token});
+      _report();
+      timer = Timer.periodic(_progressEvery, (_) => _report());
+      Future<Map<String, Object?>>? start = next;
+      while (true) {
+        try {
+          if (start != null) {
+            final message = await online(start);
+            checkEnd(message);
+            if (message['t'] != 'start' || !opens(message['token'])) {
+              throw const ChannelException('jeton');
+            }
+          }
+          await _receiveRest(batch, hash);
+          break;
+        } on ConnectionLost {
+          breakConnection();
+          if (!resumable) rethrow;
+          await _awaitReturn();
+          // La reprise a déjà prouvé la connaissance du jeton.
+          start = null;
+        }
       }
-      await _receiveAll(channel, batch);
+      await batch.commit();
+      _saved = true;
+      (_incoming ?? connection)?.send({'t': 'received'});
     } on Object {
+      try {
+        await _output?.close();
+      } on Object {
+        // Le lot entier est effacé juste après.
+      }
       await batch.discard();
       rethrow;
+    } finally {
+      timer?.cancel();
+      hash.stop();
+      final incoming = _incoming;
+      if (incoming != null) unawaited(incoming.close());
     }
   });
 
-  Future<void> _readOffer(MessageChannel channel) async {
+  /// Garde tout ce qui est déjà enregistré en attendant l'expéditeur.
+  Future<void> _awaitReturn() async {
+    _interrupted = true;
+    _publish();
+    if (_incoming == null) {
+      final arrival = _arrival = Completer<void>();
+      await guard(
+        arrival.future.timeout(
+          sessionTimeout,
+          onTimeout: () => throw const TransferStopped.failed(
+            TransferFailure.connectionLost,
+          ),
+        ),
+      );
+    }
+    final channel = _incoming!;
+    _incoming = null;
+    attach(channel);
+    _interrupted = false;
+    // L'expéditeur annoncera de nouveau une pause encore voulue.
+    setPaused(paused: false);
+    channel.send({'t': 'resumed', 'i': _index, 'from': _written});
+    _reported = -1;
+    _report();
+  }
+
+  Future<void> _readOffer(
+    MessageChannel channel,
+    Map<String, Object?> offer,
+  ) async {
     Future<Map<String, Object?>> next() async {
-      final message = await guard(channel.receive());
+      final message = await online(channel.receive());
       checkEnd(message);
       return message;
     }
 
-    final offer = await next();
+    checkEnd(offer);
     if (offer['t'] != 'offer') throw const ChannelException('proposition');
     final raw = <ManifestEntry>[];
     while (true) {
@@ -118,95 +238,106 @@ class ReceiveTask extends TransferTask {
     }
   }
 
-  Future<void> _receiveAll(MessageChannel channel, ReceivedBatch batch) async {
-    var done = 0;
-    var index = 0;
-    var written = 0;
-    var reported = -1;
-    var silence = 0;
-
-    // Rapport régulier, même sans nouveauté : l'expéditeur sait alors que cet
-    // appareil travaille encore, par exemple pendant l'enregistrement final.
-    void report() {
-      if (done == reported && ++silence < _silentTicks) return;
-      silence = 0;
-      reported = done;
-      channel.send({'t': 'progress', 'bytes': done});
-      publish(
-        TransferUpdate(
-          status: done == totalBytes && index == entries.length - 1
-              ? TransferStatus.verifying
-              : TransferStatus.running,
-          transferredBytes: done,
-          fileIndex: index,
-          fileBytes: written,
-        ),
-      );
-    }
-
-    Future<Frame> next() async {
-      while (true) {
-        final frame = await guard(
-          channel.receiveFrame(timeout: transferIdleTimeout),
-        );
-        if (frame is! JsonFrame) return frame;
-        checkEnd(frame.message);
-        if (frame.message['t'] != 'wait') return frame;
-      }
-    }
-
-    Future<Map<String, Object?>> nextMessage(String type) async {
-      final frame = await next();
-      if (frame is! JsonFrame || frame.message['t'] != type) {
-        throw const ChannelException('ordre');
-      }
-      return frame.message;
-    }
-
-    final hash = await HashWorker.start();
-    report();
-    final timer = Timer.periodic(_progressEvery, (_) => report());
-    try {
-      for (final entry in entries) {
-        written = 0;
-        if (entry.isFolder) {
-          await batch.createFolder(entry.path);
-        } else {
-          if ((await nextMessage('file'))['i'] != index) {
-            throw const ChannelException('numéro');
-          }
-          final output = await batch.createFile(entry.path);
-          try {
-            while (written < entry.size) {
-              final frame = await next();
-              if (frame is! DataFrame ||
-                  frame.bytes.isEmpty ||
-                  written + frame.bytes.length > entry.size) {
-                throw const ChannelException('taille');
-              }
-              await guard(hash.add(frame.bytes));
-              await output.write(frame.bytes);
-              written += frame.bytes.length;
-              done += frame.bytes.length;
-            }
-          } finally {
-            await output.close();
-          }
-          final end = await nextMessage('end');
-          final expected = base64.decode('${end['sha256']}');
-          if (!constantTimeEquals(expected, await guard(hash.finish()))) {
-            throw const TransferStopped.failed(TransferFailure.integrity);
-          }
+  Future<void> _receiveRest(ReceivedBatch batch, HashWorker hash) async {
+    while (_index < entries.length) {
+      final entry = entries[_index];
+      if (entry.isFolder) {
+        await batch.createFolder(entry.path);
+      } else {
+        final file = await _nextMessage('file');
+        if (file['i'] != _index || file['from'] != _written) {
+          throw const ChannelException('position');
         }
-        if (index < entries.length - 1) index++;
+        final output = _output ??= await batch.createFile(entry.path);
+        while (_written < entry.size) {
+          final frame = await _next();
+          if (frame is! DataFrame ||
+              frame.bytes.isEmpty ||
+              _written + frame.bytes.length > entry.size) {
+            throw const ChannelException('taille');
+          }
+          await guard(hash.add(frame.bytes));
+          await output.write(frame.bytes);
+          _written += frame.bytes.length;
+          _done += frame.bytes.length;
+        }
+        final end = await _nextMessage('end');
+        final expected = base64.decode('${end['sha256']}');
+        if (!constantTimeEquals(expected, await guard(hash.finish()))) {
+          throw const TransferStopped.failed(TransferFailure.integrity);
+        }
+        await output.close();
+        _output = null;
       }
-      await nextMessage('done');
-      await batch.commit();
-      channel.send({'t': 'received'});
-    } finally {
-      timer.cancel();
-      hash.stop();
+      _index++;
+      _written = 0;
     }
+    await _nextMessage('done');
+  }
+
+  Future<Frame> _next() async {
+    while (true) {
+      final channel = connection;
+      if (channel == null) throw const ConnectionLost();
+      final frame = await online(
+        channel.receiveFrame(timeout: transferIdleTimeout),
+      );
+      if (frame is! JsonFrame) return frame;
+      checkEnd(frame.message);
+      switch (frame.message['t']) {
+        case 'wait':
+          continue;
+        case 'pause':
+          setPaused(paused: true);
+          _publish();
+        case 'play':
+          setPaused(paused: false);
+          _publish();
+        default:
+          return frame;
+      }
+    }
+  }
+
+  Future<Map<String, Object?>> _nextMessage(String type) async {
+    final frame = await _next();
+    if (frame is! JsonFrame || frame.message['t'] != type) {
+      throw const ChannelException('ordre');
+    }
+    return frame.message;
+  }
+
+  /// Rapport régulier, même sans nouveauté : l'expéditeur sait alors que cet
+  /// appareil travaille encore, par exemple pendant l'enregistrement final.
+  void _report() {
+    final channel = connection;
+    if (channel == null) return;
+    _silence++;
+    if (_done == _reported && _progressEvery * _silence < keepAliveEvery) {
+      return;
+    }
+    _silence = 0;
+    _reported = _done;
+    channel.send({'t': 'progress', 'bytes': _done});
+    _publish();
+  }
+
+  void _publish() {
+    final finished = _index >= entries.length;
+    publish(
+      TransferUpdate(
+        status: _interrupted
+            ? TransferStatus.interrupted
+            : isPaused
+            ? TransferStatus.paused
+            : finished || (_done == totalBytes && _index == entries.length - 1)
+            ? TransferStatus.verifying
+            : TransferStatus.running,
+        transferredBytes: _done,
+        fileIndex: finished ? entries.length - 1 : _index,
+        fileBytes: _written,
+      ),
+    );
   }
 
   @override

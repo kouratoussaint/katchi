@@ -142,7 +142,7 @@ final sendActionsProvider = Provider<SendActions?>((ref) {
       final pairing = ref.read(pairingControllerProvider.notifier);
       await pairing.pairWithDevice(device);
       if (!ref.read(pairedIdsProvider).contains(device.id)) return;
-      pairing.close();
+      await pairing.closed;
     }
     await ref
         .read(transferControllerProvider.notifier)

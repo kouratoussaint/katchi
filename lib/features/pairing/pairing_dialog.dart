@@ -91,16 +91,38 @@ class _PairingDialog extends ConsumerWidget {
                   onDecide: controller.decide,
                   onCancel: controller.close,
                 ),
+                PairingSucceeded(:final peer, trusted: true) => EmptyState(
+                  icon: Icons.verified_user_rounded,
+                  tone: StateTone.success,
+                  title: 'Appareils associés',
+                  message: '${peer.name} est un appareil de confiance.',
+                  action: FilledButton(
+                    onPressed: controller.close,
+                    child: const Text('Terminer'),
+                  ),
+                ),
                 PairingSucceeded(:final peer) => EmptyState(
                   icon: Icons.verified_user_rounded,
                   tone: StateTone.success,
                   title: 'Appareils associés',
                   message:
-                      '${peer.name} est vérifié. L’association dure jusqu’à '
-                      'la fermeture de KATCHI.',
-                  action: FilledButton(
-                    onPressed: controller.close,
-                    child: const Text('Terminer'),
+                      'Faire confiance à ${peer.name} évite de refaire cette '
+                      'association. Faites ce choix sur les deux appareils. '
+                      'Votre accord restera demandé à chaque envoi.',
+                  action: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FilledButton(
+                        onPressed: controller.trust,
+                        child: const Text('Faire confiance'),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: controller.close,
+                        child: const Text('Cette fois seulement'),
+                      ),
+                    ],
                   ),
                 ),
                 PairingFailed(:final failure) => EmptyState(
