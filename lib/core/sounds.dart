@@ -58,7 +58,8 @@ class SystemSoundPlayer implements SoundPlayer {
       await (_ready ??= _prepare());
       final player = _players[sound] ??= AudioPlayer(
         playerId: 'katchi-${sound.name}',
-      );
+        // Suivre la position redessinerait l'écran sans fin, pour rien.
+      )..positionUpdater = null;
       await player.stop();
       await player.play(
         AssetSource('sons/${sound.file}.wav'),

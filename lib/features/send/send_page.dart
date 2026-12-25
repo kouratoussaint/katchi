@@ -376,8 +376,8 @@ class _MediaPaneState extends ConsumerState<_MediaPane> {
           size: 120,
           title: 'Montrez-moi $_what',
           message:
-              'Elles s’afficheront ici et restent sur votre téléphone tant '
-              'que vous ne les envoyez pas.',
+              'Tout s’affichera ici, et rien ne quitte votre téléphone tant '
+              'que vous ne l’envoyez pas.',
           action: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

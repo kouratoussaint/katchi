@@ -27,6 +27,7 @@ import 'package:katchi/security/device_identity.dart';
 import 'package:katchi/security/secret_store.dart';
 import 'package:katchi/storage/android_files.dart';
 import 'package:katchi/storage/local_store.dart';
+import 'package:katchi/storage/media_library.dart';
 import 'package:katchi/storage/outgoing_files.dart';
 import 'package:katchi/storage/received_files.dart';
 import 'package:katchi/storage/system_storage.dart';
@@ -450,6 +451,30 @@ void main() {
       rest.expand((b) => b).toList(),
       (await file.readAsBytes()).sublist(1300),
     );
+  }, skip: defaultTargetPlatform != TargetPlatform.android);
+
+  test('galerie du téléphone : liste, vignette et lecture', () async {
+    const library = AndroidMediaLibrary();
+    for (final (kind, name) in [
+      (MediaKind.image, 'essai.png'),
+      (MediaKind.audio, 'essai.wav'),
+    ]) {
+      expect(await library.access(kind), MediaAccess.all, reason: name);
+      final found = await library.list(kind, offset: 0, limit: 50);
+      debugPrint('galerie : ${found.map((m) => m.file.name)}');
+      final media = found.firstWhere((media) => media.file.name == name);
+      final item = const AndroidOutgoingFiles().fromMedia(media.file);
+      final blocks = await item.files.single.open(0).toList();
+      expect(blocks.expand((b) => b).length, media.file.bytes);
+      if (kind == MediaKind.image) {
+        final thumbnail = await library.thumbnail(media.file.id, 256);
+        expect(thumbnail, isNotEmpty);
+      }
+      expect(
+        await library.list(kind, offset: found.length, limit: 50),
+        isEmpty,
+      );
+    }
   }, skip: defaultTargetPlatform != TargetPlatform.android);
 
   test('la mise en veille est suspendue puis rétablie', () async {
