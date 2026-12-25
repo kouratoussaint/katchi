@@ -22,7 +22,13 @@ void main() {
   ];
 
   // La galerie n'existe que sur téléphone, et défile par nature.
-  const phoneOnly = {'photos', 'photos-sombre', 'musique'};
+  const phoneOnly = {
+    'photos',
+    'photos-sombre',
+    'musique',
+    'applications',
+    'applications-sombre',
+  };
 
   for (final scenario in scenarios) {
     if (phoneOnly.contains(scenario.id)) continue;
@@ -36,6 +42,7 @@ void main() {
           platform: DevicePlatform.macos,
           overrides: scenario.allOverrides,
           media: scenario.media,
+          apps: scenario.apps,
         );
         expect(tester.takeException(), isNull, reason: name);
         for (final state in tester.stateList<ScrollableState>(

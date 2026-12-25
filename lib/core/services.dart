@@ -11,6 +11,7 @@ import '../network/local_network.dart';
 import '../network/local_wifi.dart';
 import '../network/pairing/pairing_client.dart';
 import '../security/secret_store.dart';
+import '../storage/app_library.dart';
 import '../storage/local_store.dart';
 import '../storage/media_library.dart';
 import '../storage/outgoing_files.dart';
@@ -115,5 +116,12 @@ final bluetoothDiscoveryProvider = Provider<BluetoothDiscovery>(
 final mediaLibraryProvider = Provider<MediaLibrary?>(
   (ref) => ref.watch(devicePlatformProvider) == DevicePlatform.android
       ? const AndroidMediaLibrary()
+      : null,
+);
+
+/// Nulle hors d'Android.
+final appLibraryProvider = Provider<AppLibrary?>(
+  (ref) => ref.watch(devicePlatformProvider) == DevicePlatform.android
+      ? const AndroidAppLibrary()
       : null,
 );

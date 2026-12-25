@@ -99,6 +99,7 @@ class TransferRecord {
     this.duration,
     this.failure,
     this.savedIn,
+    this.apps = 0,
   });
 
   final TransferDirection direction;
@@ -112,6 +113,10 @@ class TransferRecord {
 
   /// Dossier des fichiers reçus, en clair.
   final String? savedIn;
+
+  /// Applications d'Android parmi les éléments, le temps d'afficher le
+  /// résultat : l'historique ne garde que des nombres de fichiers.
+  final int apps;
 }
 
 class IncomingRequest {

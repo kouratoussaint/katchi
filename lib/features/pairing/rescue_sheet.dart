@@ -35,7 +35,7 @@ class _RescueState extends State<_Rescue> {
     pose: TchiPose.hear,
     title: 'Son code de secours',
     message:
-        'Votre proche touche Recevoir, puis « Besoin d’aide\u00A0? » pour le '
+        'Votre proche touche Recevoir, puis «\u00A0Besoin d’aide\u00A0?\u00A0» pour le '
         'voir.',
     children: [
       TextField(

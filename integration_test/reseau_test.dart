@@ -26,6 +26,7 @@ import 'package:katchi/network/transport/message_channel.dart';
 import 'package:katchi/security/device_identity.dart';
 import 'package:katchi/security/secret_store.dart';
 import 'package:katchi/storage/android_files.dart';
+import 'package:katchi/storage/app_library.dart';
 import 'package:katchi/storage/local_store.dart';
 import 'package:katchi/storage/media_library.dart';
 import 'package:katchi/storage/outgoing_files.dart';
@@ -475,6 +476,41 @@ void main() {
         isEmpty,
       );
     }
+  }, skip: defaultTargetPlatform != TargetPlatform.android);
+
+  test('application en morceaux : listée, envoyée, reçue, installée', () async {
+    const library = AndroidAppLibrary();
+    final apps = await library.installed();
+    debugPrint('applications : ${apps.map((a) => (a.label, a.parts.length))}');
+    expect(apps.map((app) => app.package), contains('com.fasosoft.katchi'));
+    final app = apps.firstWhere((app) => app.label == 'Essai KATCHI');
+    expect(app.parts, hasLength(2));
+    expect(await library.icon(app.package), isNotEmpty);
+
+    // Même chemin que pour un vrai transfert : lecture, puis rangement.
+    final files = mergeOutgoing([const AndroidOutgoingFiles().fromMedia(app)]);
+    final batch = await (await systemReceivedFiles(DevicePlatform.android))
+        .begin(app.bytes);
+    for (final file in files) {
+      final output = await batch.createFile(file.entry.path);
+      var written = 0;
+      await for (final block in file.open(0)) {
+        written += block.length;
+        await output.write(Uint8List.fromList(block));
+      }
+      expect(written, file.entry.size);
+      await output.close();
+    }
+    await batch.commit();
+
+    final received = (await library.received()).firstWhere(
+      (received) => received.name == 'Essai KATCHI',
+    );
+    expect(received.uris, hasLength(2));
+    expect(received.icon, isNotEmpty);
+    expect(received.state, AppState.installed);
+    expect(await library.canInstall(), isTrue);
+    expect(await library.install(received), InstallOutcome.installed);
   }, skip: defaultTargetPlatform != TargetPlatform.android);
 
   test('la mise en veille est suspendue puis rétablie', () async {

@@ -4,6 +4,7 @@ enum FileKind {
   video,
   audio,
   archive,
+  app,
   pdf,
   presentation,
   spreadsheet,
@@ -15,6 +16,7 @@ enum FileKind {
     video: {'mp4', 'mov', 'mkv', 'avi', 'webm', '3gp', 'm4v'},
     audio: {'mp3', 'm4a', 'wav', 'aac', 'ogg', 'flac', 'opus'},
     archive: {'zip', 'rar', '7z', 'tar', 'gz'},
+    app: {'apk', 'apks', 'xapk', 'exe', 'msi', 'dmg', 'pkg'},
     pdf: {'pdf'},
     presentation: {'ppt', 'pptx', 'odp', 'key'},
     spreadsheet: {'xls', 'xlsx', 'ods', 'csv'},
@@ -48,6 +50,14 @@ class FileItem {
     required this.bytes,
     required int this.childCount,
   }) : kind = FileKind.folder;
+
+  /// Application d'Android, même faite de plusieurs fichiers.
+  const FileItem.app({
+    required this.id,
+    required this.name,
+    required this.bytes,
+  }) : kind = FileKind.app,
+       childCount = null;
 
   final String id;
   final String name;

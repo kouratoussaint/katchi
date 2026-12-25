@@ -186,7 +186,7 @@ class _Categories extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final folders = ref.watch(sendActionsProvider)?.folders ?? true;
+    final tabs = ref.watch(sendActionsProvider)?.tabs ?? SendTab.values;
     final style = Theme.of(context).textTheme.labelMedium;
     Widget category(SendTab tab) {
       void open() {
@@ -210,7 +210,10 @@ class _Categories extends ConsumerWidget {
                 IconTile(size: 50, child: DrawnIcon(tab.icon, size: 27)),
                 const SizedBox(height: 5),
                 Text(
-                  tab == SendTab.documents ? 'Docs' : tab.label,
+                  switch (tab) {
+                    SendTab.documents => 'Docs',
+                    _ => tab.label,
+                  },
                   maxLines: 1,
                   softWrap: false,
                   style: style,
@@ -222,11 +225,8 @@ class _Categories extends ConsumerWidget {
       );
     }
 
-    final tabs = [
-      for (final tab in SendTab.values)
-        if (folders || tab != SendTab.folders) tab,
-    ];
-    if (MediaQuery.textScalerOf(context).scale(1) >= 1.25) {
+    final narrow = MediaQuery.sizeOf(context).width < 350;
+    if (narrow || MediaQuery.textScalerOf(context).scale(1) >= 1.25) {
       return Wrap(
         spacing: 14,
         runSpacing: 8,

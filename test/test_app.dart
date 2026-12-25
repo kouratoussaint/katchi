@@ -6,6 +6,7 @@ import 'package:katchi/app/app.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/services.dart';
 import 'package:katchi/core/sounds.dart';
+import 'package:katchi/storage/app_library.dart';
 import 'package:katchi/storage/local_store.dart';
 import 'package:katchi/storage/media_library.dart';
 
@@ -31,6 +32,7 @@ Future<void> pumpKatchi(
   DevicePlatform platform = DevicePlatform.android,
   List<Override> overrides = const [],
   MediaLibrary? media,
+  AppLibrary? apps,
   FakeSounds? sounds,
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -53,6 +55,7 @@ Future<void> pumpKatchi(
         notificationsProvider.overrideWithValue(FakeNotifications()),
         soundPlayerProvider.overrideWithValue(sounds ?? FakeSounds()),
         mediaLibraryProvider.overrideWithValue(media),
+        appLibraryProvider.overrideWithValue(apps),
         systemDeviceNameProvider.overrideWith((_) => 'Téléphone de test'),
         ...overrides,
       ],

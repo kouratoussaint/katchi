@@ -105,6 +105,9 @@ String numberedName(String name, int number) {
 /// Ce que la personne voit : un élément par fichier ou dossier principal.
 List<FileItem> summarizeManifest(List<ManifestEntry> entries) {
   final folders = <String, (int, int)>{};
+  // Une application en morceaux : « base.apk » et rien que des .apk à côté.
+  final based = <String>{};
+  final mixed = <String>{};
   final result = <String, FileItem?>{};
   for (final entry in entries) {
     final slash = entry.path.indexOf('/');
@@ -118,6 +121,9 @@ List<FileItem> summarizeManifest(List<ManifestEntry> entries) {
       continue;
     }
     final root = slash < 0 ? entry.path : entry.path.substring(0, slash);
+    final inside = slash < 0 ? '' : entry.path.substring(slash + 1);
+    if (inside == 'base.apk') based.add(root);
+    if (inside.contains('/') || !inside.endsWith('.apk')) mixed.add(root);
     final (count, bytes) = folders[root] ?? (0, 0);
     folders[root] = (count + (entry.isFolder ? 0 : 1), bytes + size);
     result.putIfAbsent(root, () => null);
@@ -125,11 +131,13 @@ List<FileItem> summarizeManifest(List<ManifestEntry> entries) {
   return [
     for (final MapEntry(:key, :value) in result.entries)
       value ??
-          FileItem.folder(
-            id: key,
-            name: key,
-            bytes: folders[key]!.$2,
-            childCount: folders[key]!.$1,
-          ),
+          (based.contains(key) && !mixed.contains(key)
+              ? FileItem.app(id: key, name: key, bytes: folders[key]!.$2)
+              : FileItem.folder(
+                  id: key,
+                  name: key,
+                  bytes: folders[key]!.$2,
+                  childCount: folders[key]!.$1,
+                )),
   ];
 }

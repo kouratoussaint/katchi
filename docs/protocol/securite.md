@@ -102,3 +102,9 @@ Références : [Android, réseau local](https://developer.android.com/privacy-an
 - Le nom de l'appareil est visible par tout le réseau pendant la réception. C'est celui des réglages du système, par exemple « MacBook de Awa » ; il se change dans Réglages.
 - Certains Wi-Fi publics isolent les appareils entre eux : aucun transfert n'y est possible, même par QR Code. Un point d'accès personnel contourne ce blocage.
 - Installer l'application sur un iPhone demande une signature Apple. Sur Mac, elle évite de répéter les autorisations.
+
+## Applications reçues
+
+KATCHI n'installe rien seul. La personne touche « Installer », donne une fois son accord dans les réglages d'Android, puis Android pose sa propre question et contrôle la signature. Le nom et l'icône affichés sont lus dans l'application elle-même, pas dans le nom du fichier. Android refuse une mise à jour signée par quelqu'un d'autre.
+
+Pour lister les applications à envoyer, KATCHI ne demande à voir que celles qui s'ouvrent depuis l'écran d'accueil. Cette liste ne quitte pas le téléphone.

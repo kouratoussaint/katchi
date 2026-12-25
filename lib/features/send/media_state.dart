@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/services.dart';
+import '../../storage/app_library.dart';
 import '../../storage/media_library.dart';
 
 /// Médias d'une catégorie, chargés au fil du défilement.
@@ -91,9 +92,9 @@ final mediaProvider =
 
 /// Vignettes déjà vues, gardées en petit nombre.
 class ThumbnailCache {
-  ThumbnailCache(this._library);
+  ThumbnailCache(this._load);
 
-  final MediaLibrary _library;
+  final Future<Uint8List?> Function(String id) _load;
   final _kept = <String, Future<Uint8List?>>{};
 
   static const _limit = 400;
@@ -102,13 +103,25 @@ class ThumbnailCache {
     final known = _kept.remove(uri);
     if (known != null) return _kept[uri] = known;
     if (_kept.length >= _limit) _kept.remove(_kept.keys.first);
-    return _kept[uri] = _library
-        .thumbnail(uri, 256)
+    return _kept[uri] = _load(uri)
         .then<Uint8List?>((bytes) => bytes, onError: (_) => null);
   }
 }
 
 final thumbnailCacheProvider = Provider<ThumbnailCache?>((ref) {
   final library = ref.watch(mediaLibraryProvider);
-  return library == null ? null : ThumbnailCache(library);
+  return library == null
+      ? null
+      : ThumbnailCache((uri) => library.thumbnail(uri, 256));
 });
+
+final appIconCacheProvider = Provider<ThumbnailCache?>((ref) {
+  final library = ref.watch(appLibraryProvider);
+  return library == null ? null : ThumbnailCache(library.icon);
+});
+
+/// Relue à chaque ouverture de l'onglet : une application a pu être installée
+/// ou mise à jour entre-temps, et ses fichiers avoir changé de place.
+final installedAppsProvider = FutureProvider.autoDispose<List<InstalledApp>>(
+  (ref) async => await ref.watch(appLibraryProvider)?.installed() ?? const [],
+);

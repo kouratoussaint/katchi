@@ -75,8 +75,8 @@ class _ScanPageState extends ConsumerState<ScanPage> {
                               ? 'Autorisez l’appareil photo pour KATCHI dans '
                                     'les réglages du téléphone.'
                               : 'L’appareil photo n’est pas disponible. '
-                                    'Revenez en arrière, puis touchez « Besoin '
-                                    'd’aide ? ».',
+                                    'Revenez en arrière, puis touchez «\u00A0Besoin '
+                                    'd’aide ?\u00A0».',
                         ),
                       ),
                     ),

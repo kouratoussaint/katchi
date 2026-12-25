@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/file_item.dart';
 import '../../design_system/design_system.dart';
+import '../../storage/app_library.dart';
 import 'media_state.dart';
 
 /// Aperçu d'un fichier choisi sur cet appareil : sa vignette si elle existe,
@@ -22,6 +23,22 @@ class FileThumb extends ConsumerWidget {
       color: context.palette.tint,
       child: Center(child: DrawnIcon(fileIcon(item.kind), size: iconSize)),
     );
+    if (item case InstalledApp(:final package)) {
+      final cache = ref.watch(appIconCacheProvider);
+      if (cache == null) return icon;
+      return ColoredBox(
+        color: context.palette.tint,
+        child: Padding(
+          padding: const EdgeInsets.all(5),
+          child: _Thumbnail(
+            load: () => cache.of(package),
+            id: item.id,
+            icon: icon,
+            fit: BoxFit.contain,
+          ),
+        ),
+      );
+    }
     final visual = item.kind == FileKind.image || item.kind == FileKind.video;
     if (!visual) return icon;
     if (item.id.startsWith('content://')) {
@@ -43,7 +60,14 @@ class FileThumb extends ConsumerWidget {
 }
 
 class _Thumbnail extends StatefulWidget {
-  const _Thumbnail({required this.load, required this.id, required this.icon});
+  const _Thumbnail({
+    required this.load,
+    required this.id,
+    required this.icon,
+    this.fit = BoxFit.cover,
+  });
+
+  final BoxFit fit;
 
   final Future<Uint8List?> Function() load;
   final String id;
@@ -69,7 +93,7 @@ class _ThumbnailState extends State<_Thumbnail> {
       null => widget.icon,
       final bytes => Image.memory(
         bytes,
-        fit: BoxFit.cover,
+        fit: widget.fit,
         gaplessPlayback: true,
         excludeFromSemantics: true,
         errorBuilder: (_, _, _) => widget.icon,

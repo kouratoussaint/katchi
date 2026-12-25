@@ -74,6 +74,11 @@ void main() {
         reason: '$platform',
       );
       expect(
+        find.text('Applis'),
+        platform == DevicePlatform.ios ? findsNothing : findsOneWidget,
+        reason: '$platform',
+      );
+      expect(
         find.textContaining('glissez-les'),
         drop ? findsOneWidget : findsNothing,
         reason: '$platform',

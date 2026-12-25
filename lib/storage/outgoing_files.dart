@@ -9,6 +9,7 @@ import '../core/models/file_item.dart';
 import '../transfer/engine/send_task.dart';
 import '../transfer/protocol/manifest.dart';
 import 'android_files.dart';
+import 'app_library.dart';
 
 /// Fichier ou dossier choisi, avec tout ce qu'il faut lire pour l'envoyer.
 class OutgoingItem {
@@ -24,14 +25,14 @@ class TooManyFiles implements Exception {
 }
 
 /// Ce que la personne cherche, pour n'ouvrir que les fichiers utiles.
-enum PickKind { photos, videos, music, documents }
+enum PickKind { photos, videos, music, documents, apps }
 
 /// Sélecteurs du système. KATCHI ne lit que ce que la personne a choisi.
 abstract interface class OutgoingFiles {
   /// Vide si la personne renonce.
   Future<List<OutgoingItem>> pickFiles(PickKind kind);
 
-  /// Photo, vidéo ou musique touchée dans KATCHI.
+  /// Photo, vidéo, musique ou application touchée dans KATCHI.
   OutgoingItem fromMedia(FileItem item);
 
   /// Nul si la personne renonce.
@@ -59,6 +60,10 @@ class SystemOutgoingFiles implements OutgoingFiles {
       label: 'Musique',
       extensions: ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'flac', 'opus'],
       uniformTypeIdentifiers: ['public.audio'],
+    ),
+    PickKind.apps: XTypeGroup(
+      label: 'Applications',
+      extensions: ['apk', 'apks', 'xapk', 'exe', 'msi', 'dmg', 'pkg'],
     ),
   };
 
@@ -154,10 +159,27 @@ class AndroidOutgoingFiles implements OutgoingFiles {
     PickKind.photos: ['image/*'],
     PickKind.videos: ['video/*'],
     PickKind.music: ['audio/*'],
+    PickKind.apps: ['application/vnd.android.package-archive'],
   };
 
   @override
   OutgoingItem fromMedia(FileItem item) {
+    if (item is InstalledApp) {
+      final single = item.parts.length == 1;
+      return OutgoingItem(
+        item: item,
+        files: [
+          for (final part in item.parts)
+            SourceFile(
+              entry: ManifestEntry.file(
+                single ? item.name : '${item.name}/${outgoingName(part.name)}',
+                part.bytes,
+              ),
+              open: File(part.path).openRead,
+            ),
+        ],
+      );
+    }
     return OutgoingItem(
       item: item,
       files: [

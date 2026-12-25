@@ -20,6 +20,10 @@
         android:maxSdkVersion="32"
         tools:node="replace" />
 
+    <!-- Installer une application reçue, à la demande de la personne. Android
+         pose toujours sa propre question. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Transfert qui continue écran éteint ou en arrière-plan. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -98,6 +102,12 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Applications ouvrables, pour les envoyer : pas besoin de voir
+             toutes les autres. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
     </queries>
 </manifest>

@@ -417,6 +417,7 @@ class TransferController extends Notifier<TransfersState> {
       finishedAt: ref.read(clockProvider)(),
       duration: clock.elapsed,
       savedIn: completed ? savedIn : null,
+      apps: items.where((item) => item.kind == FileKind.app).length,
     );
     state = TransfersState(last: record);
     unawaited(ref.read(historyControllerProvider.notifier).add(record));

@@ -1,12 +1,15 @@
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/destinations.dart';
 import '../../app/navigation.dart';
+import '../../app/router.dart';
 import '../../core/format.dart';
 import '../../core/models/transfer.dart';
+import '../../core/services.dart';
 import '../../design_system/design_system.dart';
 import 'transfers_state.dart';
 
@@ -52,11 +55,19 @@ class ResultView extends ConsumerWidget {
         (result.failure ?? TransferFailure.unknown).message,
       ),
     };
+    final installable =
+        !sent && result.apps > 0 && ref.watch(appLibraryProvider) != null;
     void home() => openSection(context, ref, AppDestination.home);
     final (label, action) = switch (result.outcome) {
       TransferOutcome.completed when sent => (
         'Envoyer autre chose',
         () => openSection(context, ref, AppDestination.send),
+      ),
+      TransferOutcome.completed when installable => (
+        result.apps == 1
+            ? 'Installer l’application'
+            : 'Installer les applications',
+        () => context.go(AppRoutes.receivedApps),
       ),
       TransferOutcome.completed => (
         'Voir les fichiers',
@@ -98,6 +109,13 @@ class ResultView extends ConsumerWidget {
                     FilledButton(
                       onPressed: action,
                       child: Text(label, textAlign: TextAlign.center),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (installable && actions?.openReceivedFiles != null) ...[
+                    SoftButton(
+                      label: 'Voir les fichiers',
+                      onPressed: actions!.openReceivedFiles,
                     ),
                     const SizedBox(height: 10),
                   ],

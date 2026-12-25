@@ -9,6 +9,7 @@ enum KatchiIcon {
   musique,
   document,
   dossier,
+  application,
   telephone,
   ordinateur,
 }

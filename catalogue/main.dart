@@ -84,6 +84,7 @@ class _CatalogueState extends State<Catalogue> {
                 overrides: [
                   ...current.allOverrides,
                   mediaLibraryProvider.overrideWithValue(current.media),
+                  appLibraryProvider.overrideWithValue(current.apps),
                   devicePlatformProvider.overrideWithValue(
                     switch (defaultTargetPlatform) {
                       TargetPlatform.android => DevicePlatform.android,

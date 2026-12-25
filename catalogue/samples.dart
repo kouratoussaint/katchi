@@ -22,6 +22,8 @@ import 'package:katchi/network/discovery/bluetooth_discovery.dart';
 import 'package:katchi/network/local_wifi.dart';
 import 'package:katchi/features/send/send_state.dart';
 import 'package:katchi/features/transfers/transfers_state.dart';
+import 'package:katchi/features/transfers/received_apps_state.dart';
+import 'package:katchi/storage/app_library.dart';
 import 'package:katchi/storage/media_library.dart';
 
 class Scenario {
@@ -33,6 +35,7 @@ class Scenario {
     this.dark = false,
     this.empty = false,
     this.media,
+    this.apps,
   });
 
   final bool dark;
@@ -43,6 +46,9 @@ class Scenario {
   /// Médias du téléphone, si KATCHI peut les montrer.
   final MediaLibrary? media;
 
+  /// Applications du téléphone, sur Android.
+  final AppLibrary? apps;
+
   /// Le même état, en écran sombre.
   Scenario get inDark => Scenario(
     '$id-sombre',
@@ -50,6 +56,7 @@ class Scenario {
     path,
     overrides,
     dark: true,
+    apps: apps,
     media: media,
   );
 
@@ -223,7 +230,9 @@ TransferRecord _record(
   int bytes = 2191800000,
   DateTime? at,
   TransferFailure? failure,
+  int apps = 0,
 }) => TransferRecord(
+  apps: apps,
   direction: direction,
   peerName: peer,
   outcome: outcome,
@@ -263,10 +272,101 @@ Scenario _result(String id, String title, TransferRecord record) => Scenario(
   [lastResultProvider.overrideWithValue(record)],
 );
 
+/// Applications d'exemple, sans icône.
+class SampleApps implements AppLibrary {
+  SampleApps({
+    this.count = 8,
+    this.states = const [AppState.fresh, AppState.update, AppState.installed],
+    this.allowed = true,
+    this.outcome = InstallOutcome.installed,
+  });
+
+  final int count;
+  final List<AppState> states;
+  final InstallOutcome outcome;
+  bool allowed;
+  final installs = <String>[];
+
+  static const _names = [
+    'Agenda du quartier',
+    'Calculatrice',
+    'Dictionnaire',
+    'Jeu de dames',
+    'Météo locale',
+    'Notes',
+    'Radio du Faso',
+    'Révisions du bac',
+  ];
+
+  @override
+  Future<List<InstalledApp>> installed() async => [
+    for (var i = 0; i < count; i++)
+      InstalledApp(
+        package: 'exemple.app$i',
+        label: _names[i % _names.length],
+        parts: [
+          (name: 'base.apk', path: '/exemple/$i/base.apk', bytes: 18000000),
+          if (i.isOdd)
+            (
+              name: 'split_config.fr.apk',
+              path: '/exemple/$i/split_config.fr.apk',
+              bytes: 900000,
+            ),
+        ],
+      ),
+  ];
+
+  @override
+  Future<Uint8List?> icon(String package) async => null;
+
+  @override
+  Future<List<ReceivedApp>> received() async => [
+    for (final (i, state) in states.indexed)
+      ReceivedApp(
+        id: '$i',
+        name: _names[i],
+        bytes: 18000000,
+        uris: ['content://exemple/$i'],
+        state: installs.contains('$i') ? AppState.installed : state,
+      ),
+  ];
+
+  @override
+  Future<bool> canInstall() async => allowed;
+
+  @override
+  Future<bool> askInstall() async => allowed = true;
+
+  @override
+  Future<InstallOutcome> install(ReceivedApp app) async {
+    if (outcome == InstallOutcome.installed) installs.add(app.id);
+    return outcome;
+  }
+}
+
 Scenario _media(String id, String title, SampleMedia media, SendTab tab) =>
     Scenario(id, title, '/envoyer', [
       sendTabProvider.overrideWith(() => _Tab(tab)),
     ], media: media);
+
+final _app = InstalledApp(
+  package: 'exemple.app',
+  label: 'Calculatrice',
+  parts: const [(name: 'base.apk', path: '/exemple/base.apk', bytes: 18000000)],
+);
+
+class _NeedsPermission extends InstallController {
+  @override
+  InstallState build() => const InstallState(
+    needsPermission: ReceivedApp(
+      id: '0',
+      name: 'Agenda du quartier',
+      bytes: 18000000,
+      uris: [],
+      state: AppState.fresh,
+    ),
+  );
+}
 
 class _Tab extends SendTabController {
   _Tab(this.first);
@@ -355,6 +455,8 @@ final scenarios = [
       'accueil',
       'envoi',
       'photos',
+      'applications',
+      'applications-recues',
       'demande',
       'assoc-code',
       'transfert',
@@ -596,6 +698,55 @@ final _light = [
     'Envoyer, aucune photo',
     const SampleMedia(count: 0),
     SendTab.photos,
+  ),
+  Scenario(
+    'destinataire-application',
+    'Choix du destinataire, avec une application',
+    '/envoyer/destinataire',
+    [
+      sendSelectionProvider.overrideWithValue(
+        SendSelection(items: [_app], checkedIds: {_app.id}),
+      ),
+      discoveryProvider.overrideWithValue(
+        const DiscoveryResults(devices: [_android, _iphone], searching: false),
+      ),
+    ],
+  ),
+  Scenario('applications', 'Envoyer, applications du téléphone', '/envoyer', [
+    sendTabProvider.overrideWith(() => _Tab(SendTab.apps)),
+  ], apps: SampleApps()),
+  Scenario('applications-aucune', 'Envoyer, aucune application', '/envoyer', [
+    sendTabProvider.overrideWith(() => _Tab(SendTab.apps)),
+  ], apps: SampleApps(count: 0)),
+  Scenario(
+    'applications-recues',
+    'Applications reçues',
+    '/transferts/applications',
+    const [],
+    apps: SampleApps(),
+  ),
+  Scenario(
+    'applications-accord',
+    'Applications reçues, accord d’Android à donner',
+    '/transferts/applications',
+    [installProvider.overrideWith(_NeedsPermission.new)],
+    apps: SampleApps(allowed: false),
+  ),
+  Scenario(
+    'termine-application',
+    'Application reçue, à installer',
+    '/transferts',
+    [
+      lastResultProvider.overrideWithValue(
+        _record(
+          TransferOutcome.completed,
+          direction: TransferDirection.receive,
+          peer: 'Android de Ama',
+          apps: 1,
+        ),
+      ),
+    ],
+    apps: SampleApps(),
   ),
   Scenario('aide-envoi', 'Aide, depuis Envoyer', '/envoyer/aide', const []),
 ];

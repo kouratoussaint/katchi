@@ -10,6 +10,7 @@ import '../../core/models/file_item.dart';
 import '../../core/services.dart';
 import '../../core/sounds.dart';
 import '../../design_system/design_system.dart';
+import '../../storage/app_library.dart';
 import '../../storage/media_library.dart';
 import 'file_thumb.dart';
 import 'fly_to_bag.dart';
@@ -100,7 +101,7 @@ class _SendPageState extends ConsumerState<SendPage> {
           _Tabs(
             selected: tab,
             selection: selection,
-            folders: actions?.folders ?? true,
+            tabs: actions?.tabs ?? SendTab.values,
           ),
           const SizedBox(height: 10),
           Expanded(
@@ -108,6 +109,12 @@ class _SendPageState extends ConsumerState<SendPage> {
                 ? _MediaPane(
                     key: ValueKey(media),
                     kind: media,
+                    selection: selection,
+                    onToggle: _toggle,
+                    onOther: actions == null ? null : () => actions.add(tab),
+                  )
+                : tab == SendTab.apps && ref.watch(appLibraryProvider) != null
+                ? _AppsPane(
                     selection: selection,
                     onToggle: _toggle,
                     onOther: actions == null ? null : () => actions.add(tab),
@@ -173,12 +180,12 @@ class _Tabs extends ConsumerWidget {
   const _Tabs({
     required this.selected,
     required this.selection,
-    required this.folders,
+    required this.tabs,
   });
 
   final SendTab selected;
   final SendSelection selection;
-  final bool folders;
+  final List<SendTab> tabs;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -192,21 +199,20 @@ class _Tabs extends ConsumerWidget {
       padding: EdgeInsets.symmetric(horizontal: context.pageMargin),
       child: Row(
         children: [
-          for (final tab in SendTab.values)
-            if (folders || tab != SendTab.folders)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: _Tab(
-                  tab: tab,
-                  count: counts[tab] ?? 0,
-                  selected: tab == selected,
-                  onTap: () {
-                    if (tab == selected) return;
-                    ref.read(playSoundProvider)(KatchiSound.tap);
-                    ref.read(sendTabProvider.notifier).show(tab);
-                  },
-                ),
+          for (final tab in tabs)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _Tab(
+                tab: tab,
+                count: counts[tab] ?? 0,
+                selected: tab == selected,
+                onTap: () {
+                  if (tab == selected) return;
+                  ref.read(playSoundProvider)(KatchiSound.tap);
+                  ref.read(sendTabProvider.notifier).show(tab);
+                },
               ),
+            ),
         ],
       ),
     );
@@ -249,11 +255,14 @@ class _Tab extends StatelessWidget {
                 children: [
                   DrawnIcon(tab.icon, size: 20, onAccent: selected),
                   const SizedBox(width: 5),
-                  Text(
-                    tab.label,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      fontSize: 13,
-                      color: selected ? KatchiColors.white : palette.ink,
+                  // Largeur entière : le texte des onglets suivants reste net.
+                  IntrinsicWidth(
+                    stepWidth: 2,
+                    child: Text(
+                      tab.label,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: selected ? KatchiColors.white : palette.ink,
+                      ),
                     ),
                   ),
                   if (count > 0) ...[
@@ -478,6 +487,92 @@ class _MediaPaneState extends ConsumerState<_MediaPane> {
   ].join(', ');
 }
 
+/// Applications installées sur le téléphone.
+class _AppsPane extends ConsumerWidget {
+  const _AppsPane({
+    required this.selection,
+    required this.onToggle,
+    required this.onOther,
+  });
+
+  final SendSelection selection;
+  final OnToggle onToggle;
+  final VoidCallback? onOther;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final side = context.pageMargin;
+    final apps = ref.watch(installedAppsProvider);
+    final other = SoftButton(
+      icon: Icons.folder_open_rounded,
+      label: 'Chercher ailleurs',
+      onPressed: onOther,
+    );
+    Widget moment(TchiPose pose, String title, String message) =>
+        SingleChildScrollView(
+          padding: EdgeInsets.symmetric(horizontal: side),
+          child: Moment(
+            pose: pose,
+            size: 120,
+            title: title,
+            message: message,
+            action: apps.isLoading ? null : other,
+          ),
+        );
+    final found = apps.value ?? const <InstalledApp>[];
+    final known = {for (final app in found) app.id};
+    final extra = [
+      for (final item in selection.items)
+        if (item.kind == FileKind.app && !known.contains(item.id)) item,
+    ];
+    if (extra.isEmpty && found.isEmpty) {
+      return switch (apps) {
+        AsyncLoading() => moment(
+          TchiPose.seek,
+          'Un instant…',
+          'Je rassemble vos applications.',
+        ),
+        AsyncError() => moment(
+          TchiPose.sad,
+          'Je n’y arrive pas',
+          'Le téléphone ne me montre pas vos applications pour le moment.',
+        ),
+        _ => moment(
+          TchiPose.think,
+          'Rien par ici',
+          'Je n’ai pas trouvé d’application à partager sur ce téléphone.',
+        ),
+      };
+    }
+    final items = [...extra, ...found];
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: side),
+          sliver: SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 124,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              mainAxisExtent: 76 + MediaQuery.textScalerOf(context).scale(48),
+            ),
+            itemCount: items.length,
+            itemBuilder: (_, i) => AppTile(
+              item: items[i],
+              selected: selection.checkedIds.contains(items[i].id),
+              onTap: onToggle,
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(side, 14, side, 18),
+          sliver: SliverToBoxAdapter(child: other),
+        ),
+      ],
+    );
+  }
+}
+
 /// Fichiers choisis avec le sélecteur du système.
 class _ChosenPane extends StatelessWidget {
   const _ChosenPane({
@@ -499,6 +594,7 @@ class _ChosenPane extends StatelessWidget {
     SendTab.videos => 'Choisir des vidéos',
     SendTab.music => 'Choisir de la musique',
     SendTab.documents => 'Choisir des documents',
+    SendTab.apps => 'Choisir une application',
     SendTab.folders => 'Choisir un dossier',
   };
 
@@ -694,6 +790,86 @@ class FileTile extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Application à cocher : son icône et son nom.
+class AppTile extends StatelessWidget {
+  const AppTile({
+    super.key,
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final FileItem item;
+  final bool selected;
+  final OnToggle onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final textTheme = Theme.of(context).textTheme;
+    final time = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    final name = switch (item) {
+      InstalledApp(:final label) => label,
+      _ => item.name,
+    };
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$name, ${formatBytes(item.bytes)}',
+      excludeSemantics: true,
+      onTap: () => onTap(context, item),
+      child: GestureDetector(
+        onTap: () => onTap(context, item),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
+          decoration: BoxDecoration(
+            color: palette.tint,
+            borderRadius: KatchiRadius.medium,
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: KatchiRadius.medium,
+            border: selected
+                ? Border.all(color: palette.accent, width: 3)
+                : null,
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Column(
+                children: [
+                  SizedBox.square(
+                    dimension: 56,
+                    child: FileThumb(item: item, iconSize: 34),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleSmall,
+                  ),
+                  Text(
+                    formatBytes(item.bytes),
+                    maxLines: 1,
+                    style: textTheme.bodySmall?.copyWith(color: palette.soft),
+                  ),
+                ],
+              ),
+              Positioned(
+                right: 0,
+                top: 0,
+                child: _Check(selected: selected, time: time),
+              ),
+            ],
           ),
         ),
       ),

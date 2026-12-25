@@ -1,5 +1,17 @@
 # Livraisons et état des plateformes
 
+## 0.7.0 : envoi d'applications, en validation
+
+- Sur Android, onglet « Applis » : les applications installées par la personne, avec leur icône. Celles du système n'y sont pas.
+- Une application faite de plusieurs morceaux part entière, et arrive dans son propre dossier.
+- À l'arrivée sur Android, KATCHI propose de l'installer ou de la mettre à jour. Android demande toujours lui-même confirmation.
+- Les applications reçues restent disponibles dans Transferts, « Applications reçues ».
+- Vers un iPhone ou un ordinateur, KATCHI prévient qu'elles ne s'y installent pas.
+- Sur ordinateur, l'onglet sert à choisir des fichiers d'installation. L'iPhone ne laisse pas partager ses applications.
+- Seul le programme est envoyé : ni compte, ni données, ni fichiers complémentaires de jeu.
+- Protocole inchangé depuis la 0.4.0.
+- À prévoir pour le Play Store : déclarer `REQUEST_INSTALL_PACKAGES`. Le partage de fichiers fait partie des usages admis, à condition que la fiche le présente comme une fonction principale.
+
 ## 0.6.0 : refonte de l'interface, en validation
 
 - Nouveaux écrans, textes simples, animations, sons et écran sombre, avec Tchi pour guide.

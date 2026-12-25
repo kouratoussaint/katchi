@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/core/models/file_item.dart';
+import 'package:katchi/storage/app_library.dart';
+import 'package:katchi/storage/outgoing_files.dart';
 import 'package:katchi/transfer/engine/speed_meter.dart';
 import 'package:katchi/transfer/protocol/manifest.dart';
 
@@ -91,6 +93,47 @@ void main() {
       ('Rien', 0, 0),
     ]);
     expect(items[1].kind, FileKind.folder);
+  });
+
+  test('une application en morceaux voyage en dossier et reste reconnue', () {
+    final app = InstalledApp(
+      package: 'org.exemple',
+      label: 'Mes notes / 2',
+      parts: const [
+        (name: 'base.apk', path: '/x/base.apk', bytes: 10),
+        (name: 'split_config.fr.apk', path: '/x/s.apk', bytes: 5),
+      ],
+    );
+    final sent = mergeOutgoing([const AndroidOutgoingFiles().fromMedia(app)])
+        .map((file) => file.entry)
+        .toList();
+    expect(sent.map((entry) => (entry.path, entry.size)), [
+      ('Mes notes _ 2/base.apk', 10),
+      ('Mes notes _ 2/split_config.fr.apk', 5),
+    ]);
+    final seen = summarizeManifest(sanitizeManifest(sent));
+    expect(seen.single.kind, FileKind.app);
+
+    final alone = InstalledApp(
+      package: 'org.exemple',
+      label: 'Notes',
+      parts: const [(name: 'base.apk', path: '/x/base.apk', bytes: 10)],
+    );
+    expect(alone.name, 'Notes.apk');
+
+    // Un dossier ordinaire qui contient aussi un .apk reste un dossier.
+    for (final paths in [
+      ['Sac/base.apk', 'Sac/photo.jpg'],
+      ['Sac/base.apk', 'Sac/plus/split.apk'],
+      ['Sac/autre.apk'],
+    ]) {
+      expect(
+        summarizeManifest([
+          for (final path in paths) ManifestEntry.file(path, 1),
+        ]).single.kind,
+        FileKind.folder,
+      );
+    }
   });
 
   test('vitesse : rien sans mesure suffisante, puis valeur récente', () {

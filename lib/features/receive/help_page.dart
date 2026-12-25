@@ -57,9 +57,9 @@ class HelpPage extends ConsumerWidget {
             Text(
               _receiving
                   ? 'Dictez-le à votre proche : il le tape dans Envoyer, '
-                        '« Besoin d’aide\u00A0? ».'
+                        '«\u00A0Besoin d’aide\u00A0?\u00A0».'
                   : 'Demandez-le à votre proche : il est dans Recevoir, '
-                        '« Besoin d’aide\u00A0? ».',
+                        '«\u00A0Besoin d’aide\u00A0?\u00A0».',
               style: textTheme.bodyMedium,
             ),
             const SizedBox(height: 10),
@@ -203,15 +203,15 @@ class HelpPage extends ConsumerWidget {
 
   static List<String> _steps(DevicePlatform platform) => [
     'Le plus simple : votre proche a un téléphone Android\u00A0? Dans '
-        'Recevoir, « Besoin d’aide\u00A0? », il touche « Créer le Wi-Fi '
-        'KATCHI ».',
+        'Recevoir, «\u00A0Besoin d’aide\u00A0?\u00A0», il touche «\u00A0Créer le Wi-Fi '
+        'KATCHI\u00A0».',
     switch (platform) {
       DevicePlatform.android =>
         'Ou allumez le partage de connexion dans les réglages de ce '
             'téléphone, et connectez-y l’autre appareil.',
       DevicePlatform.ios =>
-        'Ou allumez Réglages, Partage de connexion, « Autoriser d’autres '
-            'utilisateurs », et connectez-y l’autre appareil.',
+        'Ou allumez Réglages, Partage de connexion, «\u00A0Autoriser d’autres '
+            'utilisateurs\u00A0», et connectez-y l’autre appareil.',
       DevicePlatform.windows || DevicePlatform.macos =>
         'Ou allumez le partage de connexion sur un téléphone, et '
             'connectez-y cet ordinateur.',

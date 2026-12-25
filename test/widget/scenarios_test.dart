@@ -23,6 +23,7 @@ void main() {
             textScale: scale,
             overrides: scenario.allOverrides,
             media: scenario.media,
+            apps: scenario.apps,
           );
           expect(tester.takeException(), isNull);
           expect(find.textContaining('pas encore disponible'), findsNothing);
@@ -37,6 +38,7 @@ void main() {
             size: size,
             overrides: scenario.allOverrides,
             media: scenario.media,
+            apps: scenario.apps,
           );
           await expectLater(tester, meetsGuideline(textContrastGuideline));
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
@@ -167,8 +169,8 @@ void main() {
 
   testWidgets('navigation au clavier sur ordinateur', (tester) async {
     await pumpKatchi(tester, size: desktop);
-    // Les actions de l'accueil d'abord (7), puis la barre latérale.
-    for (var i = 0; i < 10; i++) {
+    // Les actions de l'accueil d'abord (8), puis la barre latérale.
+    for (var i = 0; i < 11; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     }
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

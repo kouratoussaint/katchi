@@ -11,6 +11,7 @@ import '../features/receive/receive_page.dart';
 import '../features/send/recipient_page.dart';
 import '../features/send/send_page.dart';
 import '../features/settings/settings_page.dart';
+import '../features/transfers/received_apps_page.dart';
 import '../features/transfers/transfers_page.dart';
 import 'app_shell.dart';
 import 'destinations.dart';
@@ -22,6 +23,7 @@ abstract final class AppRoutes {
   static const receiveHelp = '/recevoir/aide';
   static const scanner = '/appareils/scanner';
   static const devicesHelp = '/appareils/aide';
+  static const receivedApps = '/transferts/applications';
 }
 
 /// Le catalogue d'états s'en sert pour ouvrir un écran précis.
@@ -95,6 +97,7 @@ GoRoute _routeFor(AppDestination destination) => switch (destination) {
   AppDestination.transfers => GoRoute(
     path: destination.path,
     builder: (context, state) => const TransfersPage(),
+    routes: [_sub('applications', const ReceivedAppsPage())],
   ),
   AppDestination.devices => GoRoute(
     path: destination.path,

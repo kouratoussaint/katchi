@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/destinations.dart';
+import '../../app/router.dart';
 import '../../core/format.dart';
 import '../../core/models/transfer.dart';
 import '../../core/services.dart';
@@ -9,7 +11,9 @@ import '../../core/sounds.dart';
 import '../../design_system/design_system.dart';
 import '../history/history_row.dart';
 import '../history/history_state.dart';
+import '../../storage/app_library.dart';
 import 'active_transfer_view.dart';
+import 'received_apps_state.dart';
 import 'result_view.dart';
 import 'transfers_state.dart';
 
@@ -100,6 +104,25 @@ class _Shares extends ConsumerWidget {
               onPressed: () => _clear(context, ref),
             ),
       children: [
+        if (ref.watch(receivedAppsProvider).value case final apps?
+            when apps.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: KatchiCard(
+              padding: EdgeInsets.zero,
+              child: KatchiLinkTile(
+                icon: Icons.widgets_rounded,
+                title: 'Applications reçues',
+                subtitle: switch (apps
+                    .where((app) => app.state != AppState.installed)
+                    .length) {
+                  0 => 'Toutes installées',
+                  final waiting => '$waiting à installer',
+                },
+                onTap: () => context.go(AppRoutes.receivedApps),
+              ),
+            ),
+          ),
         for (final MapEntry(key: day, value: records) in days.entries)
           Padding(
             padding: const EdgeInsets.only(bottom: 18),

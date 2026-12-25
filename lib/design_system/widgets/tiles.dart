@@ -70,6 +70,7 @@ KatchiIcon fileIcon(FileKind kind) => switch (kind) {
   FileKind.image => KatchiIcon.photo,
   FileKind.video => KatchiIcon.video,
   FileKind.audio => KatchiIcon.musique,
+  FileKind.app => KatchiIcon.application,
   _ => KatchiIcon.document,
 };
 

@@ -37,6 +37,7 @@ class SendSelection {
 enum SendTab {
   photos('Photos', KatchiIcon.photo),
   videos('Vidéos', KatchiIcon.video),
+  apps('Applis', KatchiIcon.application),
   music('Musique', KatchiIcon.musique),
   documents('Documents', KatchiIcon.document),
   folders('Dossiers', KatchiIcon.dossier);
@@ -60,6 +61,7 @@ enum SendTab {
     FileKind.image => photos,
     FileKind.video => videos,
     FileKind.audio => music,
+    FileKind.app => apps,
     FileKind.folder => folders,
     _ => documents,
   };
@@ -84,15 +86,15 @@ class SendActions {
     required this.sendTo,
     this.scan,
     this.enterCode,
-    this.folders = true,
+    this.tabs = SendTab.values,
     this.dropPaths,
   });
 
   /// Ouvre le sélecteur du système pour cette catégorie.
   final ValueChanged<SendTab> add;
 
-  /// Faux sur iOS : le sélecteur de dossiers n'y est pas encore livré.
-  final bool folders;
+  /// iOS ne donne ni ses applications ni, pour l'instant, ses dossiers.
+  final List<SendTab> tabs;
 
   /// Glisser-déposer, sur ordinateur seulement.
   final ValueChanged<List<String>>? dropPaths;
@@ -121,6 +123,7 @@ class SelectionController extends Notifier<SendSelection> {
       SendTab.photos => await _files.pickFiles(PickKind.photos),
       SendTab.videos => await _files.pickFiles(PickKind.videos),
       SendTab.music => await _files.pickFiles(PickKind.music),
+      SendTab.apps => await _files.pickFiles(PickKind.apps),
       SendTab.documents => await _files.pickFiles(PickKind.documents),
       SendTab.folders => [?await _files.pickFolder()],
     },
@@ -237,7 +240,12 @@ final sendActionsProvider = Provider<SendActions?>((ref) {
 
   return SendActions(
     add: selection.add,
-    folders: platform != DevicePlatform.ios,
+    tabs: [
+      for (final tab in SendTab.values)
+        if (platform != DevicePlatform.ios ||
+            (tab != SendTab.folders && tab != SendTab.apps))
+          tab,
+    ],
     dropPaths: platform.isMobile ? null : selection.addPaths,
     toggle: selection.toggle,
     sendTo: (device) => deliver(device, selection.checked),

@@ -9,6 +9,7 @@ import '../../core/models/device.dart';
 import '../../core/models/file_item.dart';
 import '../../core/sounds.dart';
 import '../../design_system/design_system.dart';
+import '../../storage/app_library.dart';
 import '../devices/devices_state.dart';
 import '../devices/discovery_guide.dart';
 import '../pairing/pairing_state.dart';
@@ -35,6 +36,31 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
         ref.read(deviceActionsProvider)?.search();
       }
     });
+  }
+
+  /// Une application d'Android ne sert à rien ailleurs : autant le dire avant.
+  Future<void> _choose(
+    Device device,
+    List<FileItem> items,
+    ValueChanged<Device> send,
+  ) async {
+    ref.read(playSoundProvider)(KatchiSound.tap);
+    final apps = items.any(
+      (item) => item is InstalledApp || item.name.endsWith('.apk'),
+    );
+    if (apps && device.platform != DevicePlatform.android) {
+      final confirmed = await confirmAction(
+        context,
+        title: 'Envoyer quand même\u00A0?',
+        message:
+            'Ces applications s’installent seulement sur un téléphone Android. '
+            '${device.name} pourra juste les garder.',
+        confirmLabel: 'Envoyer',
+        cancelLabel: 'Choisir un autre',
+      );
+      if (!confirmed || !mounted) return;
+    }
+    send(device);
   }
 
   static int _count(DiscoveryState? state) =>
@@ -67,12 +93,7 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
       key: ValueKey(device.id),
       device: device,
       asRow: asList,
-      onTap: onSelect == null
-          ? null
-          : () {
-              ref.read(playSoundProvider)(KatchiSound.tap);
-              onSelect(device);
-            },
+      onTap: onSelect == null ? null : () => _choose(device, checked, onSelect),
     );
     final bag = _Bag(checked);
 

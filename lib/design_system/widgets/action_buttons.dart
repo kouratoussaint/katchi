@@ -42,9 +42,13 @@ class ReceiveButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
+    this.semanticLabel,
   });
 
   final String label;
+
+  /// Plus précis pour un lecteur d'écran, dans une liste.
+  final String? semanticLabel;
   final VoidCallback? onPressed;
 
   @override
@@ -54,7 +58,11 @@ class ReceiveButton extends StatelessWidget {
       backgroundColor: KatchiColors.orange,
       foregroundColor: KatchiColors.night,
     ),
-    child: Text(label, textAlign: TextAlign.center),
+    child: Text(
+      label,
+      textAlign: TextAlign.center,
+      semanticsLabel: semanticLabel,
+    ),
   );
 }
 
