@@ -8,6 +8,7 @@ import '../../core/services.dart';
 import '../../network/discovery/service_discovery.dart';
 import '../../network/pairing/pairing_client.dart';
 import '../../network/pairing/pairing_models.dart';
+import '../settings/bluetooth_state.dart';
 import 'local_device.dart';
 
 sealed class DiscoveryState {
@@ -33,10 +34,26 @@ class DiscoveryFailed extends DiscoveryState {
 
 /// Appareils joignables, avec preuve de connectivité pour chacun.
 class DiscoveryResults extends DiscoveryState {
-  const DiscoveryResults({required this.devices, required this.searching});
+  const DiscoveryResults({
+    required this.devices,
+    required this.searching,
+    this.nearby = const [],
+  });
 
   final List<Device> devices;
+
+  /// Vus par Bluetooth, mais pas joignables : sans doute un autre réseau.
+  final List<NearbyPeer> nearby;
   final bool searching;
+}
+
+/// Appareil proche dont rien ne prouve qu'il soit joignable. Son nom n'est pas
+/// vérifié.
+class NearbyPeer {
+  const NearbyPeer({required this.name, required this.platform});
+
+  final String name;
+  final DevicePlatform platform;
 }
 
 class DeviceActions {
@@ -52,11 +69,13 @@ class DiscoveryController extends Notifier<DiscoveryState> {
   static const _searchLooksEmptyAfter = Duration(seconds: 8);
 
   StreamSubscription<DiscoveryEvent>? _subscription;
+  StreamSubscription<DiscoveryEvent>? _bluetooth;
   Timer? _recheck;
   Timer? _patience;
   final _services = <String, ServiceRecord>{};
   final _reachable = <String, ReachableDevice>{};
   final _probing = <String>{};
+  final _unreachable = <String>{};
 
   /// Appareils associés joints par QR Code ou adresse : ils restent proposés
   /// même si le réseau bloque la recherche, tant qu'ils répondent.
@@ -118,6 +137,7 @@ class DiscoveryController extends Notifier<DiscoveryState> {
                 : const DiscoveryFailed();
           },
         );
+    unawaited(_browseByBluetooth());
     _services.addAll(_known);
     for (final record in _known.values) {
       unawaited(_probe(record));
@@ -127,6 +147,19 @@ class DiscoveryController extends Notifier<DiscoveryState> {
       _publish();
     });
     _recheck = Timer.periodic(_recheckEvery, (_) => _recheckAll());
+  }
+
+  Future<void> _browseByBluetooth() async {
+    final generation = _generation;
+    if (!await ref.read(bluetoothControllerProvider.notifier).isUsable()) {
+      return;
+    }
+    if (generation != _generation) return;
+    // Un échec ici ne doit pas cacher ce que le réseau a trouvé.
+    _bluetooth = ref
+        .read(bluetoothDiscoveryProvider)
+        .browse()
+        .listen(_handle, onError: (_) {});
   }
 
   void stop() {
@@ -143,6 +176,8 @@ class DiscoveryController extends Notifier<DiscoveryState> {
     _generation++;
     unawaited(_subscription?.cancel());
     _subscription = null;
+    unawaited(_bluetooth?.cancel());
+    _bluetooth = null;
     _recheck?.cancel();
     _patience?.cancel();
     _patience = null;
@@ -150,6 +185,7 @@ class DiscoveryController extends Notifier<DiscoveryState> {
     _services.clear();
     _reachable.clear();
     _probing.clear();
+    _unreachable.clear();
   }
 
   Future<List<String>> _addresses() async {
@@ -173,7 +209,8 @@ class DiscoveryController extends Notifier<DiscoveryState> {
         unawaited(_probe(record));
       case ServiceLost(:final name):
         _services.remove(name);
-        if (_reachable.remove(name) != null) _publish();
+        final wasShown = _unreachable.remove(name);
+        if (_reachable.remove(name) != null || wasShown) _publish();
     }
   }
 
@@ -211,8 +248,10 @@ class DiscoveryController extends Notifier<DiscoveryState> {
     if (generation != _generation) return;
     if (found == null ||
         listEquals(found.fingerprint, own.identity.fingerprint)) {
-      if (_reachable.remove(record.name) != null) _publish();
+      final isNew = found == null && _unreachable.add(record.name);
+      if (_reachable.remove(record.name) != null || isNew) _publish();
     } else {
+      _unreachable.remove(record.name);
       _reachable
         ..remove(record.name)
         ..[record.name] = found;
@@ -226,7 +265,22 @@ class DiscoveryController extends Notifier<DiscoveryState> {
       for (final reachable in _reachable.values)
         reachable.device.id: reachable.device,
     }.values.toList()..sort((a, b) => a.name.compareTo(b.name));
-    state = DiscoveryResults(devices: devices, searching: _patience != null);
+    final nearby = <(String, DevicePlatform), NearbyPeer>{};
+    for (final name in _unreachable) {
+      final record = _services[name];
+      final label = record?.label;
+      if (record == null || label == null) continue;
+      final platform = record.platform;
+      if (devices.any((d) => d.name == label && d.platform == platform)) {
+        continue;
+      }
+      nearby[(label, platform)] = NearbyPeer(name: label, platform: platform);
+    }
+    state = DiscoveryResults(
+      devices: devices,
+      searching: _patience != null,
+      nearby: nearby.values.toList(),
+    );
   }
 }
 

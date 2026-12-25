@@ -53,7 +53,10 @@ class _QrPanelState extends ConsumerState<QrPanel> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Sur le téléphone : Appareils, puis Scanner un QR Code.',
+            ready.wifi == null
+                ? 'Sur le téléphone : Appareils, puis Scanner un QR Code.'
+                : 'Sur le téléphone : Appareils, puis Scanner un QR Code. Il '
+                      'rejoindra le réseau ${ready.wifi!.ssid}.',
             textAlign: TextAlign.center,
             style: textTheme.bodyMedium?.copyWith(
               color: KatchiColors.nightMuted,

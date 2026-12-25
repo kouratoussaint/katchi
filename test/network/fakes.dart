@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:katchi/core/background.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/notifications.dart';
+import 'package:katchi/network/discovery/bluetooth_discovery.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
 import 'package:katchi/network/local_network.dart';
+import 'package:katchi/network/local_wifi.dart';
 import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/security/device_identity.dart';
 import 'package:katchi/security/secret_store.dart';
@@ -119,4 +122,92 @@ class FakeNotifications implements SystemNotifications {
       shown.add((kind, title));
   @override
   Future<void> dismiss(KatchiNotification kind) async {}
+}
+
+class FakeBackground implements TransferBackground {
+  final calls = <String>[];
+
+  @override
+  Future<void> begin(String title) async => calls.add(title);
+  @override
+  Future<void> progress(int percent, String text) async => calls.add(text);
+  @override
+  Future<void> end() async => calls.add('fin');
+}
+
+/// Point d'accès simulé. [onHost] et [onJoin] changent l'état du réseau.
+class FakeWifi implements LocalWifi {
+  FakeWifi({
+    this.hostable = false,
+    this.joinable = false,
+    this.failure,
+    this.onHost,
+    this.onJoin,
+  });
+
+  static const access = WifiAccess(
+    ssid: 'AndroidShare_4821',
+    passphrase: 'motdepasse 9',
+  );
+
+  final bool hostable;
+  final bool joinable;
+  WifiFailure? failure;
+  final void Function()? onHost;
+  final void Function()? onJoin;
+  final stopped = StreamController<void>.broadcast();
+  final joined = <WifiAccess>[];
+  bool hosting = false;
+
+  @override
+  Future<bool> canHost() async => hostable;
+  @override
+  Future<bool> canJoin() async => joinable;
+  @override
+  Stream<void> get hostingStopped => stopped.stream;
+  @override
+  Future<WifiAccess> host() async {
+    if (failure case final failure?) throw WifiException(failure);
+    hosting = true;
+    onHost?.call();
+    return access;
+  }
+
+  @override
+  Future<void> stopHosting() async => hosting = false;
+
+  @override
+  Future<void> join(WifiAccess access) async {
+    if (failure case final failure?) throw WifiException(failure);
+    joined.add(access);
+    onJoin?.call();
+  }
+}
+
+/// Fiches Bluetooth à portée, relues comme le ferait le vrai système.
+class FakeBluetooth implements BluetoothDiscovery {
+  FakeBluetooth({FakeLan? air, this.status = BluetoothStatus.ready})
+    : air = air ?? FakeLan();
+
+  final FakeLan air;
+  BluetoothStatus status;
+
+  @override
+  Future<BluetoothStatus> authorize() async => status;
+
+  @override
+  Future<ServiceHandle> advertise(ServiceRecord record) async {
+    final id = record.name.toLowerCase();
+    final read = decodeBluetoothRecord(id, encodeBluetoothRecord(record))!;
+    air.add(read);
+    return () async => air.remove(read.name);
+  }
+
+  @override
+  Stream<DiscoveryEvent> browse() async* {
+    for (final record in [...air.services.values]) {
+      yield ServiceFound(record);
+    }
+    yield* air._changes.stream;
+  }
 }

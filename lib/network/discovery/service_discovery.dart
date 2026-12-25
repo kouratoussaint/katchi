@@ -16,12 +16,16 @@ class ServiceRecord {
     required this.port,
     required this.platform,
     this.addresses = const [],
+    this.label,
   });
 
   final String name;
   final int port;
   final DevicePlatform platform;
   final List<String> addresses;
+
+  /// Nom à afficher, si [name] n'est qu'une clé.
+  final String? label;
 }
 
 sealed class DiscoveryEvent {

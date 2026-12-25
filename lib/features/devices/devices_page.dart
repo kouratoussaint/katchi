@@ -8,6 +8,7 @@ import '../../design_system/design_system.dart';
 import '../pairing/address_dialog.dart';
 import '../pairing/pairing_state.dart';
 import 'nearby_devices_section.dart';
+import 'unreachable_nearby.dart';
 
 class DevicesPage extends ConsumerWidget {
   const DevicesPage({super.key});
@@ -20,6 +21,7 @@ class DevicesPage extends ConsumerWidget {
       onBack: () => context.go(AppDestination.home.path),
       children: [
         NearbyDevicesSection(onPair: pairing.pairWithDevice),
+        const UnreachableNearby(),
         const SizedBox(height: 16),
         KatchiCard(
           padding: EdgeInsets.zero,
@@ -44,6 +46,13 @@ class DevicesPage extends ConsumerWidget {
                     await pairing.pairWithAddress(address, port);
                   }
                 },
+              ),
+              const Divider(height: 1, color: KatchiColors.border),
+              KatchiLinkTile(
+                icon: Icons.wifi_tethering_rounded,
+                title: 'Pas de Wi-Fi commun ?',
+                subtitle: 'Relier les deux appareils par un point d’accès',
+                onTap: () => context.go(AppRoutes.withoutWifi),
               ),
             ],
           ),

@@ -79,4 +79,4 @@ Le port d'écoute est propre à chaque appareil et ne change pas d'une ouverture
 - iOS : pas encore de sélection de dossier, et le système copie chaque fichier choisi avant de le donner à KATCHI.
 - Android 10 : un dossier vide n'est pas créé.
 - Les raccourcis (liens symboliques) d'un dossier ne sont pas envoyés.
-- Sur téléphone, le système peut couper un transfert si KATCHI reste en arrière-plan (Lot 06).
+- Sur iPhone, un transfert s'interrompt après environ 30 secondes en arrière-plan, puis reprend au retour. Voir [connectivité](../architecture/connectivite.md).

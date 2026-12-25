@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/core/device_name.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/features/devices/local_device.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
 import 'package:katchi/network/local_network.dart';
+import 'package:katchi/network/discovery/bluetooth_discovery.dart';
+import 'package:katchi/network/local_wifi.dart';
 import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/security/device_identity.dart';
 import 'package:katchi/security/handshake.dart';
@@ -138,5 +142,60 @@ void main() {
     final again = DeviceIdentity.deserialize(identity.serialize());
     expect(again.fingerprint, identity.fingerprint);
     expect('$identity', isNot(contains('KEY')));
+  });
+
+  test('QR Code avec point d’accès, et accès invalides', () {
+    QrPayload payload(String ssid, String passphrase) => QrPayload(
+      addresses: const ['192.168.49.1'],
+      port: 50000,
+      fingerprint: List.filled(32, 1),
+      secret: List.filled(16, 2),
+      wifi: WifiAccess(ssid: ssid, passphrase: passphrase),
+    );
+    final read = QrPayload.parse(
+      payload('Réseau & Co=1', 'p@ss+mot 100%').encode(),
+    );
+    expect(read.wifi!.ssid, 'Réseau & Co=1');
+    expect(read.wifi!.passphrase, 'p@ss+mot 100%');
+    for (final (ssid, passphrase) in [
+      ('', 'motdepasse'),
+      ('a' * 33, 'motdepasse'),
+      ('Réseau', 'court'),
+      ('Réseau', 'a' * 64),
+      ('Rés\neau', 'motdepasse'),
+    ]) {
+      expect(
+        () => QrPayload.parse(payload(ssid, passphrase).encode()),
+        throwsA(isA<PairingException>()),
+        reason: ssid,
+      );
+    }
+  });
+
+  test('fiche Bluetooth : courte, relue, et méfiante', () {
+    final record = ServiceRecord(
+      name: 'é' * 40,
+      port: 50000,
+      platform: DevicePlatform.ios,
+      addresses: [for (var i = 0; i < 12; i++) '192.168.100.${200 + i}'],
+    );
+    final bytes = encodeBluetoothRecord(record);
+    // Taille maximale d'une valeur Bluetooth.
+    expect(bytes.length, lessThanOrEqualTo(512));
+    final read = decodeBluetoothRecord('AA:BB', bytes)!;
+    expect(read.label, 'é' * 40);
+    expect(read.port, 50000);
+    expect(read.addresses, hasLength(8));
+    for (final bad in [
+      '',
+      'texte',
+      '[]',
+      '{"nom":3}',
+      '{"nom":"X","p":"ios","n":"5","a":"8.8.8.8"}',
+      '{"nom":"X","p":"autre","n":"5","a":"10.0.0.1"}',
+      '{"nom":" ","p":"ios","n":"5","a":"10.0.0.1"}',
+    ]) {
+      expect(decodeBluetoothRecord('x', utf8.encode(bad)), isNull, reason: bad);
+    }
   });
 }

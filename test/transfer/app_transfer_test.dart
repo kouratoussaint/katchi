@@ -15,9 +15,14 @@ import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/storage/local_store.dart';
 import 'package:katchi/features/devices/devices_state.dart';
 import 'package:katchi/features/pairing/pairing_state.dart';
+import 'package:katchi/features/receive/hotspot_state.dart';
 import 'package:katchi/features/receive/receive_state.dart';
 import 'package:katchi/features/send/send_state.dart';
+import 'package:katchi/features/settings/bluetooth_state.dart';
 import 'package:katchi/features/transfers/transfers_state.dart';
+import 'package:katchi/network/discovery/bluetooth_discovery.dart';
+import 'package:katchi/network/discovery/service_discovery.dart';
+import 'package:katchi/network/local_wifi.dart';
 import 'package:katchi/storage/outgoing_files.dart';
 import 'package:katchi/storage/received_files.dart';
 
@@ -41,6 +46,10 @@ void main() {
     FakeLan? network,
     MemoryStore? secrets,
     FakeNotifications? notifications,
+    FakeNetwork? addresses,
+    FakeWifi? wifi,
+    FakeBluetooth? bluetooth,
+    FakeBackground? background,
     bool visible = true,
   }) {
     final container = ProviderContainer(
@@ -51,11 +60,18 @@ void main() {
           ref.onDispose(store.close);
           return store;
         }),
+        localWifiProvider.overrideWithValue(wifi ?? FakeWifi()),
+        bluetoothDiscoveryProvider.overrideWithValue(
+          bluetooth ?? FakeBluetooth(),
+        ),
+        transferBackgroundProvider.overrideWithValue(
+          background ?? FakeBackground(),
+        ),
         notificationsProvider.overrideWithValue(
           notifications ?? FakeNotifications(),
         ),
         appVisibleProvider.overrideWithValue(() => visible),
-        localNetworkProvider.overrideWithValue(FakeNetwork()),
+        localNetworkProvider.overrideWithValue(addresses ?? FakeNetwork()),
         serviceDiscoveryProvider.overrideWithValue(
           FakeDiscovery(network ?? lan),
         ),
@@ -83,6 +99,8 @@ void main() {
       transferActionsProvider,
       trustedDevicesProvider,
       historyProvider,
+      hotspotStateProvider,
+      bluetoothStateProvider,
     ]) {
       container.listen(provider, (_, _) {});
     }
@@ -444,6 +462,190 @@ void main() {
       sendTo(phone, device);
       await until(() => last(phone)!.failure == TransferFailure.notPaired);
       expect(requests(mac), isEmpty);
+    });
+  });
+
+  group('Lot 06', () {
+    ReceiveReady ready(ProviderContainer app) =>
+        app.read(receiveStateProvider) as ReceiveReady;
+
+    test('le système suit le transfert, puis est libéré', () async {
+      final background = FakeBackground();
+      final phone = app('Téléphone', background: background);
+      final mac = app('Mac');
+      final device = await pair(phone, mac);
+      await choose(phone, 'a.txt', 5);
+      sendTo(phone, device);
+      await until(() => requests(mac).isNotEmpty);
+      receive(mac).accept!(requests(mac).single);
+      await until(() => last(phone) != null);
+      expect(background.calls.take(2), [
+        'Envoi vers Mac',
+        'En attente de l’accord',
+      ]);
+      expect(background.calls.last, 'fin');
+      expect(background.calls.where((c) => c == 'fin'), hasLength(1));
+    });
+
+    test(
+      'point d’accès : le QR Code suffit à rejoindre et à associer',
+      () async {
+        final hostNetwork = FakeNetwork(const ['10.1.2.3']);
+        final guestNetwork = FakeNetwork(const []);
+        final host = app(
+          'Téléphone',
+          addresses: hostNetwork,
+          wifi: FakeWifi(
+            hostable: true,
+            onHost: () => hostNetwork.current = const ['10.1.2.3', '127.0.0.1'],
+          ),
+        );
+        final wifi = FakeWifi(
+          joinable: true,
+          onJoin: () => guestNetwork.current = const ['127.0.0.1'],
+        );
+        final guest = app('Tablette', addresses: guestNetwork, wifi: wifi);
+        await host.read(hotspotControllerProvider.notifier).start();
+        // La nouvelle adresse passe devant, et le QR Code contient l'accès.
+        expect(ready(host).addresses, ['127.0.0.1', '10.1.2.3']);
+        expect(ready(host).wifi!.ssid, FakeWifi.access.ssid);
+
+        await guest
+            .read(pairingControllerProvider.notifier)
+            .pairWithQr(ready(host).qrData);
+        expect(wifi.joined.single.passphrase, FakeWifi.access.passphrase);
+        expect(guest.read(pairingStateProvider), isA<PairingSucceeded>());
+
+        // Arrêt par le système : l'accès disparaît du QR Code.
+        hostNetwork.current = const ['127.0.0.1'];
+        (host.read(localWifiProvider) as FakeWifi).stopped.add(null);
+        await until(
+          () =>
+              host.read(hotspotStateProvider) is HotspotOff &&
+              host.read(receiveStateProvider) is ReceiveReady,
+        );
+        expect(ready(host).wifi, isNull);
+      },
+    );
+
+    test(
+      'réseau refusé ou impossible : la marche à suivre, puis la suite',
+      () async {
+        final hostNetwork = FakeNetwork(const []);
+        final host = app(
+          'Téléphone',
+          addresses: hostNetwork,
+          wifi: FakeWifi(
+            hostable: true,
+            onHost: () => hostNetwork.current = const ['127.0.0.1'],
+          ),
+        );
+        await host.read(hotspotControllerProvider.notifier).start();
+        for (final wifi in [
+          FakeWifi(),
+          FakeWifi(joinable: true, failure: WifiFailure.refused),
+        ]) {
+          final network = FakeNetwork(const []);
+          final guest = app(
+            'Invité ${wifi.joinable}',
+            addresses: network,
+            wifi: wifi,
+          );
+          final pairing = guest.read(pairingControllerProvider.notifier);
+          host.read(receiveControllerProvider.notifier).renewQr();
+          await pairing.pairWithQr(ready(host).qrData);
+          final needed = guest.read(pairingStateProvider) as PairingNeedsWifi;
+          expect(needed.access.ssid, FakeWifi.access.ssid);
+          // La personne a rejoint le réseau elle-même.
+          network.current = const ['127.0.0.1'];
+          await pairing.pairWithQr(needed.qrData);
+          expect(guest.read(pairingStateProvider), isA<PairingSucceeded>());
+          host.read(pairingControllerProvider.notifier).close();
+        }
+      },
+    );
+
+    test('création refusée : raison affichée, réception inchangée', () async {
+      final host = app(
+        'Téléphone',
+        wifi: FakeWifi(hostable: true, failure: WifiFailure.permission),
+      );
+      await host.read(hotspotControllerProvider.notifier).start();
+      expect(
+        (host.read(hotspotStateProvider) as HotspotFailed).failure,
+        WifiFailure.permission,
+      );
+      expect(host.read(receiveStateProvider), isA<ReceiveInactive>());
+    });
+
+    test('Bluetooth : trouve un appareil que le Wi-Fi cache', () async {
+      final air = FakeLan();
+      final phone = app(
+        'Téléphone',
+        network: FakeLan(),
+        bluetooth: FakeBluetooth(air: air),
+      );
+      final mac = app(
+        'Mac',
+        network: FakeLan(),
+        bluetooth: FakeBluetooth(air: air),
+      );
+      await mac.read(receiveControllerProvider.notifier).start();
+      expect(air.services, isEmpty, reason: 'éteint par défaut');
+      for (final side in [phone, mac]) {
+        await side.read(bluetoothControllerProvider.notifier).setEnabled(true);
+      }
+      await until(() => air.services.isNotEmpty);
+      await phone.read(discoveryControllerProvider.notifier).start();
+      DiscoveryResults results() =>
+          phone.read(discoveryProvider) as DiscoveryResults;
+      await until(() => results().devices.isNotEmpty);
+      expect(results().devices.single.name, 'Mac');
+      expect(results().nearby, isEmpty);
+
+      // Annoncé mais muet : proche, jamais présenté comme disponible.
+      air.add(
+        decodeBluetoothRecord(
+          'xx',
+          encodeBluetoothRecord(
+            const ServiceRecord(
+              name: 'PC du bureau',
+              port: 9,
+              platform: DevicePlatform.windows,
+              addresses: ['127.0.0.1'],
+            ),
+          ),
+        )!,
+      );
+      await until(() => results().nearby.isNotEmpty);
+      expect(results().nearby.single.name, 'PC du bureau');
+      expect(results().devices, hasLength(1));
+
+      await mac.read(receiveControllerProvider.notifier).stop();
+      expect(air.services.values.map((r) => r.label), ['PC du bureau']);
+    });
+
+    test('Bluetooth refusé reste éteint ; éteint, il attend', () async {
+      final radio = FakeBluetooth(status: BluetoothStatus.denied);
+      final keys = MemoryStore();
+      final phone = app('Téléphone', bluetooth: radio, secrets: keys);
+      final controller = phone.read(bluetoothControllerProvider.notifier);
+      await controller.setEnabled(true);
+      expect(phone.read(bluetoothStateProvider).enabled, isFalse);
+      expect(
+        phone.read(bluetoothStateProvider).problem,
+        BluetoothStatus.denied,
+      );
+      radio.status = BluetoothStatus.off;
+      await controller.setEnabled(true);
+      expect(phone.read(bluetoothStateProvider).enabled, isTrue);
+      expect(await controller.isUsable(), isFalse);
+      radio.status = BluetoothStatus.ready;
+      expect(await controller.isUsable(), isTrue);
+      phone.dispose();
+      final again = app('Téléphone', bluetooth: radio, secrets: keys);
+      await again.read(localStoreProvider.future);
+      expect(again.read(bluetoothStateProvider).enabled, isTrue);
     });
   });
 }

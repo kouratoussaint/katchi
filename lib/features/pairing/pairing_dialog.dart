@@ -125,6 +125,29 @@ class _PairingDialog extends ConsumerWidget {
                     ],
                   ),
                 ),
+                PairingNeedsWifi(:final access, :final qrData) => EmptyState(
+                  icon: Icons.wifi_find_rounded,
+                  title: 'Rejoignez d’abord ce Wi-Fi',
+                  message:
+                      'Dans les réglages Wi-Fi de cet appareil, choisissez '
+                      '«\u00A0${access.ssid}\u00A0», mot de passe '
+                      '${access.passphrase}. Revenez ensuite ici.',
+                  action: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FilledButton(
+                        onPressed: () => controller.pairWithQr(qrData),
+                        child: const Text('C’est fait, continuer'),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: controller.close,
+                        child: const Text('Annuler'),
+                      ),
+                    ],
+                  ),
+                ),
                 PairingFailed(:final failure) => EmptyState(
                   icon: Icons.gpp_maybe_outlined,
                   tone: StateTone.danger,

@@ -6,13 +6,16 @@ import 'package:path_provider/path_provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../network/discovery/service_discovery.dart';
+import '../network/discovery/bluetooth_discovery.dart';
 import '../network/local_network.dart';
+import '../network/local_wifi.dart';
 import '../network/pairing/pairing_client.dart';
 import '../security/secret_store.dart';
 import '../storage/local_store.dart';
 import '../storage/outgoing_files.dart';
 import '../storage/received_files.dart';
 import '../storage/system_storage.dart';
+import 'background.dart';
 import 'device_name.dart';
 import 'models/device.dart';
 import 'notifications.dart';
@@ -94,4 +97,14 @@ final appVisibleProvider = Provider<bool Function()>(
     final state = WidgetsBinding.instance.lifecycleState;
     return state == null || state == AppLifecycleState.resumed;
   },
+);
+
+final transferBackgroundProvider = Provider<TransferBackground>(
+  (ref) => const SystemTransferBackground(),
+);
+
+final localWifiProvider = Provider<LocalWifi>((ref) => SystemLocalWifi());
+
+final bluetoothDiscoveryProvider = Provider<BluetoothDiscovery>(
+  (ref) => const SystemBluetoothDiscovery(),
 );

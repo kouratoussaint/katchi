@@ -7,6 +7,7 @@ import '../../core/models/device.dart';
 import '../../security/device_identity.dart';
 import '../../security/handshake.dart';
 import '../local_network.dart';
+import '../local_wifi.dart';
 import '../transport/message_channel.dart';
 import 'pairing_exchange.dart';
 import 'pairing_models.dart';
@@ -78,7 +79,8 @@ class PairingServer {
 
   void renewInvitation() => invitation = PairingInvitation(now: _now());
 
-  QrPayload qrPayload(List<String> addresses) => QrPayload(
+  QrPayload qrPayload(List<String> addresses, {WifiAccess? wifi}) => QrPayload(
+    wifi: wifi,
     addresses: addresses,
     port: port,
     fingerprint: _local.identity.fingerprint,

@@ -6,6 +6,7 @@ import '../design_system/design_system.dart';
 import '../features/pairing/pairing_dialog.dart';
 import '../features/transfers/transfers_state.dart';
 import 'destinations.dart';
+import 'exit_guard.dart';
 import 'transfer_host.dart';
 
 /// Cadre commun : barre inférieure sur mobile, barre latérale au format large.
@@ -31,22 +32,24 @@ class AppShell extends StatelessWidget {
       },
       child: PairingHost(
         child: TransferHost(
-          child: context.isWide
-              ? Scaffold(
-                  body: Row(
-                    children: [
-                      _Sidebar(current: current, onOpen: _open),
-                      Expanded(child: shell),
-                    ],
+          child: ExitGuard(
+            child: context.isWide
+                ? Scaffold(
+                    body: Row(
+                      children: [
+                        _Sidebar(current: current, onOpen: _open),
+                        Expanded(child: shell),
+                      ],
+                    ),
+                  )
+                : Scaffold(
+                    body: shell,
+                    bottomNavigationBar: _BottomBar(
+                      current: current,
+                      onOpen: _open,
+                    ),
                   ),
-                )
-              : Scaffold(
-                  body: shell,
-                  bottomNavigationBar: _BottomBar(
-                    current: current,
-                    onOpen: _open,
-                  ),
-                ),
+          ),
         ),
       ),
     );

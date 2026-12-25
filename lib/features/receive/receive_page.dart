@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/destinations.dart';
 import '../../app/router.dart';
 import '../../design_system/design_system.dart';
+import 'hotspot_state.dart';
 import 'qr_panel.dart';
 import '../transfers/transfers_state.dart';
 import 'receive_state.dart';
@@ -113,6 +114,28 @@ class ReceivePage extends ConsumerWidget {
         onTap: () => context.go(AppRoutes.incomingRequests),
       ),
     );
+    final hotspot = ref.watch(hotspotStateProvider);
+    final links = Column(
+      children: [
+        inbox,
+        const SizedBox(height: 16),
+        KatchiCard(
+          padding: EdgeInsets.zero,
+          child: KatchiLinkTile(
+            icon: Icons.wifi_tethering_rounded,
+            title: switch (hotspot) {
+              HotspotOn() => 'Point d’accès actif',
+              _ => 'Pas de Wi-Fi commun ?',
+            },
+            subtitle: switch (hotspot) {
+              HotspotOn(:final access) => 'Réseau ${access.ssid}',
+              _ => 'Relier les deux appareils par un point d’accès',
+            },
+            onTap: () => context.go(AppRoutes.withoutWifi),
+          ),
+        ),
+      ],
+    );
     const gap = SizedBox(height: 16);
     return KatchiPage(
       title: 'Recevoir des fichiers',
@@ -121,12 +144,12 @@ class ReceivePage extends ConsumerWidget {
         if (state is! ReceiveReady) ...[
           status,
           gap,
-          inbox,
+          links,
         ] else if (context.isWide)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Column(children: [status, gap, inbox])),
+              Expanded(child: Column(children: [status, gap, links])),
               const SizedBox(width: 24),
               Expanded(
                 child: QrPanel(ready: state, onRenew: actions?.renewQr),
@@ -138,7 +161,7 @@ class ReceivePage extends ConsumerWidget {
           gap,
           QrPanel(ready: state, onRenew: actions?.renewQr),
           gap,
-          inbox,
+          links,
         ],
       ],
     );

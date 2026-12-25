@@ -6,6 +6,7 @@ import '../../core/models/device.dart';
 import '../../security/device_identity.dart';
 import '../../security/handshake.dart';
 import '../local_network.dart';
+import '../local_wifi.dart';
 
 /// Ce que cet appareil annonce de lui-même.
 class LocalDevice {
@@ -123,12 +124,16 @@ class QrPayload {
     required this.port,
     required this.fingerprint,
     required this.secret,
+    this.wifi,
   });
 
   final List<String> addresses;
   final int port;
   final List<int> fingerprint;
   final List<int> secret;
+
+  /// Point d'accès créé par l'appareil qui reçoit, à rejoindre d'abord.
+  final WifiAccess? wifi;
 
   String encode() => Uri(
     scheme: 'katchi',
@@ -139,6 +144,7 @@ class QrPayload {
       'p': '$port',
       'f': base64Url.encode(fingerprint),
       's': base64Url.encode(secret),
+      if (wifi case final wifi?) ...{'w': wifi.ssid, 'k': wifi.passphrase},
     },
   ).toString();
 
@@ -158,13 +164,21 @@ class QrPayload {
         port: int.parse(query['p']!),
         fingerprint: base64Url.decode(query['f']!),
         secret: base64Url.decode(query['s']!),
+        wifi: switch ((query['w'], query['k'])) {
+          (final ssid?, final passphrase?) => WifiAccess(
+            ssid: ssid,
+            passphrase: passphrase,
+          ),
+          _ => null,
+        },
       );
       final valid =
           payload.addresses.length <= 8 &&
           payload.addresses.every(isLocalAddress) &&
           isValidPort(payload.port) &&
           payload.fingerprint.length == 32 &&
-          payload.secret.length == 16;
+          payload.secret.length == 16 &&
+          (payload.wifi?.isValid ?? true);
       if (!valid) throw invalid;
       return payload;
     } on PairingException {

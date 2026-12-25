@@ -6,10 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/transfer.dart';
 import '../../core/services.dart';
 import '../../network/discovery/service_discovery.dart';
+import '../../network/local_wifi.dart';
 import '../../network/pairing/pairing_server.dart';
 import '../devices/local_device.dart';
 import '../pairing/pairing_state.dart';
+import '../settings/bluetooth_state.dart';
 import '../transfers/transfers_state.dart';
+import 'hotspot_state.dart';
 
 sealed class ReceiveState {
   const ReceiveState();
@@ -50,6 +53,7 @@ class ReceiveReady extends ReceiveState {
     required this.addresses,
     required this.port,
     required this.announcement,
+    this.wifi,
   });
 
   final String deviceName;
@@ -59,6 +63,9 @@ class ReceiveReady extends ReceiveState {
   final int port;
 
   final Announcement announcement;
+
+  /// Point d'accès créé ici, contenu dans le QR Code.
+  final WifiAccess? wifi;
 }
 
 class ReceiveActions {
@@ -82,6 +89,7 @@ class ReceiveActions {
 class ReceiveController extends Notifier<ReceiveState> {
   PairingServer? _server;
   ServiceHandle? _stopAdvertising;
+  ServiceHandle? _stopBluetooth;
   Timer? _watch;
   int _generation = 0;
 
@@ -100,7 +108,14 @@ class ReceiveController extends Notifier<ReceiveState> {
     state = const ReceiveStarting();
     PairingServer? server;
     try {
-      final addresses = await ref.read(localNetworkProvider).addresses();
+      final hotspot = switch (ref.read(hotspotControllerProvider)) {
+        final HotspotOn on => on,
+        _ => null,
+      };
+      final found = await ref.read(localNetworkProvider).addresses();
+      // Celui qui rejoint le point d'accès doit essayer cette adresse d'abord.
+      final own = hotspot?.addresses.where(found.contains) ?? const [];
+      final addresses = {...own, ...found}.toList();
       if (generation != _generation) return;
       if (addresses.isEmpty) {
         state = const ReceiveNoNetwork();
@@ -128,23 +143,22 @@ class ReceiveController extends Notifier<ReceiveState> {
       server.renewInvitation();
       state = ReceiveReady(
         deviceName: local.name,
-        qrData: server.qrPayload(addresses).encode(),
+        qrData: server.qrPayload(addresses, wifi: hotspot?.access).encode(),
+        wifi: hotspot?.access,
         qrExpiresAt: server.invitation.expiresAt,
         addresses: addresses,
         port: server.port,
         announcement: Announcement.pending,
       );
-      // Sans attendre : le système peut poser une question à l'utilisateur.
-      unawaited(
-        _announce(
-          ServiceRecord(
-            name: local.name,
-            port: server.port,
-            platform: local.platform,
-            addresses: addresses,
-          ),
-        ),
+      final record = ServiceRecord(
+        name: local.name,
+        port: server.port,
+        platform: local.platform,
+        addresses: addresses,
       );
+      // Sans attendre : le système peut poser une question à l'utilisateur.
+      unawaited(_announce(record));
+      unawaited(_announceByBluetooth(record));
       _watch = Timer.periodic(
         const Duration(seconds: 10),
         (_) => _followNetwork(addresses),
@@ -173,6 +187,23 @@ class ReceiveController extends Notifier<ReceiveState> {
     _publish(announcement: result);
   }
 
+  Future<void> _announceByBluetooth(ServiceRecord record) async {
+    final generation = _generation;
+    if (!await ref.read(bluetoothControllerProvider.notifier).isUsable()) {
+      return;
+    }
+    if (generation != _generation) return;
+    try {
+      final handle = await ref
+          .read(bluetoothDiscoveryProvider)
+          .advertise(record);
+      if (generation != _generation) return await handle();
+      _stopBluetooth = handle;
+    } on Object {
+      // Complément seulement : le réseau et le QR Code suffisent.
+    }
+  }
+
   Future<void> stop() async {
     // Prévenir l'expéditeur : sinon il attendrait une reprise.
     await ref.read(transferControllerProvider.notifier).endReception();
@@ -189,7 +220,8 @@ class ReceiveController extends Notifier<ReceiveState> {
     if (renew) server.renewInvitation();
     state = ReceiveReady(
       deviceName: current.deviceName,
-      qrData: server.qrPayload(current.addresses).encode(),
+      qrData: server.qrPayload(current.addresses, wifi: current.wifi).encode(),
+      wifi: current.wifi,
       qrExpiresAt: server.invitation.expiresAt,
       addresses: current.addresses,
       port: current.port,
@@ -221,13 +253,15 @@ class ReceiveController extends Notifier<ReceiveState> {
     _watch?.cancel();
     _watch = null;
     final server = _server;
-    final stopAdvertising = _stopAdvertising;
+    final stops = [_stopAdvertising, _stopBluetooth];
     _server = null;
-    _stopAdvertising = null;
-    try {
-      await stopAdvertising?.call();
-    } on Object {
-      // L'annonce disparaîtra d'elle-même.
+    _stopAdvertising = _stopBluetooth = null;
+    for (final stop in stops) {
+      try {
+        await stop?.call();
+      } on Object {
+        // L'annonce disparaîtra d'elle-même.
+      }
     }
     await server?.close();
   }

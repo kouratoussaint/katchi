@@ -1,5 +1,14 @@
 # Livraisons et état des plateformes
 
+## 0.5.0 : Lot 06, en validation
+
+- Point d'accès créé par un téléphone Android, et rejoint par QR Code depuis un autre.
+- Guide « Sans Wi-Fi commun » pour chaque système.
+- Recherche par Bluetooth, facultative.
+- Sur Android, un transfert continue écran éteint ou dans une autre application.
+- Confirmation avant de quitter pendant un transfert, sur ordinateur.
+- Compatible avec la 0.4.0.
+
 ## 0.4.0 : Lot 05, en validation
 
 - Pause et reprise depuis les deux appareils.

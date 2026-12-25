@@ -12,7 +12,36 @@ import UserNotifications
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  private var task = UIBackgroundTaskIdentifier.invalid
+
+  /// iOS accorde quelques dizaines de secondes en arriere-plan, pas plus. Un
+  /// transfert plus long s'interrompt, puis reprend au retour dans KATCHI.
+  private func registerBackground(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "katchi/background", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "begin":
+        self?.endTask()
+        self?.task = UIApplication.shared.beginBackgroundTask(withName: "Transfert") {
+          self?.endTask()
+        }
+      case "end":
+        self?.endTask()
+      default:
+        break
+      }
+      result(nil)
+    }
+  }
+
+  private func endTask() {
+    guard task != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(task)
+    task = .invalid
+  }
+
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    registerBackground(engineBridge.applicationRegistrar.messenger())
   }
 }

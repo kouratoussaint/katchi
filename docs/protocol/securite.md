@@ -22,6 +22,7 @@ Hors de portée : un appareil déjà piraté, ou une personne qui tient en main 
 - Service mDNS `_katchi._tcp`, annoncé seulement quand la réception est activée et l'application ouverte.
 - L'annonce contient la version du protocole, le nom, le type d'appareil, ses adresses locales et son port. Pas d'empreinte : elle permettrait de suivre un appareil d'un réseau à l'autre.
 - Un appareil n'est affiché « Disponible » qu'après une connexion TLS réussie, jamais sur la seule foi de l'annonce.
+- Bluetooth, si la personne l'active : mêmes informations que l'annonce mDNS, avec la même méfiance.
 - Si le réseau filtre mDNS : QR Code, ou saisie de l'adresse et du port.
 
 ## 3. Connexion chiffrée
@@ -36,7 +37,7 @@ Cette signature remplace le certificat client de TLS : la pile TLS de Dart rejet
 
 ### Par QR Code
 
-L'appareil qui reçoit affiche un QR Code contenant : version, adresses et port locaux, empreinte de son certificat, secret aléatoire de 128 bits. L'autre le scanne, vérifie l'empreinte et prouve qu'il connaît le secret.
+L'appareil qui reçoit affiche un QR Code contenant : version, adresses et port locaux, empreinte de son certificat, secret aléatoire de 128 bits. S'il a créé un point d'accès, le QR Code en contient aussi le nom et le mot de passe. L'autre le scanne, vérifie l'empreinte et prouve qu'il connaît le secret.
 
 Le QR Code expire après 2 minutes, ne sert qu'une fois, et devient invalide après 5 essais faux.
 
@@ -82,6 +83,8 @@ Compilés sur les quatre cibles.
 |---|---|---|
 | Android | `INTERNET` (nom technique, même pour le réseau local), caméra | Caméra : au moment de scanner |
 | Android, dès que l'application vise la version 17 (SDK 37) | `ACCESS_LOCAL_NETWORK` | Activation de la réception ou recherche |
+| Android | Appareils Wi-Fi à proximité (position avant Android 13) | Création d'un point d'accès |
+| Android, iOS, macOS | Bluetooth | Activation dans Réglages |
 | iOS | Réseau local, service `_katchi._tcp` déclaré, caméra | Première recherche, scan |
 | macOS 15 et plus | Réseau local ; droits réseau client et serveur | Première recherche |
 | Windows | Pare-feu Windows | Première réception |

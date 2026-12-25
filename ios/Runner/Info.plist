@@ -8,6 +8,8 @@
 	<array>
 		<string>_katchi._tcp</string>
 	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Le Bluetooth aide à trouver les appareils proches. Aucun fichier ne passe par lui.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>KATCHI cherche les appareils proches sur votre réseau local. Rien ne passe par Internet.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

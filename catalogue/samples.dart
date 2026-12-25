@@ -14,7 +14,11 @@ import 'package:katchi/features/devices/local_device.dart';
 import 'package:katchi/features/devices/devices_state.dart';
 import 'package:katchi/features/devices/trusted_state.dart';
 import 'package:katchi/features/history/history_state.dart';
+import 'package:katchi/features/receive/hotspot_state.dart';
 import 'package:katchi/features/receive/receive_state.dart';
+import 'package:katchi/features/settings/bluetooth_state.dart';
+import 'package:katchi/network/discovery/bluetooth_discovery.dart';
+import 'package:katchi/network/local_wifi.dart';
 import 'package:katchi/features/send/send_state.dart';
 import 'package:katchi/features/transfers/transfers_page.dart';
 import 'package:katchi/features/transfers/transfers_state.dart';
@@ -180,20 +184,38 @@ Scenario _result(String id, String title, TransferRecord record) =>
 
 const _found = DiscoveryResults(devices: [_pc, _iphone], searching: false);
 
-ReceiveReady _ready([Announcement announcement = Announcement.active]) =>
-    ReceiveReady(
-      deviceName: 'Téléphone d’Awa',
-      qrData: QrPayload(
-        addresses: const ['192.168.1.20'],
-        port: 51820,
-        fingerprint: List.filled(32, 7),
-        secret: List.filled(16, 9),
-      ).encode(),
-      qrExpiresAt: DateTime(2026, 12, 24, 15, 1, 45),
-      addresses: const ['192.168.1.20'],
-      port: 51820,
-      announcement: announcement,
-    );
+const _wifi = WifiAccess(
+  ssid: 'AndroidShare_4821',
+  passphrase: 'k7mq2xw9rtb4d',
+);
+const _hotspotOn = HotspotOn(access: _wifi, addresses: ['192.168.49.1']);
+
+Scenario _hotspot(String id, String title, HotspotState state) =>
+    Scenario(id, title, '/recevoir/sans-wifi', [
+      hotspotActionsProvider.overrideWithValue(
+        const HotspotActions(start: _none, stop: _none),
+      ),
+      hotspotStateProvider.overrideWithValue(state),
+    ]);
+
+ReceiveReady _ready([
+  Announcement announcement = Announcement.active,
+  WifiAccess? wifi,
+]) => ReceiveReady(
+  wifi: wifi,
+  deviceName: 'Téléphone d’Awa',
+  qrData: QrPayload(
+    addresses: const ['192.168.1.20'],
+    port: 51820,
+    fingerprint: List.filled(32, 7),
+    secret: List.filled(16, 9),
+    wifi: wifi,
+  ).encode(),
+  qrExpiresAt: DateTime(2026, 12, 24, 15, 1, 45),
+  addresses: const ['192.168.1.20'],
+  port: 51820,
+  announcement: announcement,
+);
 
 Scenario _pairing(String id, String title, PairingState state) =>
     Scenario(id, title, '/appareils', [
@@ -256,6 +278,11 @@ final scenarios = [
     const PairingSucceeded(_pc, trusted: true),
   ),
   _pairing(
+    'assoc-wifi',
+    'Association, Wi-Fi à rejoindre',
+    const PairingNeedsWifi(access: _wifi, qrData: ''),
+  ),
+  _pairing(
     'assoc-echec',
     'Association impossible',
     const PairingFailed(PairingFailure.refused),
@@ -269,6 +296,17 @@ final scenarios = [
     'aucun-appareil',
     'Appareils, aucun résultat',
     const DiscoveryResults(devices: [], searching: false),
+  ),
+  _discovery(
+    'proches-autre-reseau',
+    'Appareils, proches sur un autre réseau',
+    const DiscoveryResults(
+      devices: [_pc],
+      searching: false,
+      nearby: [
+        NearbyPeer(name: 'Galaxy A54 de Ama', platform: DevicePlatform.android),
+      ],
+    ),
   ),
   _discovery(
     'autorisation',
@@ -311,6 +349,28 @@ final scenarios = [
     'Recevoir, aucun réseau',
     const ReceiveNoNetwork(),
   ),
+  _hotspot('sans-wifi', 'Sans Wi-Fi commun', const HotspotOff()),
+  _hotspot(
+    'point-creation',
+    'Point d’accès, création',
+    const HotspotStarting(),
+  ),
+  _hotspot('point-actif', 'Point d’accès actif', _hotspotOn),
+  _hotspot(
+    'point-echec',
+    'Point d’accès, autorisation refusée',
+    const HotspotFailed(WifiFailure.permission),
+  ),
+  Scenario(
+    'sans-wifi-guide',
+    'Sans Wi-Fi commun, guide',
+    '/recevoir/sans-wifi',
+    [hotspotActionsProvider.overrideWithValue(null)],
+  ),
+  Scenario('reception-point', 'Recevoir, point d’accès actif', '/recevoir', [
+    receiveStateProvider.overrideWithValue(_ready(Announcement.active, _wifi)),
+    hotspotStateProvider.overrideWithValue(_hotspotOn),
+  ]),
   Scenario('demande', 'Demande entrante', '/recevoir/demandes', [
     incomingRequestsProvider.overrideWithValue([
       IncomingRequest(id: 'r1', sender: _android, items: _files),
@@ -349,6 +409,20 @@ final scenarios = [
   ),
   _result('annule', 'Transfert annulé', _record(TransferOutcome.cancelled)),
   _result('refuse', 'Demande refusée', _record(TransferOutcome.refused)),
+  for (final problem in [null, BluetoothStatus.denied])
+    Scenario(
+      problem == null ? 'reglages-bluetooth' : 'reglages-bluetooth-refuse',
+      problem == null
+          ? 'Réglages, Bluetooth actif'
+          : 'Réglages, Bluetooth refusé',
+      '/reglages',
+      [
+        setBluetoothProvider.overrideWithValue(_ignore),
+        bluetoothStateProvider.overrideWithValue(
+          BluetoothState(enabled: problem == null, problem: problem),
+        ),
+      ],
+    ),
   Scenario('historique', 'Historique', '/transferts', [
     initialTransfersTabProvider.overrideWithValue(TransfersTab.history),
     clearHistoryProvider.overrideWithValue(_none),

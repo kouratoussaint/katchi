@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/device.dart';
 import '../../core/services.dart';
+import '../../network/local_wifi.dart';
 import '../../network/pairing/pairing_models.dart';
 import '../../storage/local_store.dart';
 import '../devices/devices_state.dart';
@@ -44,6 +45,17 @@ class PairingSucceeded extends PairingState {
 
   /// Vrai si l'appareil est déjà de confiance : il n'y a rien à demander.
   final bool trusted;
+}
+
+/// Cet appareil doit d'abord rejoindre le point d'accès de l'autre, et le
+/// système n'a pas permis à KATCHI de le faire.
+class PairingNeedsWifi extends PairingState {
+  const PairingNeedsWifi({required this.access, required this.qrData});
+
+  final WifiAccess access;
+
+  /// À relire une fois le réseau rejoint.
+  final String qrData;
 }
 
 class PairingFailed extends PairingState {
@@ -92,6 +104,12 @@ final pairedIdsProvider = Provider<Set<String>>(
   (ref) => ref.watch(pairedDevicesProvider).keys.toSet(),
 );
 
+class _WifiNeeded implements Exception {
+  const _WifiNeeded(this.state);
+
+  final PairingNeedsWifi state;
+}
+
 /// Déroulé d'une association, qu'elle vienne d'ici ou de l'autre appareil.
 class PairingController extends Notifier<PairingState> {
   PendingComparison? _pending;
@@ -104,10 +122,42 @@ class PairingController extends Notifier<PairingState> {
   @override
   PairingState build() => const PairingIdle();
 
-  Future<void> pairWithQr(String text) => _run((local) {
+  Future<void> pairWithQr(String text) => _run((local) async {
     final payload = QrPayload.parse(text);
-    return ref.read(pairingClientProvider).pairWithQr(local, payload);
+    final client = ref.read(pairingClientProvider);
+    final access = payload.wifi;
+    if (access == null) return client.pairWithQr(local, payload);
+    // Déjà sur ce réseau, ou un autre réseau commun : rien à rejoindre.
+    if (await _sharesNetworkWith(payload.addresses)) {
+      try {
+        return await client.pairWithQr(local, payload);
+      } on PairingException catch (error) {
+        if (error.failure != PairingFailure.unreachable) rethrow;
+      }
+    }
+    final wifi = ref.read(localWifiProvider);
+    try {
+      if (!await wifi.canJoin()) {
+        throw const WifiException(WifiFailure.unsupported);
+      }
+      await wifi.join(access);
+    } on WifiException {
+      throw _WifiNeeded(PairingNeedsWifi(access: access, qrData: text));
+    }
+    return client.pairWithQr(local, payload);
   });
+
+  /// Mêmes trois premiers nombres : un indice, vérifié par la connexion.
+  Future<bool> _sharesNetworkWith(List<String> addresses) async {
+    String prefix(String address) =>
+        address.substring(0, address.lastIndexOf('.'));
+    final own = await ref.read(localNetworkProvider).addresses();
+    return own
+        .map(prefix)
+        .toSet()
+        .intersection(addresses.map(prefix).toSet())
+        .isNotEmpty;
+  }
 
   Future<void> pairWithDevice(Device device) => _run((local) {
     final reachable = ref
@@ -144,6 +194,8 @@ class PairingController extends Notifier<PairingState> {
       ref.read(discoveryControllerProvider.notifier).remember(paired);
       final result = _paired(paired);
       if (attempt == _attempt) _finish(result);
+    } on _WifiNeeded catch (needed) {
+      if (attempt == _attempt) _finish(needed.state);
     } on PairingException catch (error) {
       if (attempt == _attempt) _finish(PairingFailed(error.failure));
     } on Object {

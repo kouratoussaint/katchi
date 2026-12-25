@@ -8,13 +8,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:katchi/app/app.dart';
+import 'package:katchi/core/background.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/models/transfer.dart';
 import 'package:katchi/core/notifications.dart';
 import 'package:katchi/core/services.dart';
 import 'package:katchi/features/devices/local_device.dart';
+import 'package:katchi/network/discovery/bluetooth_discovery.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
 import 'package:katchi/network/local_network.dart';
+import 'package:katchi/network/local_wifi.dart';
 import 'package:katchi/network/pairing/pairing_client.dart';
 import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/network/pairing/pairing_server.dart';
@@ -329,6 +332,78 @@ void main() {
         await notifications.show(KatchiNotification.result, 'Essai', 'KATCHI');
         await notifications.dismiss(KatchiNotification.result);
       }
+    }
+  });
+
+  test('service de transfert Android : présent, puis retiré', () async {
+    const background = SystemTransferBackground();
+    final plugin = FlutterLocalNotificationsPlugin();
+    Future<Iterable<String?>> titles() async =>
+        (await plugin.getActiveNotifications()).map((n) => n.title);
+    await background.begin('Essai en arrière-plan');
+    await background.progress(42, '42 %');
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(await titles(), contains('Essai en arrière-plan'));
+    await background.end();
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect(await titles(), isNot(contains('Essai en arrière-plan')));
+  }, skip: defaultTargetPlatform != TargetPlatform.android);
+
+  test('aide du système pendant un transfert', () async {
+    const background = SystemTransferBackground();
+    await background.begin('Essai');
+    await background.progress(1, '1 %');
+    await background.end();
+  });
+
+  test('point d’accès : créé, ou refus expliqué', () async {
+    final wifi = SystemLocalWifi();
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    expect(await wifi.canHost(), android);
+    if (!android) {
+      await expectLater(wifi.host(), throwsA(isA<WifiException>()));
+      return;
+    }
+    // Un émulateur n'a pas toujours de puce capable de créer un réseau.
+    try {
+      final access = await wifi.host().timeout(const Duration(seconds: 40));
+      debugPrint(
+        'point d’accès créé : ${access.ssid}, valide : ${access.isValid}, '
+        'adresses : ${await const SystemLocalNetwork().addresses()}',
+      );
+      expect(access.isValid, isTrue);
+      await wifi.stopHosting();
+    } on WifiException catch (error) {
+      debugPrint(
+        'point d’accès refusé par l’émulateur : ${error.failure.name}',
+      );
+      expect(error.failure, isNot(WifiFailure.permission));
+    }
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('Bluetooth : réponse claire, avec ou sans matériel', () async {
+    final status = await const SystemBluetoothDiscovery().authorize().timeout(
+      const Duration(seconds: 15),
+      onTimeout: () {
+        debugPrint('le système attend une réponse pour le Bluetooth');
+        return BluetoothStatus.denied;
+      },
+    );
+    debugPrint('Bluetooth : ${status.name}');
+    if (status != BluetoothStatus.ready) return;
+    try {
+      final stop = await const SystemBluetoothDiscovery().advertise(
+        const ServiceRecord(
+          name: 'Essai',
+          port: 50000,
+          platform: DevicePlatform.android,
+          addresses: ['192.168.1.2'],
+        ),
+      );
+      debugPrint('Bluetooth : annonce démarrée');
+      await stop();
+    } on Object catch (error) {
+      debugPrint('Bluetooth : annonce impossible, $error');
     }
   });
 

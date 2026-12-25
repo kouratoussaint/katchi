@@ -63,6 +63,14 @@ class LocalStore {
         COMMIT;
       ''');
     }
+    if (_db.userVersion < 2) {
+      _db.execute('''
+        BEGIN;
+        CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        PRAGMA user_version = 2;
+        COMMIT;
+      ''');
+    }
   }
 
   /// Du plus récent au plus ancien.
@@ -156,6 +164,18 @@ class LocalStore {
 
   void forget(String id) =>
       _db.execute('DELETE FROM trusted WHERE id = ?', [id]);
+
+  String? setting(String key) =>
+      _db.select('SELECT value FROM settings WHERE key = ?', [
+            key,
+          ]).firstOrNull?['value']
+          as String?;
+
+  void saveSetting(String key, String value) => _db.execute(
+    'INSERT INTO settings (key, value) VALUES (?, ?) '
+    'ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+    [key, value],
+  );
 
   void close() => _db.close();
 }

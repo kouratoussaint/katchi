@@ -264,6 +264,11 @@ class TransferController extends Notifier<TransfersState> {
     }
   }
 
+  Future<void> cancelAndWait() async {
+    _task?.cancel();
+    await _free.future.timeout(const Duration(seconds: 5), onTimeout: () {});
+  }
+
   /// Refuse la demande ou arrête la réception en cours, et laisse le temps de
   /// prévenir l'expéditeur.
   Future<void> endReception() async {
@@ -313,8 +318,30 @@ class TransferController extends Notifier<TransfersState> {
   }) async {
     final clock = Stopwatch();
     var speed = SpeedMeter();
+    final background = ref.read(transferBackgroundProvider);
+    final title = direction == TransferDirection.send
+        ? 'Envoi vers ${peer.name}'
+        : 'Réception depuis ${peer.name}';
+    int? shown;
     void show(TransferUpdate update) {
       if (!ref.mounted) return;
+      final percent = totalBytes == 0
+          ? 0
+          : update.transferredBytes * 100 ~/ totalBytes;
+      // Une fois par centième et par changement d'état, pas à chaque mesure.
+      final step = update.status.index * 1000 + percent;
+      if (step != shown) {
+        shown = step;
+        unawaited(
+          background.progress(percent, switch (update.status) {
+            TransferStatus.waitingForApproval => 'En attente de l’accord',
+            TransferStatus.running => '$percent %',
+            TransferStatus.paused => 'En pause, $percent %',
+            TransferStatus.interrupted => 'Connexion perdue, $percent %',
+            TransferStatus.verifying => 'Vérification',
+          }),
+        );
+      }
       final running = update.status == TransferStatus.running;
       if (running) {
         clock.start();
@@ -356,6 +383,7 @@ class TransferController extends Notifier<TransfersState> {
       );
     }
 
+    unawaited(background.begin(title));
     show(
       TransferUpdate(
         status: direction == TransferDirection.send
@@ -373,6 +401,7 @@ class TransferController extends Notifier<TransfersState> {
       stopped = task.translate(error);
     }
     unawaited(awake(false));
+    unawaited(background.end());
     unawaited(updates.cancel());
     _release();
     if (!ref.mounted) return;

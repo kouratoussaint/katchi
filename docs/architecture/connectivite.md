@@ -1,0 +1,46 @@
+# Se relier et rester relié (Lot 06)
+
+## Moyens de se trouver
+
+| Moyen | Android | iOS | Windows | macOS |
+|---|---|---|---|---|
+| Même Wi-Fi (mDNS) | Oui | Oui | Oui | Oui |
+| QR Code : afficher / scanner | Oui / Oui | Oui / Oui | Oui / Non | Oui / Non |
+| Adresse saisie | Oui | Oui | Oui | Oui |
+| Bluetooth, facultatif | Oui | Oui | Oui | Oui |
+| Créer un point d'accès dans KATCHI | Android 8 et plus | Non | Non | Non |
+| Rejoindre un point d'accès par QR Code | Android 10 et plus | Non | Non | Non |
+
+« Non » vient du système, pas d'un oubli : iOS réserve ces fonctions à des applications signées avec un droit particulier, Windows et macOS n'en donnent pas l'usage simple à une application. L'écran « Sans Wi-Fi commun » donne alors la marche à suivre dans les réglages.
+
+## Point d'accès
+
+- `WifiManager.startLocalOnlyHotspot` : réseau sans Internet, dont Android choisit le nom et le mot de passe à chaque création. Il disparaît avec KATCHI.
+- Le QR Code de Recevoir contient alors ce nom et ce mot de passe. Qui voit l'écran peut rejoindre le réseau, comme il pouvait déjà s'associer. Les fichiers restent protégés par TLS et par l'accord.
+- Pour rejoindre, `WifiNetworkSpecifier` : Android montre le réseau et demande l'accord. Ce réseau ne sert qu'à KATCHI ; les autres applications gardent le leur.
+- Avant Android 13, le système range ces fonctions sous l'autorisation « position ». KATCHI ne lit jamais la position, et ne la demande plus à partir d'Android 13.
+
+## Bluetooth
+
+Éteint par défaut, à activer dans Réglages. L'appareil qui reçoit publie une fiche lisible : nom, type, adresses locales, port. Rien de plus que l'annonce Wi-Fi. Un appareil lu par Bluetooth n'est dit « Disponible » qu'après une connexion TLS réussie. Sinon, il figure à part, sous « Proches, sur un autre réseau ». Aucun fichier ne passe par Bluetooth.
+
+## Pendant un transfert
+
+| Système | Écran éteint ou autre application |
+|---|---|
+| Android | Service au premier plan avec notification ; processeur et Wi-Fi maintenus |
+| iOS | Environ 30 secondes, puis interruption et reprise au retour |
+| macOS | Ni ralentissement (App Nap) ni mise en veille |
+| Windows | Mise en veille empêchée |
+
+Certains téléphones ajoutent leurs propres économies d'énergie et peuvent arrêter quand même une application. Le transfert reprend alors seul si KATCHI n'a pas été fermé.
+
+Sur ordinateur, fermer la fenêtre pendant un transfert demande confirmation et prévient l'autre appareil.
+
+## Paquets, examinés le 25/12/2026
+
+| Paquet | Usage | Licence |
+|---|---|---|
+| `universal_ble` 3.5.1 | Annonce et lecture Bluetooth sur les quatre systèmes | BSD-3 |
+
+`bluetooth_low_energy` est incompatible avec les autres paquets du projet. `flutter_blue_plus` ne sait pas annoncer un appareil, et pub.dev ne reconnaît pas sa licence. Le point d'accès et le service Android tiennent en deux fichiers Kotlin (`WifiChannel.kt`, `TransferService.kt`) : les paquets existants demandent la position ou ne gèrent pas ce type de réseau.

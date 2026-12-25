@@ -13,8 +13,41 @@ class MainFlutterWindow: NSWindow {
     self.center()
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    registerBackground(flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
+  }
+
+  private var activity: NSObjectProtocol?
+
+  /// Pendant un transfert, macOS ne doit ni ralentir KATCHI derriere une autre
+  /// fenetre (App Nap), ni mettre le Mac en veille.
+  private func registerBackground(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "katchi/background", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "begin":
+        self?.endActivity()
+        self?.activity = ProcessInfo.processInfo.beginActivity(
+          options: [.userInitiated, .idleSystemSleepDisabled], reason: "Transfert de fichiers")
+      case "end":
+        self?.endActivity()
+      default:
+        break
+      }
+      result(nil)
+    }
+  }
+
+  private func endActivity() {
+    if let activity { ProcessInfo.processInfo.endActivity(activity) }
+    activity = nil
+  }
+
+  /// Fermer la seule fenetre quitte KATCHI : passer par la sortie normale laisse
+  /// l'application demander confirmation pendant un transfert.
+  override func performClose(_ sender: Any?) {
+    NSApp.terminate(sender)
   }
 
   /// Taille de depart, reduite en gardant ses proportions si l'ecran est petit.

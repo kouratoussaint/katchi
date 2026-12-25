@@ -7,6 +7,7 @@ import '../features/home/home_page.dart';
 import '../features/pairing/scan_page.dart';
 import '../features/receive/incoming_requests_page.dart';
 import '../features/receive/receive_page.dart';
+import '../features/receive/without_wifi_page.dart';
 import '../features/send/recipient_page.dart';
 import '../features/send/send_page.dart';
 import '../features/settings/settings_page.dart';
@@ -18,6 +19,7 @@ abstract final class AppRoutes {
   static const recipient = '/envoyer/destinataire';
   static const scanner = '/appareils/scanner';
   static const incomingRequests = '/recevoir/demandes';
+  static const withoutWifi = '/recevoir/sans-wifi';
   static const trustedDevices = '/reglages/appareils-de-confiance';
 }
 
@@ -65,6 +67,10 @@ GoRoute _routeFor(AppDestination destination) => switch (destination) {
       GoRoute(
         path: 'demandes',
         builder: (context, state) => const IncomingRequestsPage(),
+      ),
+      GoRoute(
+        path: 'sans-wifi',
+        builder: (context, state) => const WithoutWifiPage(),
       ),
     ],
   ),
