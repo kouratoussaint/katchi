@@ -53,6 +53,7 @@ void _ignore(Object? _) {}
 const _send = SendActions(
   addFiles: _none,
   addFolder: _none,
+  dropPaths: _ignore,
   toggle: _ignore,
   remove: _ignore,
   sendTo: _ignore,
@@ -151,6 +152,9 @@ TransferRecord _record(
   finishedAt: at ?? DateTime(2026, 12, 24, 14, 5),
   duration: const Duration(seconds: 68),
   failure: failure,
+  savedIn: direction == TransferDirection.receive
+      ? 'Téléchargements/KATCHI'
+      : null,
 );
 
 Scenario _discovery(String id, String title, DiscoveryState state) => Scenario(
@@ -209,6 +213,18 @@ final scenarios = [
     sendSelectionProvider.overrideWithValue(_selection),
   ]),
   Scenario('envoi-vide', 'Envoyer, rien de choisi', '/envoyer', const []),
+  Scenario('envoi-lecture', 'Envoyer, lecture en cours', '/envoyer', [
+    sendSelectionProvider.overrideWithValue(const SendSelection(adding: true)),
+  ]),
+  Scenario('envoi-probleme', 'Envoyer, ajout impossible', '/envoyer', [
+    sendSelectionProvider.overrideWithValue(
+      SendSelection(
+        items: _files.sublist(2),
+        checkedIds: const {'4'},
+        problem: 'KATCHI n’a pas pu lire cet élément. Réessayez.',
+      ),
+    ),
+  ]),
   Scenario('destinataire', 'Choix du destinataire', '/envoyer/destinataire', [
     sendSelectionProvider.overrideWithValue(_selection),
     discoveryProvider.overrideWithValue(_found),

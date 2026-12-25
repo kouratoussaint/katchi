@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/feature_availability.dart';
 import '../../design_system/design_system.dart';
 import '../history/history_view.dart';
 import 'active_transfer_view.dart';
@@ -26,37 +25,50 @@ class TransfersPage extends ConsumerWidget {
       body: DefaultTabController(
         length: TransfersTab.values.length,
         initialIndex: ref.watch(initialTransfersTabProvider).index,
-        child: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: context.pageMargin),
-              child: const TabBar(
-                labelPadding: EdgeInsets.symmetric(horizontal: 4),
-                tabs: [
-                  Tab(text: 'En cours'),
-                  Tab(text: 'Terminés'),
-                  Tab(text: 'Historique'),
-                ],
+        child: _TabFollower(
+          child: Column(
+            children: [
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: context.pageMargin),
+                child: const TabBar(
+                  labelPadding: EdgeInsets.symmetric(horizontal: 4),
+                  tabs: [
+                    Tab(text: 'En cours'),
+                    Tab(text: 'Terminés'),
+                    Tab(text: 'Historique'),
+                  ],
+                ),
               ),
-            ),
-            const Expanded(
-              child: TabBarView(
-                children: [_ActiveTab(), _FinishedTab(), HistoryView()],
+              const Expanded(
+                child: TabBarView(
+                  children: [_ActiveTab(), _FinishedTab(), HistoryView()],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-const _transferNotice = FeatureNotice(
-  feature: KatchiFeature.transfer,
-  message:
-      'Le transfert de fichiers n’est pas encore disponible dans cette '
-      'version.',
-);
+/// Ouvre « En cours » au départ d'un transfert, « Terminés » à sa fin.
+class _TabFollower extends ConsumerWidget {
+  const _TabFollower({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(activeTransferProvider, (before, now) {
+      if ((before == null) == (now == null)) return;
+      DefaultTabController.of(context).animateTo(
+        (now == null ? TransfersTab.finished : TransfersTab.active).index,
+      );
+    });
+    return child;
+  }
+}
 
 class _TabContent extends StatelessWidget {
   const _TabContent({required this.child});
@@ -72,7 +84,7 @@ class _TabContent extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [_transferNotice, child],
+        children: [child],
       ),
     );
   }

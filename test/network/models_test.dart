@@ -5,6 +5,7 @@ import 'package:katchi/network/discovery/service_discovery.dart';
 import 'package:katchi/network/local_network.dart';
 import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/security/device_identity.dart';
+import 'package:katchi/security/handshake.dart';
 
 void main() {
   test('seules les adresses privées sont locales', () {
@@ -62,7 +63,7 @@ void main() {
       PairingFailure.invalidQr,
     );
     expect(
-      failure(text.replaceFirst('v=1', 'v=2')),
+      failure(text.replaceFirst('v=$protocolVersion', 'v=1')),
       PairingFailure.incompatible,
     );
   });

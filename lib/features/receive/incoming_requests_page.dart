@@ -3,11 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/destinations.dart';
-import '../../core/feature_availability.dart';
 import '../../core/format.dart';
 import '../../core/models/file_item.dart';
 import '../../core/models/transfer.dart';
 import '../../design_system/design_system.dart';
+import '../transfers/transfers_state.dart';
 import 'receive_state.dart';
 
 class IncomingRequestsPage extends ConsumerWidget {
@@ -22,12 +22,6 @@ class IncomingRequestsPage extends ConsumerWidget {
       onBack: () => context.go(AppDestination.receive.path),
       backOnWide: true,
       children: [
-        const FeatureNotice(
-          feature: KatchiFeature.receiving,
-          message:
-              'La réception de fichiers n’est pas encore disponible dans '
-              'cette version.',
-        ),
         if (requests.isEmpty)
           const KatchiCard(
             child: EmptyState(

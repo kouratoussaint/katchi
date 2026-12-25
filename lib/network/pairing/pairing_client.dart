@@ -57,7 +57,12 @@ class PairingClient {
         if (failure?.failure != PairingFailure.wrongIdentity) failure = error;
         continue;
       }
-      return _pair(local, connection, PairingMode.qr, secret: payload.secret);
+      return _pair(
+        local,
+        connection,
+        ConnectionMode.qr,
+        secret: payload.secret,
+      );
     }
     throw failure ?? const PairingException(PairingFailure.unreachable);
   }
@@ -72,9 +77,27 @@ class PairingClient {
   }) async => _pair(
     local,
     await _connect(address, port, expected: expected),
-    PairingMode.code,
+    ConnectionMode.code,
     onComparison: onComparison,
   );
+
+  /// Ouvre une session de transfert avec un appareil déjà associé. L'autre
+  /// appareil peut encore la refuser par son premier message.
+  Future<MessageChannel> openTransfer(
+    LocalDevice local, {
+    required String address,
+    required int port,
+    required List<int> expected,
+  }) async {
+    final connection = await _connect(address, port, expected: expected);
+    try {
+      await _prove(local, connection, ConnectionMode.transfer);
+      return connection.channel..trustPeer();
+    } on Object catch (error) {
+      await connection.channel.close();
+      throw _translate(error, otherwise: PairingFailure.interrupted);
+    }
+  }
 
   Future<_Connection> _connect(
     String address,
@@ -134,43 +157,16 @@ class PairingClient {
   Future<PairedDevice> _pair(
     LocalDevice local,
     _Connection connection,
-    PairingMode mode, {
+    ConnectionMode mode, {
     List<int>? secret,
     void Function(PendingComparison)? onComparison,
   }) async {
     final _Connection(:channel, :peer) = connection;
-    PendingComparison? pending;
     try {
-      final nonce = secureRandomBytes(32);
-      channel.send({
-        't': 'hello',
-        'v': protocolVersion,
-        'mode': mode.name,
-        'cert': base64.encode(local.identity.certificate),
-        'nonce': base64.encode(nonce),
-        ...local.describe(),
-      });
-      final reveal = await _expect(channel, 'reveal');
-      final serverNonce = _decode(reveal['nonce']);
-      if (!constantTimeEquals(commitment(serverNonce), connection.commit)) {
-        throw const PairingException(PairingFailure.wrongIdentity);
-      }
-      final transcript = HandshakeTranscript(
-        serverFingerprint: peer.fingerprint,
-        clientFingerprint: local.identity.fingerprint,
-        serverNonce: serverNonce,
-        clientNonce: nonce,
-      );
-      channel.send({
-        't': 'proof',
-        'sig': base64.encode(
-          local.identity.sign(transcript.clientProof(mode.name)),
-        ),
-        if (secret != null) 'mac': base64.encode(transcript.qrProof(secret)),
-      });
-      if (mode == PairingMode.code) {
+      final transcript = await _prove(local, connection, mode, secret: secret);
+      if (mode == ConnectionMode.code) {
         await _expect(channel, 'compare');
-        pending = PendingComparison(
+        final pending = PendingComparison(
           code: transcript.comparisonCode,
           peer: peer.device,
         );
@@ -180,12 +176,55 @@ class PairingClient {
         }
       }
       await _expect(channel, 'paired');
-      return PairedDevice(device: peer.device, fingerprint: peer.fingerprint);
+      return PairedDevice(
+        device: peer.device,
+        fingerprint: peer.fingerprint,
+        route: (peer.address, peer.port),
+      );
     } on Object catch (error) {
       throw _translate(error, otherwise: PairingFailure.interrupted);
     } finally {
       await channel.close();
     }
+  }
+
+  /// Prouve l'identité de cet appareil, après avoir contrôlé l'engagement de
+  /// l'autre.
+  Future<HandshakeTranscript> _prove(
+    LocalDevice local,
+    _Connection connection,
+    ConnectionMode mode, {
+    List<int>? secret,
+  }) async {
+    final _Connection(:channel, :peer) = connection;
+    final nonce = secureRandomBytes(32);
+    channel.send({
+      't': 'hello',
+      'v': protocolVersion,
+      'mode': mode.name,
+      'cert': base64.encode(local.identity.certificate),
+      'nonce': base64.encode(nonce),
+      ...local.describe(),
+    });
+    final reveal = await _expect(channel, 'reveal');
+    final serverNonce = _decode(reveal['nonce']);
+    if (!constantTimeEquals(commitment(serverNonce), connection.commit)) {
+      throw const PairingException(PairingFailure.wrongIdentity);
+    }
+    final transcript = HandshakeTranscript(
+      serverFingerprint: peer.fingerprint,
+      clientFingerprint: local.identity.fingerprint,
+      serverNonce: serverNonce,
+      clientNonce: nonce,
+    );
+    channel.send({
+      't': 'proof',
+      'sig': base64.encode(
+        local.identity.sign(transcript.clientProof(mode.name)),
+      ),
+      if (secret != null) 'mac': base64.encode(transcript.qrProof(secret)),
+    });
+    return transcript;
   }
 
   static Future<Map<String, Object?>> _expect(
@@ -206,7 +245,13 @@ class PairingClient {
   static PairingException _translate(
     Object error, {
     required PairingFailure otherwise,
-  }) => error is PairingException ? error : PairingException(otherwise);
+  }) => switch (error) {
+    PairingException() => error,
+    ChannelException(reason: oldVersion) => const PairingException(
+      PairingFailure.incompatible,
+    ),
+    _ => PairingException(otherwise),
+  };
 
   static Uint8List _decode(Object? value) => base64.decode(value! as String);
 }

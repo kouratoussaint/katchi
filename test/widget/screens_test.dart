@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:katchi/core/models/device.dart';
 import 'package:katchi/design_system/design_system.dart';
+import 'package:katchi/features/send/drop_zone.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test_app.dart';
@@ -43,17 +45,29 @@ void main() {
     expect(button.onPressed, isNull);
   });
 
-  testWidgets('le glisser-déposer inactif n’invite pas à déposer', (
+  testWidgets('dossier et dépôt proposés seulement où ils existent', (
     tester,
   ) async {
-    await pumpKatchi(tester, size: desktop);
-    await tester.tap(find.byType(ActionCard).at(0));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('pas encore'), findsOneWidget);
-    for (final button in tester.widgetList<ButtonStyleButton>(
-      find.bySubtype<ButtonStyleButton>(),
-    )) {
-      expect(button.onPressed, isNull);
+    for (final (platform, size, folder, drop) in [
+      (DevicePlatform.android, phone, 'Dossier', false),
+      (DevicePlatform.ios, phone, null, false),
+      (DevicePlatform.macos, desktop, 'Ajouter un dossier', true),
+      (DevicePlatform.windows, desktop, 'Ajouter un dossier', true),
+    ]) {
+      await pumpKatchi(tester, size: size, platform: platform);
+      await tester.tap(find.byType(ActionCard).at(0));
+      await settle(tester);
+      expect(
+        find.textContaining(RegExp('^(Dossier|Ajouter un dossier)\$')),
+        folder == null ? findsNothing : findsOneWidget,
+        reason: '$platform',
+      );
+      expect(
+        find.byType(DropZone),
+        drop ? findsOneWidget : findsNothing,
+        reason: '$platform',
+      );
+      await tester.pumpWidget(const SizedBox());
     }
   });
 }

@@ -62,6 +62,22 @@ enum TransferFailure {
     'KATCHI n’a pas pu lire ou enregistrer un fichier. Vérifiez les '
     'autorisations, puis réessayez.',
   ),
+  sourceChanged(
+    'Un fichier a changé ou est devenu illisible pendant l’envoi. '
+    'Sélectionnez-le de nouveau.',
+  ),
+  notPaired(
+    'L’autre appareil ne reconnaît plus celui-ci, par exemple après une '
+    'fermeture de KATCHI. Réessayez pour les associer de nouveau.',
+  ),
+  busy('L’autre appareil est déjà occupé par un transfert. Réessayez bientôt.'),
+  unreachable(
+    'Appareil injoignable. Vérifiez que la réception y est active et que les '
+    'deux appareils sont sur le même réseau.',
+  ),
+  invalidRequest(
+    'La liste des fichiers contient un nom qui ne peut pas être reçu.',
+  ),
   unknown('Le transfert n’a pas pu aboutir. Réessayez.');
 
   const TransferFailure(this.message);
@@ -80,6 +96,7 @@ class TransferRecord {
     required this.finishedAt,
     this.duration,
     this.failure,
+    this.savedIn,
   });
 
   final TransferDirection direction;
@@ -90,6 +107,9 @@ class TransferRecord {
   final DateTime finishedAt;
   final Duration? duration;
   final TransferFailure? failure;
+
+  /// Dossier des fichiers reçus, en clair.
+  final String? savedIn;
 }
 
 class IncomingRequest {

@@ -300,7 +300,7 @@ void main() {
       final nonce = secureRandomBytes(32);
       channel.send({
         't': 'hello',
-        'v': 1,
+        'v': protocolVersion,
         'mode': 'qr',
         // Certificat du téléphone, sans posséder sa clé.
         'cert': base64.encode(phone.identity.certificate),

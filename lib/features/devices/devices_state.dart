@@ -65,6 +65,10 @@ class DiscoveryController extends Notifier<DiscoveryState> {
   final _reachable = <String, ReachableDevice>{};
   final _probing = <String>{};
 
+  /// Appareils associés joints par QR Code ou adresse : ils restent proposés
+  /// même si le réseau bloque la recherche, tant qu'ils répondent.
+  final _known = <String, ServiceRecord>{};
+
   bool _waitingForPermission = false;
 
   /// Change à chaque démarrage ou arrêt : une réponse tardive est ignorée.
@@ -77,6 +81,21 @@ class DiscoveryController extends Notifier<DiscoveryState> {
   }
 
   bool get isRunning => _subscription != null;
+
+  void remember(PairedDevice paired) {
+    final route = paired.route;
+    if (route == null) return;
+    final key = 'associé ${paired.device.id}';
+    final record = _known[key] = ServiceRecord(
+      name: key,
+      port: route.$2,
+      platform: paired.device.platform,
+      addresses: [route.$1],
+    );
+    if (!isRunning) return;
+    _services[key] = record;
+    unawaited(_probe(record));
+  }
 
   Future<void> start() async {
     _release();
@@ -99,6 +118,10 @@ class DiscoveryController extends Notifier<DiscoveryState> {
                 : const DiscoveryFailed();
           },
         );
+    _services.addAll(_known);
+    for (final record in _known.values) {
+      unawaited(_probe(record));
+    }
     _patience = Timer(_searchLooksEmptyAfter, () {
       _patience = null;
       _publish();
@@ -111,8 +134,10 @@ class DiscoveryController extends Notifier<DiscoveryState> {
     state = const DiscoveryIdle();
   }
 
-  ReachableDevice? reachable(String deviceId) =>
-      _reachable.values.where((r) => r.device.id == deviceId).firstOrNull;
+  /// Toutes les adresses où cet appareil a répondu, la plus récente d'abord.
+  List<ReachableDevice> routes(String deviceId) =>
+      [..._reachable.values.where((r) => r.device.id == deviceId)].reversed
+          .toList();
 
   void _release() {
     _generation++;
@@ -188,7 +213,9 @@ class DiscoveryController extends Notifier<DiscoveryState> {
         listEquals(found.fingerprint, own.identity.fingerprint)) {
       if (_reachable.remove(record.name) != null) _publish();
     } else {
-      _reachable[record.name] = found;
+      _reachable
+        ..remove(record.name)
+        ..[record.name] = found;
       _publish();
     }
   }

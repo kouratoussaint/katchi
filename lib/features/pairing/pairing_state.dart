@@ -53,6 +53,8 @@ class PairedDevicesController extends Notifier<Map<String, PairedDevice>> {
   Map<String, PairedDevice> build() => const {};
 
   void add(PairedDevice paired) => state = {...state, paired.device.id: paired};
+
+  void remove(Device device) => state = {...state}..remove(device.id);
 }
 
 final pairedDevicesProvider =
@@ -84,7 +86,8 @@ class PairingController extends Notifier<PairingState> {
   Future<void> pairWithDevice(Device device) => _run((local) {
     final reachable = ref
         .read(discoveryControllerProvider.notifier)
-        .reachable(device.id);
+        .routes(device.id)
+        .firstOrNull;
     if (reachable == null) {
       throw const PairingException(PairingFailure.unreachable);
     }
@@ -113,6 +116,7 @@ class PairingController extends Notifier<PairingState> {
       final local = await ref.read(localDeviceProvider.future);
       final paired = await action(local);
       ref.read(pairedDevicesProvider.notifier).add(paired);
+      ref.read(discoveryControllerProvider.notifier).remember(paired);
       if (attempt == _attempt) _finish(PairingSucceeded(paired.device));
     } on PairingException catch (error) {
       if (attempt == _attempt) _finish(PairingFailed(error.failure));
@@ -168,6 +172,7 @@ class PairingController extends Notifier<PairingState> {
   }
 
   void _finish(PairingState next) {
+    if (!ref.mounted) return;
     _pending = null;
     state = next;
   }

@@ -1,6 +1,6 @@
 # Modèle de sécurité
 
-**Statut : validé le 25/12/2026.** Les sections 1 à 4 sont implémentées (Lot 03). La section 5 cadre le Lot 04.
+**Statut : validé le 25/12/2026.** Les sections 1 à 4 sont implémentées (Lot 03), la section 5 aussi (Lot 04, détails dans [transfert.md](transfert.md)).
 
 ## Ce que le modèle doit garantir
 

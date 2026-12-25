@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_system/design_system.dart';
 import '../features/pairing/pairing_dialog.dart';
-import '../features/receive/receive_state.dart';
+import '../features/transfers/transfers_state.dart';
 import 'destinations.dart';
+import 'transfer_host.dart';
 
 /// Cadre commun : barre inférieure sur mobile, barre latérale au format large.
 class AppShell extends StatelessWidget {
@@ -29,22 +30,24 @@ class AppShell extends StatelessWidget {
         if (!didPop) shell.goBranch(AppDestination.home.index);
       },
       child: PairingHost(
-        child: context.isWide
-            ? Scaffold(
-                body: Row(
-                  children: [
-                    _Sidebar(current: current, onOpen: _open),
-                    Expanded(child: shell),
-                  ],
+        child: TransferHost(
+          child: context.isWide
+              ? Scaffold(
+                  body: Row(
+                    children: [
+                      _Sidebar(current: current, onOpen: _open),
+                      Expanded(child: shell),
+                    ],
+                  ),
+                )
+              : Scaffold(
+                  body: shell,
+                  bottomNavigationBar: _BottomBar(
+                    current: current,
+                    onOpen: _open,
+                  ),
                 ),
-              )
-            : Scaffold(
-                body: shell,
-                bottomNavigationBar: _BottomBar(
-                  current: current,
-                  onOpen: _open,
-                ),
-              ),
+        ),
       ),
     );
   }

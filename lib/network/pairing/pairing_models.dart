@@ -24,16 +24,23 @@ class LocalDevice {
 
 /// Appareil dont l'empreinte a été vérifiée par QR Code ou par comparaison.
 class PairedDevice {
-  const PairedDevice({required this.device, required this.fingerprint});
+  const PairedDevice({
+    required this.device,
+    required this.fingerprint,
+    this.route,
+  });
 
   final Device device;
   final Uint8List fingerprint;
+
+  /// Adresse et port utilisés pour s'associer, si la connexion partait d'ici.
+  final (String, int)? route;
 }
 
 enum PairingFailure {
   unreachable(
     'Appareil injoignable. Vérifiez que les deux appareils sont sur le même '
-    'réseau et que l’autre est visible.',
+    'réseau et que la réception est active sur l’autre.',
   ),
   invalidQr('Ce QR Code n’a pas été créé par KATCHI.'),
   qrExpired(

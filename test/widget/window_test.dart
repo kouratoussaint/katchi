@@ -86,7 +86,7 @@ void main() {
       await settle(tester);
       expect(find.text('Recevoir des fichiers'), findsOneWidget);
     }
-    await tester.tap(find.text('Rendre visible'));
+    await tester.tap(find.text('Activer la réception'));
     await settle(tester);
     expect(find.text('Aucun réseau local'), findsOneWidget);
   });

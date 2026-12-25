@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -11,7 +15,16 @@ import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/network/pairing/pairing_server.dart';
 import 'package:katchi/security/device_identity.dart';
 import 'package:katchi/security/secret_store.dart';
+import 'package:katchi/storage/android_files.dart';
+import 'package:katchi/storage/outgoing_files.dart';
+import 'package:katchi/storage/received_files.dart';
+import 'package:katchi/storage/system_storage.dart';
+import 'package:katchi/transfer/engine/receive_task.dart';
+import 'package:katchi/transfer/engine/send_task.dart';
+import 'package:katchi/transfer/engine/transfer_task.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// Vrais services du système : trousseau, mDNS et connexions TLS sur la carte
 /// réseau. Les deux rôles tournent sur la même machine ; l'essai entre deux
@@ -90,13 +103,134 @@ void main() {
     skip: const bool.fromEnvironment('SANS_MDNS'),
   );
 
+  test('vrai transfert, enregistré dans le dossier du système', () async {
+    final platform = switch (defaultTargetPlatform) {
+      TargetPlatform.android => DevicePlatform.android,
+      TargetPlatform.iOS => DevicePlatform.ios,
+      TargetPlatform.macOS => DevicePlatform.macos,
+      _ => DevicePlatform.windows,
+    };
+    final storage = await systemReceivedFiles(platform);
+    final folder = switch (platform) {
+      DevicePlatform.android => '/storage/emulated/0/Download/KATCHI',
+      DevicePlatform.ios => (await getApplicationDocumentsDirectory()).path,
+      _ => '${(await getDownloadsDirectory())!.path}/KATCHI',
+    };
+    final work = await Directory.systemTemp.createTemp('katchi');
+    addTearDown(() => work.delete(recursive: true));
+    final mark = DateTime.now().millisecondsSinceEpoch;
+    final content = Uint8List.fromList(
+      List.generate(12 * 1024 * 1024 + 7, (i) => (i * 31 + i ~/ 977) & 255),
+    );
+    await File('${work.path}/Vidéo $mark.mp4').writeAsBytes(content);
+    final course = Directory('${work.path}/Cours $mark');
+    await Directory('${course.path}/sous/vide').create(recursive: true);
+    await File('${course.path}/sous/notes.txt').writeAsString('été');
+    final picked = await const SystemOutgoingFiles().fromPaths([
+      '${work.path}/Vidéo $mark.mp4',
+      course.path,
+    ]);
+
+    final receiver = await device('Essai');
+    final sender = await device('Client');
+    ReceiveTask? task;
+    var accept = true;
+    final server = await PairingServer.start(
+      receiver,
+      onTransfer: (channel, _) async {
+        final current = task = ReceiveTask(storage: storage);
+        await current.run(channel, onRequest: current.accept);
+      },
+    );
+    addTearDown(server.close);
+    Future<void> send() async {
+      final outgoing = SendTask(files: mergeOutgoing(picked));
+      final channel = await const PairingClient().openTransfer(
+        sender,
+        address: (await const SystemLocalNetwork().addresses()).first,
+        port: server.port,
+        expected: receiver.identity.fingerprint,
+      );
+      if (!accept) {
+        unawaited(
+          outgoing.updates
+              .firstWhere((u) => u.transferredBytes > 0)
+              .then((_) => outgoing.cancel(), onError: (_) {}),
+        );
+      }
+      await outgoing.run(channel);
+    }
+
+    final clock = Stopwatch()..start();
+    await send();
+    debugPrint(
+      'débit : ${content.length / 1000 ~/ clock.elapsedMilliseconds} Mo/s',
+    );
+    expect(task!.totalBytes, content.length + 4);
+    Future<List<int>> read(String path) => File('$folder/$path').readAsBytes();
+    expect(listEquals(await read('Vidéo $mark.mp4'), content), isTrue);
+    expect(utf8.decode(await read('Cours $mark/sous/notes.txt')), 'été');
+    expect(
+      Directory('$folder/Cours $mark/sous/vide').existsSync(),
+      isTrue,
+      reason: 'dossier vide',
+    );
+
+    // Un deuxième envoi n'écrase ni ne complète le premier.
+    await send();
+    expect(utf8.decode(await read('Cours $mark (2)/sous/notes.txt')), 'été');
+    expect(listEquals(await read('Vidéo $mark.mp4'), content), isTrue);
+
+    // Un envoi annulé ne laisse rien.
+    List<String> all() => [
+      for (final item in Directory(folder).listSync(recursive: true))
+        if (item.path.contains('$mark')) item.path,
+    ]..sort();
+    final before = all();
+    accept = false;
+    await expectLater(send(), throwsA(isA<TransferStopped>()));
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(all(), before);
+    for (final path in before.reversed) {
+      try {
+        FileSystemEntity.isDirectorySync(path)
+            ? Directory(path).deleteSync()
+            : File(path).deleteSync();
+      } on FileSystemException catch (error) {
+        debugPrint('nettoyage : $error');
+      }
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('lecture d’un document Android bloc par bloc', () async {
+    final file = File('${Directory.systemTemp.path}/document.bin');
+    await file.writeAsBytes(List.generate(2500, (i) => i & 255));
+    final blocks = await readAndroidDocument(
+      file.uri.toString(),
+      blockSize: 1000,
+    ).toList();
+    expect(blocks.map((b) => b.length), [1000, 1000, 500]);
+    expect(blocks.expand((b) => b).toList(), await file.readAsBytes());
+    await expectLater(
+      readAndroidDocument('content://absent/1').toList(),
+      throwsA(isA<StorageDenied>()),
+    );
+  }, skip: defaultTargetPlatform != TargetPlatform.android);
+
+  test('la mise en veille est suspendue puis rétablie', () async {
+    await WakelockPlus.enable();
+    expect(await WakelockPlus.enabled, isTrue);
+    await WakelockPlus.disable();
+    expect(await WakelockPlus.enabled, isFalse);
+  });
+
   testWidgets('l’application affiche un vrai QR Code', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: KatchiApp()));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Recevoir').first);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Rendre visible'));
-    await tester.tap(find.text('Rendre visible'));
+    await tester.ensureVisible(find.text('Activer la réception'));
+    await tester.tap(find.text('Activer la réception'));
     for (var i = 0; i < 40; i++) {
       await tester.pump(const Duration(milliseconds: 250));
       if (find.byType(PrettyQrView).evaluate().isNotEmpty) break;

@@ -1,5 +1,13 @@
 # Livraisons et état des plateformes
 
+## 0.3.0 : Lot 04, en validation
+
+- Envoi et réception de fichiers et de dossiers, avec accord à chaque envoi, progression, vitesse, temps restant et annulation.
+- SHA-256 de chaque fichier contrôlé avant de l'enregistrer.
+- Glisser-déposer sur ordinateur.
+- Les deux appareils doivent avoir la même version : le protocole a changé.
+- Autorisation d'accès au stockage retirée sur Android.
+
 ## 0.2.1 : fenêtre d'ordinateur
 
 - L'interface entière grandit et rétrécit avec la fenêtre.

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import '../transport/message_channel.dart';
 
-enum PairingMode { qr, code }
+/// But d'une connexion. Il est signé : une preuve faite pour l'un ne vaut pas
+/// pour l'autre.
+enum ConnectionMode { qr, code, transfer }
 
 /// Temps laissé aux deux personnes pour comparer les codes.
 const comparisonTimeout = Duration(seconds: 90);

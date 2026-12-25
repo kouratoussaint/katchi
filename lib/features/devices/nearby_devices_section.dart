@@ -58,8 +58,7 @@ class NearbyDevicesSection extends ConsumerWidget {
             DiscoveryIdle() => EmptyState(
               icon: Icons.devices_rounded,
               title: 'Trouver un appareil',
-              message:
-                  'Sur l’autre appareil, ouvrez Recevoir et rendez-le visible.',
+              message: 'Sur l’autre appareil, ouvrez Recevoir et activez la réception.',
               action: FilledButton.icon(
                 onPressed: actions?.search,
                 icon: const Icon(Icons.search_rounded, size: 20),
@@ -101,14 +100,13 @@ class NearbyDevicesSection extends ConsumerWidget {
                 ),
               ),
               title: 'Recherche en cours…',
-              message:
-                  'Sur l’autre appareil, ouvrez Recevoir et rendez-le visible.',
+              message: 'Sur l’autre appareil, ouvrez Recevoir et activez la réception.',
             ),
             DiscoveryResults(devices: []) => EmptyState(
               icon: Icons.devices_rounded,
               title: 'Aucun appareil trouvé',
               message:
-                  'Sur l’autre appareil, ouvrez Recevoir et rendez-le visible. '
+                  'Sur l’autre appareil, ouvrez Recevoir et activez la réception. '
                   'Les deux doivent être sur le même réseau.',
               action: _SearchButton(onPressed: actions?.search),
             ),

@@ -9,6 +9,7 @@ import '../../network/discovery/service_discovery.dart';
 import '../../network/pairing/pairing_server.dart';
 import '../devices/local_device.dart';
 import '../pairing/pairing_state.dart';
+import '../transfers/transfers_state.dart';
 
 sealed class ReceiveState {
   const ReceiveState();
@@ -73,7 +74,6 @@ class ReceiveActions {
   final VoidCallback stop;
   final VoidCallback renewQr;
 
-  /// Nuls tant que la réception de fichiers n'est pas livrée (Lot 04).
   final ValueChanged<IncomingRequest>? accept;
   final ValueChanged<IncomingRequest>? refuse;
 }
@@ -107,7 +107,11 @@ class ReceiveController extends Notifier<ReceiveState> {
       }
       final local = await ref.read(localDeviceProvider.future);
       if (generation != _generation) return;
-      server = await PairingServer.start(local, now: ref.read(clockProvider));
+      server = await PairingServer.start(
+        local,
+        now: ref.read(clockProvider),
+        onTransfer: ref.read(transferControllerProvider.notifier).receive,
+      );
       if (generation != _generation) return await server.close();
       _server = server;
       final pairing = ref.read(pairingControllerProvider.notifier);
@@ -201,6 +205,9 @@ class ReceiveController extends Notifier<ReceiveState> {
     if (generation != _generation || setEquals({...current}, {...known})) {
       return;
     }
+    // Redémarrer couperait un transfert qui passe peut-être par une autre
+    // carte réseau : le prochain contrôle s'en chargera.
+    if (ref.read(transferControllerProvider.notifier).isBusy) return;
     await start();
   }
 
@@ -230,13 +237,12 @@ final receiveStateProvider = Provider<ReceiveState>(
 
 final receiveActionsProvider = Provider<ReceiveActions?>((ref) {
   final controller = ref.watch(receiveControllerProvider.notifier);
+  final transfers = ref.watch(transferControllerProvider.notifier);
   return ReceiveActions(
     start: controller.start,
     stop: controller.stop,
     renewQr: controller.renewQr,
+    accept: (_) => transfers.accept(),
+    refuse: (_) => transfers.refuse(),
   );
 });
-
-final incomingRequestsProvider = Provider<List<IncomingRequest>>(
-  (ref) => const [],
-);

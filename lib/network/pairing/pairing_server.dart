@@ -11,21 +11,29 @@ import '../transport/message_channel.dart';
 import 'pairing_exchange.dart';
 import 'pairing_models.dart';
 
+/// Reçoit une session dont l'identité est prouvée. C'est à lui de refuser un
+/// appareil non associé. La connexion est fermée quand il se termine.
+typedef TransferHandler = Future<void> Function(
+  MessageChannel channel,
+  PairedDevice peer,
+);
+
 /// Côté visible de l'association : répond aux appareils du réseau local.
 class PairingServer {
-  PairingServer._(this._socket, this._local, this._now);
+  PairingServer._(this._socket, this._local, this._now, this._onTransfer);
 
   static Future<PairingServer> start(
     LocalDevice local, {
     InternetAddress? address,
     DateTime Function() now = DateTime.now,
+    TransferHandler? onTransfer,
   }) async {
     final socket = await SecureServerSocket.bind(
       address ?? InternetAddress.anyIPv4,
       0,
       local.identity.serverContext(),
     );
-    final server = PairingServer._(socket, local, now);
+    final server = PairingServer._(socket, local, now, onTransfer);
     server.renewInvitation();
     // Un échec TLS concerne une seule connexion : le service continue.
     socket.listen(server._accept, onError: (_) {});
@@ -37,6 +45,7 @@ class PairingServer {
   final SecureServerSocket _socket;
   final LocalDevice _local;
   final DateTime Function() _now;
+  final TransferHandler? _onTransfer;
   final _channels = <MessageChannel>{};
   final _comparisons = StreamController<PendingComparison>.broadcast();
   final _paired = StreamController<PairedDevice>.broadcast();
@@ -111,7 +120,7 @@ class PairingServer {
     if (hello['v'] != protocolVersion) {
       throw const PairingException(PairingFailure.incompatible);
     }
-    final mode = PairingMode.values.asNameMap()[hello['mode']];
+    final mode = ConnectionMode.values.asNameMap()[hello['mode']];
     if (mode == null) {
       throw const PairingException(PairingFailure.incompatible);
     }
@@ -136,13 +145,23 @@ class PairingServer {
     }
 
     switch (mode) {
-      case PairingMode.qr:
+      case ConnectionMode.qr:
         final mac = _decode(proof['mac']);
         if (!invitation.redeem(mac, transcript, _now())) {
           throw const PairingException(PairingFailure.qrExpired);
         }
-      case PairingMode.code:
+      case ConnectionMode.code:
         await _compare(channel, transcript.comparisonCode, peer);
+      case ConnectionMode.transfer:
+        final handle = _onTransfer;
+        if (handle == null) {
+          throw const PairingException(PairingFailure.refused);
+        }
+        channel.trustPeer();
+        return handle(
+          channel,
+          PairedDevice(device: peer, fingerprint: fingerprint),
+        );
     }
     channel.send({'t': 'paired'});
     if (!_paired.isClosed) {

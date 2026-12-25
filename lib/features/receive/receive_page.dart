@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/destinations.dart';
 import '../../app/router.dart';
-import '../../core/feature_availability.dart';
 import '../../design_system/design_system.dart';
 import 'qr_panel.dart';
+import '../transfers/transfers_state.dart';
 import 'receive_state.dart';
 
 class ReceivePage extends ConsumerWidget {
@@ -16,20 +16,17 @@ class ReceivePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(receiveStateProvider);
     final actions = ref.watch(receiveActionsProvider);
-    final canReceive = ref
-        .watch(availableFeaturesProvider)
-        .contains(KatchiFeature.receiving);
     final requests = ref.watch(incomingRequestsProvider).length;
     final stop = TintedButton(
       icon: Icons.stop_circle_outlined,
-      label: canReceive ? 'Arrêter la réception' : 'Ne plus être visible',
+      label: 'Arrêter la réception',
       onPressed: actions?.stop,
     );
     final status = KatchiCard(
       child: switch (state) {
         ReceiveInactive() => EmptyState(
           icon: Icons.file_download_off_outlined,
-          title: canReceive ? 'Réception inactive' : 'Appareil non visible',
+          title: 'Réception inactive',
           message: 'Les autres appareils du réseau ne voient pas celui-ci.',
           action: actions == null
               ? null
@@ -39,9 +36,7 @@ class ReceivePage extends ConsumerWidget {
                     foregroundColor: KatchiColors.night,
                   ),
                   onPressed: actions.start,
-                  child: Text(
-                    canReceive ? 'Activer la réception' : 'Rendre visible',
-                  ),
+                  child: Text('Activer la réception'),
                 ),
         ),
         ReceiveStarting() => const EmptyState(
@@ -81,7 +76,7 @@ class ReceivePage extends ConsumerWidget {
           EmptyState(
             icon: Icons.wifi_tethering_rounded,
             tone: StateTone.success,
-            title: canReceive ? 'Prêt à recevoir' : 'Appareil visible',
+            title: 'Prêt à recevoir',
             message:
                 'Les appareils du même réseau voient celui-ci sous le nom '
                 '«\u00A0$deviceName\u00A0».',
@@ -123,12 +118,6 @@ class ReceivePage extends ConsumerWidget {
       title: 'Recevoir des fichiers',
       onBack: () => context.go(AppDestination.home.path),
       children: [
-        const FeatureNotice(
-          feature: KatchiFeature.receiving,
-          message:
-              'La réception de fichiers n’est pas encore disponible. Vous '
-              'pouvez déjà rendre cet appareil visible et l’associer.',
-        ),
         if (state is! ReceiveReady) ...[
           status,
           gap,

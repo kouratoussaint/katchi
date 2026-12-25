@@ -124,6 +124,7 @@ void main() {
       tester,
       size: phone,
       overrides: [
+        sendActionsProvider.overrideWithValue(null),
         sendSelectionProvider.overrideWithValue(
           SendSelection(items: [file], checkedIds: const {'1'}),
         ),

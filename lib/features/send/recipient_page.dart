@@ -7,6 +7,7 @@ import '../../core/format.dart';
 import '../../core/models/file_item.dart';
 import '../../design_system/design_system.dart';
 import '../devices/nearby_devices_section.dart';
+import '../transfers/transfers_state.dart';
 import 'send_state.dart';
 
 /// Choix de l'appareil destinataire, après la sélection des fichiers.
@@ -17,6 +18,7 @@ class RecipientPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final checked = ref.watch(sendSelectionProvider).checked;
     final actions = ref.watch(sendActionsProvider);
+    final busy = ref.watch(transferBusyProvider);
     return KatchiPage(
       title: 'Choisir un appareil',
       onBack: () => context.go(AppDestination.send.path),
@@ -29,12 +31,12 @@ class RecipientPage extends ConsumerWidget {
               'À envoyer : ${checked.length} '
               '${checked.length < 2 ? 'élément' : 'éléments'}, '
               '${formatBytes(totalBytes(checked))}. '
-              'Le destinataire devra accepter.',
+              '${busy ? 'Un transfert est déjà en cours.' : 'Le destinataire devra accepter.'}',
               style: Theme.of(context).textTheme.bodyLarge,
             ),
           ),
         NearbyDevicesSection(
-          onSelect: checked.isEmpty ? null : actions?.sendTo,
+          onSelect: checked.isEmpty || busy ? null : actions?.sendTo,
         ),
       ],
     );

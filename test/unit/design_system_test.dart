@@ -40,11 +40,14 @@ void main() {
     expect(_contrast(muted, KatchiColors.background), greaterThan(4.5));
   });
 
-  test('seule la découverte est annoncée disponible au Lot 03', () {
+  test('historique et appareils de confiance restent annoncés à venir', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
-    expect(container.read(availableFeaturesProvider), {
-      KatchiFeature.discovery,
-    });
+    expect(
+      KatchiFeature.values.toSet().difference(
+        container.read(availableFeaturesProvider),
+      ),
+      {KatchiFeature.history, KatchiFeature.trustedDevices},
+    );
   });
 }

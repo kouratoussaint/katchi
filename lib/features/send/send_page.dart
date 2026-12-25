@@ -4,10 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/destinations.dart';
 import '../../app/router.dart';
-import '../../core/feature_availability.dart';
 import '../../core/format.dart';
 import '../../core/models/file_item.dart';
 import '../../design_system/design_system.dart';
+import '../devices/devices_state.dart';
+import 'drop_zone.dart';
 import 'send_state.dart';
 
 /// Sélection des fichiers. Une commande sans action réelle reste désactivée.
@@ -24,12 +25,6 @@ class SendPage extends ConsumerWidget {
       onBack: () => context.go(AppDestination.home.path),
       footer: _Footer(selection: selection, enabled: actions != null),
       children: [
-        const FeatureNotice(
-          feature: KatchiFeature.fileSelection,
-          message:
-              'La sélection et l’envoi de fichiers ne sont pas encore '
-              'disponibles dans cette version.',
-        ),
         if (wide)
           _WideSelection(selection: selection, actions: actions)
         else
@@ -39,14 +34,14 @@ class SendPage extends ConsumerWidget {
   }
 }
 
-class _Footer extends StatelessWidget {
+class _Footer extends ConsumerWidget {
   const _Footer({required this.selection, required this.enabled});
 
   final SendSelection selection;
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final checked = selection.checked;
     final summary = checked.isEmpty
@@ -70,7 +65,13 @@ class _Footer extends StatelessWidget {
           );
     final button = FilledButton.icon(
       onPressed: enabled && checked.isNotEmpty
-          ? () => context.go(AppRoutes.recipient)
+          ? () {
+              // Choisir un destinataire suppose de chercher les appareils.
+              if (ref.read(discoveryProvider) is DiscoveryIdle) {
+                ref.read(deviceActionsProvider)?.search();
+              }
+              context.go(AppRoutes.recipient);
+            }
           : null,
       iconAlignment: IconAlignment.end,
       icon: const Icon(Icons.arrow_forward_rounded, size: 20),
@@ -140,6 +141,13 @@ class _MobileSelectionState extends State<_MobileSelection> {
     final SendSelection(:items, :checkedIds) = widget.selection;
     final actions = widget.actions;
     final visible = items.where((item) => _category.accepts(item.kind));
+    final addFiles = actions == null
+        ? null
+        : OutlinedButton.icon(
+            onPressed: actions.addFiles,
+            icon: const Icon(Icons.add_rounded, size: 20),
+            label: const Text('Fichiers'),
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -160,6 +168,7 @@ class _MobileSelectionState extends State<_MobileSelection> {
           ],
         ),
         const SizedBox(height: 16),
+        _AddingStatus(selection: widget.selection),
         if (items.isEmpty)
           _emptySelection
         else if (visible.isEmpty)
@@ -195,18 +204,17 @@ class _MobileSelectionState extends State<_MobileSelection> {
           ),
         if (actions != null) ...[
           const SizedBox(height: 14),
-          ButtonPair(
-            first: OutlinedButton.icon(
-              onPressed: actions.addFiles,
-              icon: const Icon(Icons.add_rounded, size: 20),
-              label: const Text('Fichiers'),
-            ),
-            second: OutlinedButton.icon(
-              onPressed: actions.addFolder,
-              icon: const Icon(Icons.create_new_folder_outlined, size: 20),
-              label: const Text('Dossier'),
-            ),
-          ),
+          if (actions.addFolder case final addFolder?)
+            ButtonPair(
+              first: addFiles!,
+              second: OutlinedButton.icon(
+                onPressed: addFolder,
+                icon: const Icon(Icons.create_new_folder_outlined, size: 20),
+                label: const Text('Dossier'),
+              ),
+            )
+          else
+            addFiles!,
         ],
       ],
     );
@@ -295,51 +303,20 @@ class _WideSelection extends StatelessWidget {
               icon: const Icon(Icons.add_rounded, size: 20),
               label: const Text('Ajouter des fichiers'),
             ),
-            OutlinedButton.icon(
-              onPressed: actions?.addFolder,
-              icon: const Icon(Icons.create_new_folder_outlined, size: 20),
-              label: const Text('Ajouter un dossier'),
-            ),
+            if (actions?.addFolder case final addFolder?)
+              OutlinedButton.icon(
+                onPressed: addFolder,
+                icon: const Icon(Icons.create_new_folder_outlined, size: 20),
+                label: const Text('Ajouter un dossier'),
+              ),
           ],
         ),
         const SizedBox(height: 16),
-        Opacity(
-          opacity: actions == null ? 0.55 : 1,
-          child: CustomPaint(
-            painter: const _DashedBorderPainter(),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: items.isEmpty ? 24 : 12,
-                horizontal: 16,
-              ),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.cloud_upload_outlined,
-                    size: items.isEmpty ? 38 : 28,
-                    color: KatchiColors.blue,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    actions == null
-                        ? 'Glisser-déposer'
-                        : 'Glissez-déposez vos fichiers ici',
-                    textAlign: TextAlign.center,
-                    style: textTheme.titleSmall,
-                  ),
-                  Text(
-                    actions == null
-                        ? 'Bientôt, vous pourrez déposer vos fichiers ici.'
-                        : 'ou cliquez sur Ajouter des fichiers',
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
+        if (actions?.dropPaths case final drop?) ...[
+          DropZone(compact: items.isNotEmpty, onDrop: drop),
+          const SizedBox(height: 18),
+        ],
+        _AddingStatus(selection: selection),
         if (items.isEmpty)
           _emptySelection
         else ...[
@@ -381,24 +358,44 @@ class _WideSelection extends StatelessWidget {
   }
 }
 
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter();
+/// Lecture en cours, ou raison d'un ajout impossible.
+class _AddingStatus extends StatelessWidget {
+  const _AddingStatus({required this.selection});
+
+  final SendSelection selection;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = KatchiColors.blue
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final outline = Path()
-      ..addRRect(KatchiRadius.medium.toRRect(Offset.zero & size));
-    for (final metric in outline.computeMetrics()) {
-      for (var start = 0.0; start < metric.length; start += 11) {
-        canvas.drawPath(metric.extractPath(start, start + 6), paint);
-      }
-    }
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final problem = selection.problem;
+    if (!selection.adding && problem == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Semantics(
+        liveRegion: true,
+        child: problem == null
+            ? Row(
+                children: [
+                  const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Lecture de la sélection…',
+                      style: textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              )
+            : Text(
+                problem,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: KatchiColors.danger,
+                ),
+              ),
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) => false;
 }

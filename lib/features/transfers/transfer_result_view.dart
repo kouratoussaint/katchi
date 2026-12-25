@@ -33,6 +33,7 @@ class TransferResultView extends StatelessWidget {
         received
             ? '$summary, reçu$plural et vérifié$plural. '
                   'Expéditeur : ${result.peerName}.'
+                  '${result.savedIn == null ? '' : ' Emplacement : ${result.savedIn}.'}'
             : '$summary, envoyé$plural et vérifié$plural. '
                   'Destinataire : ${result.peerName}.',
       ),

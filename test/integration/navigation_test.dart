@@ -40,11 +40,11 @@ void main() {
     expect(find.text('Aucun fichier sélectionné'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Recevoir'));
-    expect(find.text('Appareil non visible'), findsOneWidget);
+    expect(find.text('Réception inactive'), findsOneWidget);
     await tapAndCheck(tester, find.text('Demandes entrantes'));
     expect(find.textContaining('accepter chaque demande'), findsOneWidget);
     await tapAndCheck(tester, find.byTooltip('Retour'));
-    expect(find.text('Appareil non visible'), findsOneWidget);
+    expect(find.text('Réception inactive'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Transferts'));
     expect(find.text('Aucun transfert en cours'), findsOneWidget);
@@ -79,7 +79,7 @@ void main() {
     expect(find.text('Aucun réseau local'), findsOneWidget);
     await tester.tap(find.text('Recevoir').last);
     await settle(tester);
-    await tester.tap(find.text('Rendre visible'));
+    await tester.tap(find.text('Activer la réception'));
     await settle(tester);
     expect(find.text('Aucun réseau local'), findsOneWidget);
     expect(find.textContaining('Port '), findsNothing);

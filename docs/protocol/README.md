@@ -1,10 +1,10 @@
 # Protocole
 
-L'association est implémentée, version 1. Aucun transfert de fichier. « KTP » est un nom de travail, non stable.
+Version 2, implémentée. « KTP » est un nom de travail, non stable. Deux versions différentes refusent de s'associer et demandent une mise à jour.
 
-## Décisions
+- [Identité, association et chiffrement](securite.md)
+- [Transfert de fichiers](transfert.md)
 
-1. Identité, échange de clés, certificats et jeton de session : [validé et implémenté](securite.md), sauf le jeton de session (Lot 04).
-2. Format des messages, du manifeste et numéro de version : Lot 04.
-3. Taille des blocs, à mesurer à partir de 4 Mio : Lot 04.
-4. Conditions de reprise et nettoyage des fichiers temporaires : Lot 05.
+## Reste à décider
+
+Conditions de reprise après une coupure et conservation des blocs déjà reçus : Lot 05.
