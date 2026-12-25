@@ -1,7 +1,7 @@
 name: katchi
 description: "KATCHI - Le transfert de fichiers sans frontières"
 publish_to: 'none'
-version: 0.3.0+4
+version: 0.3.1+5
 
 environment:
   sdk: ^3.14.4
@@ -28,6 +28,7 @@ dependencies:
   path_provider: ^2.1.7
   wakelock_plus: ^1.8.2
   ffi: ^2.2.0
+  device_info_plus: ^13.3.0
 
 dev_dependencies:
   flutter_test:

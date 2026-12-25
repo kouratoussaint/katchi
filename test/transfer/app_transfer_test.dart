@@ -37,7 +37,7 @@ void main() {
           FakeDiscovery(network ?? lan),
         ),
         devicePlatformProvider.overrideWithValue(DevicePlatform.macos),
-        systemDeviceNameProvider.overrideWithValue(name),
+        systemDeviceNameProvider.overrideWith((_) => name),
         outgoingFilesProvider.overrideWithValue(const SystemOutgoingFiles()),
         keepAwakeProvider.overrideWithValue((_) async {}),
         receivedFilesProvider.overrideWith(

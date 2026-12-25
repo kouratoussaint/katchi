@@ -8,6 +8,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:katchi/app/app.dart';
 import 'package:katchi/core/models/device.dart';
+import 'package:katchi/core/services.dart';
+import 'package:katchi/features/devices/local_device.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
 import 'package:katchi/network/local_network.dart';
 import 'package:katchi/network/pairing/pairing_client.dart';
@@ -216,6 +218,16 @@ void main() {
       throwsA(isA<StorageDenied>()),
     );
   }, skip: defaultTargetPlatform != TargetPlatform.android);
+
+  test('nom réel de l’appareil', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final platform = container.read(devicePlatformProvider);
+    final name = await container.read(systemDeviceNameProvider.future);
+    debugPrint('nom lu : $name');
+    final shown = defaultDeviceName(name, platform, List.filled(32, 0));
+    expect(shown, isNot('${platform.label} 100'), reason: 'nom de secours');
+  });
 
   test('la mise en veille est suspendue puis rétablie', () async {
     await WakelockPlus.enable();

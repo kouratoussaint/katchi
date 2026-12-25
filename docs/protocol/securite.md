@@ -95,6 +95,6 @@ Références : [Android, réseau local](https://developer.android.com/privacy-an
 - Sur macOS et iOS, le système ne dit pas s'il attend une réponse ou si l'accès au réseau local est refusé. KATCHI affiche alors la demande d'autorisation et reprend seul après accord.
 - Sans signature Apple stable, macOS peut redemander l'accès au trousseau ou au réseau à chaque nouvelle version d'essai.
 - Si le trousseau est indisponible, l'identité ne dure que le temps de l'ouverture. Elle n'est jamais écrite ailleurs.
-- Le nom de l'appareil est visible par tout le réseau pendant la réception.
+- Le nom de l'appareil est visible par tout le réseau pendant la réception. C'est celui des réglages du système, par exemple « MacBook de Awa » ; il se change dans Réglages.
 - Certains Wi-Fi publics isolent les appareils entre eux : aucun transfert n'y est possible, même par QR Code. Un point d'accès personnel contourne ce blocage.
 - Installer l'application sur un iPhone demande une signature Apple. Sur Mac, elle évite de répéter les autorisations.

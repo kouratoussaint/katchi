@@ -41,7 +41,7 @@ Future<void> pumpKatchi(
         localNetworkProvider.overrideWithValue(FakeNetwork(const [])),
         serviceDiscoveryProvider.overrideWithValue(FakeDiscovery(FakeLan())),
         devicePlatformProvider.overrideWithValue(platform),
-        systemDeviceNameProvider.overrideWithValue('Téléphone de test'),
+        systemDeviceNameProvider.overrideWith((_) => 'Téléphone de test'),
         ...overrides,
       ],
       child: const KatchiApp(),

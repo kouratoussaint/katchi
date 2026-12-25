@@ -11,6 +11,7 @@ import '../security/secret_store.dart';
 import '../storage/outgoing_files.dart';
 import '../storage/received_files.dart';
 import '../storage/system_storage.dart';
+import 'device_name.dart';
 import 'models/device.dart';
 
 /// Accès au système et au réseau, remplaçables dans les tests.
@@ -39,9 +40,9 @@ final devicePlatformProvider = Provider<DevicePlatform>(
   },
 );
 
-/// Nom donné à l'ordinateur ou au téléphone par le système.
-final systemDeviceNameProvider = Provider<String>(
-  (ref) => Platform.localHostname,
+/// Nom donné à l'ordinateur ou au téléphone par son propriétaire.
+final systemDeviceNameProvider = FutureProvider<String>(
+  (ref) => systemDeviceName(ref.watch(devicePlatformProvider)),
 );
 
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

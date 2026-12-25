@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:katchi/core/device_name.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/features/devices/local_device.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
@@ -78,9 +79,27 @@ void main() {
     final print = List.filled(32, 0);
     String name(String system) =>
         defaultDeviceName(system, DevicePlatform.android, print);
-    expect(name('MacBook-Pro-de-Awa.local'), 'MacBook Pro de Awa');
+    expect(name('MacBook Pro de Awa'), 'MacBook Pro de Awa');
+    expect(name('DESKTOP-7F3K2L'), 'DESKTOP-7F3K2L');
     expect(name('localhost'), 'Android 100');
     expect(name('192.168.1.5'), 'Android 100');
+  });
+
+  test('nom du téléphone : réglages, sinon modèle', () {
+    String android(String name, String manufacturer, String model) =>
+        androidDeviceName(name: name, manufacturer: manufacturer, model: model);
+    expect(
+      android('Galaxy A54 de Awa', 'samsung', 'SM-A546E'),
+      'Galaxy A54 de Awa',
+    );
+    expect(android('SM-A546E', 'samsung', 'SM-A546E'), 'Samsung SM-A546E');
+    expect(android(' ', 'INFINIX', 'Infinix X6711'), 'Infinix X6711');
+    expect(android('', '', 'X1'), 'X1');
+    expect(
+      iosDeviceName(name: 'iPhone', modelName: 'iPhone 15 Pro'),
+      'iPhone 15 Pro',
+    );
+    expect(iosDeviceName(name: 'Tel de Jo', modelName: 'x'), 'Tel de Jo');
   });
 
   test('annonce : IPv6 seule, incomplète ou adresse Internet', () {

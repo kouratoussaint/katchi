@@ -20,7 +20,7 @@ class LocalDeviceController extends AsyncNotifier<LocalDevice> {
   @override
   Future<LocalDevice> build() async {
     final platform = ref.watch(devicePlatformProvider);
-    final systemName = ref.watch(systemDeviceNameProvider);
+    final systemName = await ref.watch(systemDeviceNameProvider.future);
     final identity = await _loadIdentity();
     String? savedName;
     try {
@@ -88,14 +88,10 @@ String defaultDeviceName(
   DevicePlatform platform,
   List<int> fingerprint,
 ) {
-  final name = cleanDeviceName(
-    systemName
-        .replaceFirst(RegExp(r'\.(local|lan|home)\.?$'), '')
-        .replaceAll('-', ' '),
-  );
+  final name = cleanDeviceName(systemName);
   final generic =
       name == null ||
-      name.toLowerCase() == 'localhost' ||
+      const {'localhost', 'android', 'unknown'}.contains(name.toLowerCase()) ||
       RegExp(r'^[\d. ]+$').hasMatch(name);
   if (!generic) return name;
   final number = 100 + (fingerprint[0] * 256 + fingerprint[1]) % 900;

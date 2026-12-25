@@ -40,6 +40,7 @@ Les versions sont verrouillées par `pubspec.lock`. Les paquets réseau et de s�
 | `desktop_drop` 0.8.0 | Glisser-déposer sur ordinateur | Apache-2.0 |
 | `path_provider` 2.1.7, `url_launcher` 6.3.3 | Dossier de réception et son ouverture | BSD-3 |
 | `wakelock_plus` 1.8.2 | Pas de mise en veille pendant un transfert | BSD-3 |
+| `device_info_plus` 13.3.0 | Nom réel de l'appareil | BSD-3 |
 | `ffi` | Espace libre sur Windows et Android | BSD-3 |
 
 `saf_stream` 4.1.0 a été écarté : sa lecture en flux n'attend pas le réseau et chargerait un gros fichier entier en mémoire. `android/.../FilesChannel.kt` le remplace, et écrit dans Téléchargements par MediaStore, sans autorisation de stockage.

@@ -1,6 +1,11 @@
 # Livraisons et état des plateformes
 
-## 0.3.0 : Lot 04, en validation
+## 0.3.1 : nom des appareils
+
+- Le nom affiché est celui du téléphone ou de l'ordinateur, sinon son modèle. Android donnait auparavant toujours « localhost », remplacé par un numéro.
+- Compatible avec la 0.3.0.
+
+## 0.3.0 : Lot 04, validé le 25/12/2026 sur Android et macOS, dans les deux sens
 
 - Envoi et réception de fichiers et de dossiers, avec accord à chaque envoi, progression, vitesse, temps restant et annulation.
 - SHA-256 de chaque fichier contrôlé avant de l'enregistrer.

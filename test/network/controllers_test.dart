@@ -30,7 +30,7 @@ void main() {
           FakeDiscovery(lan, permissionDenied: denied),
         ),
         devicePlatformProvider.overrideWithValue(platform),
-        systemDeviceNameProvider.overrideWithValue(name),
+        systemDeviceNameProvider.overrideWith((_) => name),
       ],
     );
     addTearDown(container.dispose);
