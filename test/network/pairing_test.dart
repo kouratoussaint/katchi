@@ -115,65 +115,97 @@ void main() {
     });
   });
 
-  group('code à comparer', () {
-    test('même code des deux côtés, puis association', () async {
-      final shown = <String>[];
-      server.comparisons.listen((pending) {
-        shown.add(pending.code);
-        pending.decide(identical: true);
+  group('code à taper', () {
+    /// Demande une connexion ; [tell] reçoit chaque code affiché.
+    Future<PairedDevice> ask(
+      void Function(PendingCode) tell, {
+      LocalDevice? from,
+      int? port,
+    }) => client.pairWithCode(
+      from ?? phone,
+      address: '127.0.0.1',
+      port: port ?? server.port,
+      onCode: tell,
+    );
+
+    test('le code affiché d’un côté, tapé de l’autre', () async {
+      final shown = Completer<String>();
+      final prompts = <PendingCode>[];
+      server.codes.listen((pending) async {
+        prompts.add(pending);
+        pending.enter(await shown.future);
       });
-      final paired = await client.pairWithCode(
-        phone,
-        address: '127.0.0.1',
-        port: server.port,
-        onComparison: (pending) {
-          shown.add(pending.code);
-          pending.decide(identical: true);
-        },
-      );
+      final seen = server.paired.first;
+      final paired = await ask((pending) => shown.complete(pending.code));
       expect(paired.fingerprint, mac.identity.fingerprint);
-      expect(shown, hasLength(2));
-      expect(shown.toSet(), hasLength(1));
-      expect(shown.first, matches(RegExp(r'^\d{6}$')));
+      expect((await seen).fingerprint, phone.identity.fingerprint);
+      expect(await shown.future, matches(RegExp(r'^\d{6}$')));
+      // Celui qui tape ne doit jamais voir le code sur son propre écran.
+      expect(prompts.single.code, isNull);
     });
 
-    for (final clientRefuses in [true, false]) {
-      test('refus ${clientRefuses ? 'du téléphone' : 'du Mac'}', () async {
+    test('une erreur donne un nouveau code, trois erreurs arrêtent', () async {
+      for (final errors in [2, 3]) {
         final paired = <PairedDevice>[];
-        server.paired.listen(paired.add);
-        final failure = server.comparisonFailures.first;
-        server.comparisons.listen(
-          (pending) => pending.decide(identical: clientRefuses),
-        );
+        final listening = server.paired.listen(paired.add);
+        final failure = server.codeFailures.first;
+        unawaited(failure.then((_) {}, onError: (_) {}));
+        final shown = <String>[];
+        var prompts = 0;
+        final typing = server.codes.listen((pending) async {
+          expect(pending.retry, prompts > 0);
+          prompts++;
+          while (shown.length < prompts) {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+          final wrong = (int.parse(shown.last) + 1) % 1000000;
+          pending.enter(
+            prompts <= errors ? '$wrong'.padLeft(6, '0') : shown.last,
+          );
+        });
+        final result = ask((pending) => shown.add(pending.code!));
+        if (errors == 3) {
+          await expectLater(result, failsWith(PairingFailure.wrongCode));
+          expect(await failure, PairingFailure.wrongCode);
+          expect(paired, isEmpty);
+        } else {
+          await result;
+        }
+        expect(shown, hasLength(3));
+        expect(shown.toSet(), hasLength(3));
+        await typing.cancel();
+        await listening.cancel();
+      }
+    });
+
+    test('refuser ou renoncer met fin à l’attente de l’autre', () async {
+      for (final byMac in [true, false]) {
+        final failure = server.codeFailures.first;
+        final typing = server.codes.listen((pending) {
+          if (byMac) pending.cancel();
+        });
         await expectLater(
-          client.pairWithCode(
-            phone,
-            address: '127.0.0.1',
-            port: server.port,
-            onComparison: (p) => p.decide(identical: !clientRefuses),
-          ),
+          ask((pending) {
+            if (!byMac) pending.cancel();
+          }),
           failsWith(PairingFailure.refused),
         );
         expect(await failure, PairingFailure.refused);
-        expect(paired, isEmpty);
-      });
-    }
+        await typing.cancel();
+      }
+    });
 
     test('un relais qui recopie les messages est refusé', () async {
       final relay = await startRelay(attacker, server.port);
       addTearDown(relay.close);
       await expectLater(
-        client.pairWithCode(
-          phone,
-          address: '127.0.0.1',
-          port: relay.port,
-          onComparison: (p) => p.decide(identical: true),
-        ),
+        ask((_) {}, port: relay.port),
         failsWith(PairingFailure.refused),
       );
     });
 
-    test('un intermédiaire actif fait apparaître deux codes', () async {
+    test('un intermédiaire ne trompe ni l’un ni l’autre', () async {
+      // Il se fait passer pour le Mac, et répond « oui » à tout code.
       final fakeMac = await PairingServer.start(
         LocalDevice(
           identity: attacker,
@@ -183,59 +215,115 @@ void main() {
         address: InternetAddress.loopbackIPv4,
       );
       addTearDown(fakeMac.close);
-      final fakePhone = LocalDevice(
-        identity: attacker,
-        name: 'Téléphone',
-        platform: DevicePlatform.android,
-      );
-      fakeMac.comparisons.listen((p) => p.decide(identical: true));
-      final onMac = <String>[];
-      server.comparisons.listen((p) {
-        onMac.add(p.code);
-        p.decide(identical: true);
-      });
-      final onPhone = <String>[];
-      for (var i = 0; i < 20; i++) {
-        await client.pairWithCode(
-          phone,
-          address: '127.0.0.1',
-          port: fakeMac.port,
-          onComparison: (p) {
-            onPhone.add(p.code);
-            p.decide(identical: true);
-          },
+      fakeMac.codes.listen((pending) => pending.enter('123456'));
+      for (var i = 0; i < 5; i++) {
+        final shown = <String>[];
+        await expectLater(
+          ask((pending) => shown.add(pending.code!), port: fakeMac.port),
+          failsWith(PairingFailure.wrongCode),
         );
-        await client.pairWithCode(
-          fakePhone,
-          address: '127.0.0.1',
-          port: server.port,
-          onComparison: (p) => p.decide(identical: true),
-        );
-        expect(onPhone.last, isNot(onMac.last));
+        expect(shown, isNot(contains('123456')));
       }
+
+      // Il se fait passer pour le téléphone : la personne tape sur le Mac le
+      // code du vrai téléphone, que l'intermédiaire ne connaît pas.
+      final paired = <PairedDevice>[];
+      server.paired.listen(paired.add);
+      server.codes.listen((pending) => pending.enter('123456'));
+      await expectLater(
+        ask(
+          (pending) => expect(pending.code, isNot('123456')),
+          from: LocalDevice(
+            identity: attacker,
+            name: 'Téléphone',
+            platform: DevicePlatform.android,
+          ),
+        ),
+        failsWith(PairingFailure.wrongCode),
+      );
+      expect(paired, isEmpty);
     });
 
-    test('une seule comparaison à la fois', () async {
-      final first = Completer<PendingComparison>();
-      server.comparisons.listen(first.complete);
-      final ongoing = client.pairWithCode(
-        phone,
-        address: '127.0.0.1',
-        port: server.port,
-        onComparison: (p) => p.decide(identical: true),
+    test('un appareil qui prétend connaître le code est démasqué', () async {
+      // Faux Mac qui déroule l'échange avec des engagements au hasard.
+      final fake = await SecureServerSocket.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+        attacker.serverContext(),
       );
-      final pending = await first.future;
+      addTearDown(fake.close);
+      var rounds = 0;
+      fake.listen((socket) async {
+        final channel = MessageChannel(socket);
+        final nonce = secureRandomBytes(32);
+        channel.send({
+          't': 'hello',
+          'v': protocolVersion,
+          'commit': base64.encode(commitment(nonce)),
+          ...mac.describe(),
+        });
+        try {
+          await channel.receive();
+          channel.send({'t': 'reveal', 'nonce': base64.encode(nonce)});
+          await channel.receive();
+          channel
+            ..send({'t': 'enter'})
+            ..send({'t': 'typed'});
+          while (true) {
+            await channel.receive();
+            channel.send({
+              't': 'commit',
+              'c': base64.encode(secureRandomBytes(32)),
+            });
+            await channel.receive();
+            rounds++;
+            channel.send({
+              't': 'open',
+              'n': base64.encode(secureRandomBytes(16)),
+            });
+          }
+        } on Object {
+          await channel.close();
+        }
+      });
       await expectLater(
-        client.pairWithCode(
-          phone,
-          address: '127.0.0.1',
-          port: server.port,
-          onComparison: (_) => fail('ne doit pas s’afficher'),
-        ),
+        ask((_) {}, port: fake.port),
+        failsWith(PairingFailure.wrongIdentity),
+      );
+      expect(rounds, 1, reason: 'un seul bit a pu être appris');
+    });
+
+    test('une seule saisie à la fois', () async {
+      final prompt = server.codes.first;
+      final shown = Completer<String>();
+      final ongoing = ask((pending) => shown.complete(pending.code));
+      final pending = await prompt;
+      await expectLater(
+        ask((_) => fail('ne doit pas s’afficher')),
         failsWith(PairingFailure.busy),
       );
-      pending.decide(identical: true);
+      pending.enter(await shown.future);
       await ongoing;
+    });
+
+    test('une version qui compare encore les codes est refusée', () async {
+      final socket = await SecureSocket.connect(
+        '127.0.0.1',
+        server.port,
+        onBadCertificate: (_) => true,
+      );
+      final channel = MessageChannel(socket);
+      await channel.receive();
+      channel.send({
+        't': 'hello',
+        'v': protocolVersion,
+        'mode': 'code',
+        'cert': base64.encode(phone.identity.certificate),
+        'nonce': base64.encode(secureRandomBytes(32)),
+        ...phone.describe(),
+      });
+      expect((await channel.receive())['code'], 'incompatible');
+      await channel.close();
     });
 
     test('identité différente du test de présence : refus', () async {
@@ -245,7 +333,7 @@ void main() {
           address: '127.0.0.1',
           port: server.port,
           expected: attacker.fingerprint,
-          onComparison: (_) => fail('ne doit pas s’afficher'),
+          onCode: (_) => fail('ne doit pas s’afficher'),
         ),
         failsWith(PairingFailure.wrongIdentity),
       );

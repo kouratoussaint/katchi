@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/destinations.dart';
 import '../../app/router.dart';
 import '../../core/format.dart';
 import '../../core/models/device.dart';
@@ -100,7 +99,7 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
     return KatchiPage.fill(
       title: 'À qui l’envoyer\u00A0?',
       flood: KatchiPalette.send,
-      onBack: () => context.go(AppDestination.send.path),
+      onBack: () => context.go(AppRoutes.bag),
       body: FillOrScroll(
         padding: const EdgeInsets.only(bottom: 16),
         children: [

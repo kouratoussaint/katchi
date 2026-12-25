@@ -70,7 +70,7 @@ enum TransferFailure {
     'Un fichier a changé pendant l’envoi. Choisissez-le de nouveau.',
   ),
   notPaired(
-    'Votre proche ne vous reconnaît plus. Réessayez : un code à comparer '
+    'Votre proche ne vous reconnaît plus. Réessayez : un code à taper '
     's’affichera.',
   ),
   busy('Votre proche a déjà un partage en cours. Essayez dans un instant.'),
@@ -87,6 +87,38 @@ enum TransferFailure {
   final String message;
 }
 
+/// Élément d'un partage passé.
+class SharedItem {
+  const SharedItem({
+    required this.name,
+    required this.kind,
+    required this.bytes,
+    this.childCount,
+    this.doneAt,
+  });
+
+  final String name;
+  final FileKind kind;
+  final int bytes;
+  final int? childCount;
+
+  /// Heure d'arrivée, mesurée. Nulle si le partage n'est pas allé au bout :
+  /// rien n'est alors gardé.
+  final DateTime? doneAt;
+
+  /// [id] distingue deux éléments du même nom.
+  FileItem file(String id) => switch (kind) {
+    FileKind.folder => FileItem.folder(
+      id: id,
+      name: name,
+      bytes: bytes,
+      childCount: childCount ?? 0,
+    ),
+    FileKind.app => FileItem.app(id: id, name: name, bytes: bytes),
+    _ => FileItem.file(id: id, name: name, bytes: bytes),
+  };
+}
+
 /// Transfert achevé, réussi ou non.
 class TransferRecord {
   const TransferRecord({
@@ -100,6 +132,9 @@ class TransferRecord {
     this.failure,
     this.savedIn,
     this.apps = 0,
+    this.id,
+    this.startedAt,
+    this.items = const [],
   });
 
   final TransferDirection direction;
@@ -117,6 +152,29 @@ class TransferRecord {
   /// Applications d'Android parmi les éléments, le temps d'afficher le
   /// résultat : l'historique ne garde que des nombres de fichiers.
   final int apps;
+
+  /// Numéro dans la liste, une fois enregistré.
+  final int? id;
+  final DateTime? startedAt;
+
+  /// Vide dans la liste : le détail n'est lu qu'à l'ouverture d'un partage.
+  final List<SharedItem> items;
+
+  TransferRecord withItems(List<SharedItem> items) => TransferRecord(
+    id: id,
+    direction: direction,
+    peerName: peerName,
+    outcome: outcome,
+    fileCount: fileCount,
+    bytes: bytes,
+    startedAt: startedAt,
+    finishedAt: finishedAt,
+    duration: duration,
+    failure: failure,
+    savedIn: savedIn,
+    apps: apps,
+    items: items,
+  );
 }
 
 class IncomingRequest {

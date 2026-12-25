@@ -80,18 +80,16 @@ void main() {
         .pairWithDevice(devices(phone).single);
     await until(
       () =>
-          mac.read(pairingStateProvider) is PairingComparing &&
-          phone.read(pairingStateProvider) is PairingComparing,
+          mac.read(pairingStateProvider) is PairingCode &&
+          phone.read(pairingStateProvider) is PairingCode,
     );
-    final onMac = mac.read(pairingStateProvider) as PairingComparing;
-    final onPhone = phone.read(pairingStateProvider) as PairingComparing;
-    expect(onMac.code, onPhone.code);
+    final onMac = mac.read(pairingStateProvider) as PairingCode;
+    final onPhone = phone.read(pairingStateProvider) as PairingCode;
+    expect(onMac.code, isNull);
     expect(onMac.peer.name, 'Téléphone');
+    expect(onPhone.code, hasLength(6));
     expect(phone.read(pairedIdsProvider), isEmpty);
-
-    mac.read(pairingControllerProvider.notifier).decide(identical: true);
-    expect(phone.read(pairedIdsProvider), isEmpty);
-    phone.read(pairingControllerProvider.notifier).decide(identical: true);
+    mac.read(pairingControllerProvider.notifier).enterCode(onPhone.code!);
     await pairing;
     expect(phone.read(pairingStateProvider), isA<PairingSucceeded>());
     expect(phone.read(pairedIdsProvider), {devices(phone).single.id});
@@ -203,7 +201,7 @@ void main() {
     expect(locked.read(localDeviceProvider.notifier).persisted, isFalse);
   });
 
-  test('fermer la fenêtre pendant la comparaison vaut refus', () async {
+  test('fermer la fenêtre pendant la saisie vaut refus', () async {
     final mac = app('Mac', DevicePlatform.macos);
     final phone = app('Téléphone', DevicePlatform.android);
     await mac.read(receiveControllerProvider.notifier).start();
@@ -211,8 +209,8 @@ void main() {
     final pairing = phone
         .read(pairingControllerProvider.notifier)
         .pairWithAddress('127.0.0.1', ready.port);
-    await until(() => mac.read(pairingStateProvider) is PairingComparing);
-    await until(() => phone.read(pairingStateProvider) is PairingComparing);
+    await until(() => mac.read(pairingStateProvider) is PairingCode);
+    await until(() => phone.read(pairingStateProvider) is PairingCode);
     mac.read(pairingControllerProvider.notifier).close();
     await pairing;
     final state = phone.read(pairingStateProvider);

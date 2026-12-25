@@ -8,7 +8,7 @@ import '../../security/device_identity.dart';
 import '../../security/handshake.dart';
 import '../local_network.dart';
 import '../transport/message_channel.dart';
-import 'pairing_exchange.dart';
+import 'code_exchange.dart';
 import 'pairing_models.dart';
 
 /// Appareil joint avec succès, à une adresse donnée.
@@ -72,13 +72,13 @@ class PairingClient {
     LocalDevice local, {
     required String address,
     required int port,
-    required void Function(PendingComparison) onComparison,
+    required void Function(PendingCode) onCode,
     List<int>? expected,
   }) async => _pair(
     local,
     await _connect(address, port, expected: expected),
-    ConnectionMode.code,
-    onComparison: onComparison,
+    ConnectionMode.saisie,
+    onCode: onCode,
   );
 
   /// Ouvre une session de transfert avec un appareil déjà associé. L'autre
@@ -159,21 +159,14 @@ class PairingClient {
     _Connection connection,
     ConnectionMode mode, {
     List<int>? secret,
-    void Function(PendingComparison)? onComparison,
+    void Function(PendingCode)? onCode,
   }) async {
     final _Connection(:channel, :peer) = connection;
     try {
       final transcript = await _prove(local, connection, mode, secret: secret);
-      if (mode == ConnectionMode.code) {
-        await _expect(channel, 'compare');
-        final pending = PendingComparison(
-          code: transcript.comparisonCode,
-          peer: peer.device,
-        );
-        onComparison!(pending);
-        if (!await agreeOnCode(channel, pending.decision)) {
-          throw const PairingException(PairingFailure.refused);
-        }
+      if (mode == ConnectionMode.saisie) {
+        await _expect(channel, 'enter');
+        await showCode(channel, transcript, peer.device, onCode!);
       }
       await _expect(channel, 'paired');
       return PairedDevice(

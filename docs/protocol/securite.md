@@ -23,12 +23,12 @@ Hors de portée : un appareil déjà piraté, ou une personne qui tient en main 
 - L'annonce contient la version du protocole, le nom, le type d'appareil, ses adresses locales et son port. Pas d'empreinte : elle permettrait de suivre un appareil d'un réseau à l'autre.
 - Un appareil n'est affiché « Disponible » qu'après une connexion TLS réussie, jamais sur la seule foi de l'annonce.
 - Bluetooth, si la personne l'active : mêmes informations que l'annonce mDNS, avec la même méfiance.
-- Si le réseau filtre mDNS : QR Code, ou code de secours. Ce code contient l'adresse et le port, sans secret : le code à six chiffres est ensuite comparé comme d'habitude.
+- Si le réseau filtre mDNS : QR Code, ou code de secours. Ce code contient l'adresse et le port, sans secret : le code à six chiffres est ensuite tapé comme d'habitude.
 
 ## 3. Connexion chiffrée
 
 - TCP avec TLS 1.3 obligatoire ; les versions antérieures sont refusées.
-- Aucun certificat n'est accepté par défaut : l'empreinte doit être celle du QR Code, celle d'un appareil connu, ou être confirmée par le code à comparer.
+- Aucun certificat n'est accepté par défaut : l'empreinte doit être celle du QR Code, celle d'un appareil connu, ou être confirmée par le code à taper.
 - Celui qui se connecte prouve son identité en signant un message qui contient les deux empreintes et deux nombres aléatoires. Une preuve interceptée ne peut donc servir ni ailleurs ni plus tard.
 
 Cette signature remplace le certificat client de TLS : la pile TLS de Dart rejette un certificat client autosigné qu'elle ne connaît pas encore, ce qui empêche une première association.
@@ -41,11 +41,18 @@ L'appareil qui reçoit affiche un QR Code contenant : version, adresses et port 
 
 Le QR Code expire après 2 minutes, ne sert qu'une fois, et devient invalide après 5 essais faux.
 
-### Par code à comparer
+### Par code à taper
 
-Pour deux ordinateurs, ou sans caméra : les deux écrans affichent le même code à 6 chiffres, et chaque personne confirme qu'il est identique. Le code dépend des deux certificats ; un intermédiaire ferait apparaître deux codes différents. Il aurait une chance sur un million par tentative.
+L'appareil qui demande la connexion affiche un code à 6 chiffres, tiré au hasard. La personne le tape sur l'appareil qui reçoit la demande, où il n'est jamais affiché. Jusqu'à la 0.7, les deux écrans montraient le même code et chacun confirmait : il suffisait de répondre oui sans regarder.
 
-L'appareil qui reçoit s'engage sur son nombre aléatoire avant de voir celui de l'autre (empreinte envoyée d'abord, valeur ensuite). Sans cela, un intermédiaire pourrait chercher un code identique par essais successifs.
+Le code n'est jamais envoyé. Les deux appareils se prouvent qu'ils le connaissent, un bit après l'autre, en vingt tours : chacun s'engage sur son bit (HMAC-SHA256 avec un nombre aléatoire neuf), puis les engagements sont ouverts. Chaque engagement dépend aussi des deux certificats, des deux nombres aléatoires de la connexion et du rôle de celui qui le fait. C'est le principe de la « Passkey Entry » du Bluetooth.
+
+- Un intermédiaire doit deviner chaque bit avant de le voir. À la première erreur, tout s'arrête et il n'a appris qu'un bit d'un code qui ne servira plus. Il a environ une chance sur un million par essai.
+- La vérification protège les deux appareils : celui qui affiche le code n'accepte pas un simple « oui ».
+- Une erreur de frappe fait afficher un nouveau code. Trois erreurs, un refus ou deux minutes d'attente mettent fin à la demande.
+- L'ancienne méthode est refusée, pour qu'un attaquant ne puisse pas la demander à la place.
+
+L'appareil qui reçoit s'engage toujours sur son nombre aléatoire avant de voir celui de l'autre.
 
 ### Durée
 
@@ -108,3 +115,7 @@ Références : [Android, réseau local](https://developer.android.com/privacy-an
 KATCHI n'installe rien seul. La personne touche « Installer », donne une fois son accord dans les réglages d'Android, puis Android pose sa propre question et contrôle la signature. Le nom et l'icône affichés sont lus dans l'application elle-même, pas dans le nom du fichier. Android refuse une mise à jour signée par quelqu'un d'autre.
 
 Pour lister les applications à envoyer, KATCHI ne demande à voir que celles qui s'ouvrent depuis l'écran d'accueil. Cette liste ne quitte pas le téléphone.
+
+## Liste des partages
+
+Depuis la 0.8.0, le nom, la taille et l'heure de chaque fichier partagé sont gardés sur l'appareil, pour le détail des partages : 500 partages, 2000 éléments chacun. « Effacer la liste » supprime aussi ces noms. Rien n'est envoyé ailleurs, et les notifications ne citent toujours aucun fichier.

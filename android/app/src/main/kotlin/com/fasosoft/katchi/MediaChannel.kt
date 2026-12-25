@@ -51,6 +51,10 @@ class MediaChannel(private val activity: Activity) : MethodChannel.MethodCallHan
 
     private fun permissions(kind: String): Array<String> = when {
         Build.VERSION.SDK_INT < 33 -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        kind == "all" ->
+            listOf("image", "video", "audio").flatMap { permissions(it).toList() }
+                .distinct()
+                .toTypedArray()
         kind == "audio" -> arrayOf(Manifest.permission.READ_MEDIA_AUDIO)
         else -> buildList {
             add(
@@ -72,6 +76,14 @@ class MediaChannel(private val activity: Activity) : MethodChannel.MethodCallHan
     /** « all », « some » si la personne n'a donné que certaines photos, ou « none ». */
     private fun access(kind: String): String {
         val wanted = permissions(kind)
+        if (kind == "all") {
+            val whole = listOf("image", "video", "audio").count { access(it) == "all" }
+            return when {
+                whole == 3 -> "all"
+                wanted.any(::granted) -> "some"
+                else -> "none"
+            }
+        }
         return when {
             granted(wanted[0]) -> "all"
             wanted.size > 1 && granted(wanted[1]) -> "some"
@@ -127,6 +139,7 @@ class MediaChannel(private val activity: Activity) : MethodChannel.MethodCallHan
         val source = when (kind) {
             "image" -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             "video" -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            "all" -> MediaStore.Files.getContentUri("external")
             else -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         }
         val timed = kind != "image"
@@ -135,10 +148,15 @@ class MediaChannel(private val activity: Activity) : MethodChannel.MethodCallHan
             add(MediaStore.MediaColumns.DISPLAY_NAME)
             add(MediaStore.MediaColumns.SIZE)
             if (timed) add("duration")
+            if (kind == "all") add(MediaStore.Files.FileColumns.MEDIA_TYPE)
         }.toTypedArray()
         // Les sonneries et alertes du système ne sont pas de la musique.
         val where = "${MediaStore.MediaColumns.SIZE} > 0" +
-            if (kind == "audio") " AND ${MediaStore.Audio.Media.IS_MUSIC} != 0" else ""
+            when (kind) {
+                "audio" -> " AND ${MediaStore.Audio.Media.IS_MUSIC} != 0"
+                "all" -> " AND ${MediaStore.Files.FileColumns.MEDIA_TYPE} IN ($IMAGE, $AUDIO, $VIDEO)"
+                else -> ""
+            }
         val order = "${MediaStore.MediaColumns.DATE_ADDED} DESC, ${MediaStore.MediaColumns._ID} DESC"
         val cursor = if (Build.VERSION.SDK_INT >= 26) {
             val query = Bundle().apply {
@@ -158,7 +176,16 @@ class MediaChannel(private val activity: Activity) : MethodChannel.MethodCallHan
                 (Build.VERSION.SDK_INT >= 30 || Build.VERSION.SDK_INT < 26)
             if (!honored) it.moveToPosition(offset - 1)
             while (found.size < limit && it.moveToNext()) {
-                val uri = ContentUris.withAppendedId(source, it.getLong(0)).toString()
+                val collection = if (kind != "all") {
+                    source
+                } else {
+                    when (it.getInt(4)) {
+                        IMAGE -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                        VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                        else -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                    }
+                }
+                val uri = ContentUris.withAppendedId(collection, it.getLong(0)).toString()
                 found.add(
                     mapOf(
                         "uri" to uri,
@@ -203,5 +230,8 @@ class MediaChannel(private val activity: Activity) : MethodChannel.MethodCallHan
 
     private companion object {
         const val REQUEST = 4107
+        const val IMAGE = MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
+        const val AUDIO = MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO
+        const val VIDEO = MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
     }
 }

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/destinations.dart';
 import '../../app/navigation.dart';
+import '../../app/router.dart';
 import '../../core/services.dart';
 import '../../design_system/design_system.dart';
 import '../devices/local_device.dart';
@@ -23,8 +24,13 @@ class HomePage extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final records = ref.watch(historyProvider).take(wide ? 2 : 3).toList();
     final now = ref.watch(clockProvider)();
-    void open(AppDestination destination) =>
-        openSection(context, ref, destination);
+    void open(AppDestination destination) {
+      // « Envoyer » montre tout ; les raccourcis mènent à un seul type.
+      if (destination == AppDestination.send) {
+        ref.read(sendTabProvider.notifier).show(SendTab.all);
+      }
+      openSection(context, ref, destination);
+    }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: palette.dark
@@ -117,7 +123,16 @@ class HomePage extends ConsumerWidget {
                       RowList(
                         children: [
                           for (final record in records)
-                            HistoryRow(record: record, now: now),
+                            HistoryRow(
+                              record: record,
+                              now: now,
+                              onTap: switch (record.id) {
+                                null => null,
+                                final id => () => context.go(
+                                  AppRoutes.shareFromHome(id),
+                                ),
+                              },
+                            ),
                         ],
                       ),
                   ],
@@ -186,7 +201,10 @@ class _Categories extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tabs = ref.watch(sendActionsProvider)?.tabs ?? SendTab.values;
+    final tabs = [
+      for (final tab in ref.watch(sendActionsProvider)?.tabs ?? SendTab.values)
+        if (tab != SendTab.all) tab,
+    ];
     final style = Theme.of(context).textTheme.labelMedium;
     Widget category(SendTab tab) {
       void open() {

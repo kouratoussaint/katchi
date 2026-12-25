@@ -225,13 +225,12 @@ void main() {
     sendTo(phone, device);
     await until(
       () =>
-          mac.read(pairingStateProvider) is PairingComparing &&
-          phone.read(pairingStateProvider) is PairingComparing,
+          mac.read(pairingStateProvider) is PairingCode &&
+          phone.read(pairingStateProvider) is PairingCode,
     );
     expect(requests(mac), isEmpty);
-    for (final side in [mac, phone]) {
-      side.read(pairingControllerProvider.notifier).decide(identical: true);
-    }
+    final shown = phone.read(pairingStateProvider) as PairingCode;
+    mac.read(pairingControllerProvider.notifier).enterCode(shown.code!);
     // L'envoi suit l'association, une fois la question de confiance réglée.
     await until(() => phone.read(pairingStateProvider) is PairingSucceeded);
     phone.read(pairingControllerProvider.notifier).close();
@@ -252,7 +251,7 @@ void main() {
     expect(last(phone)!.failure, TransferFailure.notPaired);
     expect(requests(mac), isEmpty);
     phone.read(transferActionsProvider)!.retry!();
-    await until(() => mac.read(pairingStateProvider) is PairingComparing);
+    await until(() => mac.read(pairingStateProvider) is PairingCode);
     mac.read(pairingControllerProvider.notifier).close();
     await until(() => phone.read(pairingStateProvider) is PairingFailed);
   });

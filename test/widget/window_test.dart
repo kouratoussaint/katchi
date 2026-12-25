@@ -25,6 +25,7 @@ void main() {
   const phoneOnly = {
     'photos',
     'photos-sombre',
+    'tout',
     'musique',
     'applications',
     'applications-sombre',

@@ -23,19 +23,25 @@ class PairingConnecting extends PairingState {
   const PairingConnecting();
 }
 
-/// Les deux personnes comparent le code.
-class PairingComparing extends PairingState {
-  const PairingComparing({
-    required this.code,
+/// Celui qui demande la connexion montre un code ; celui qui la reçoit le tape.
+class PairingCode extends PairingState {
+  const PairingCode({
     required this.peer,
-    this.confirmed = false,
+    this.code,
+    this.retry = false,
+    this.checking = false,
   });
 
-  final String code;
   final Device peer;
 
-  /// Vrai si l'utilisateur a confirmé et que l'autre appareil doit répondre.
-  final bool confirmed;
+  /// Code à dicter. Nul si c'est ici qu'il faut le taper.
+  final String? code;
+
+  /// Vrai si le code précédent a été mal tapé.
+  final bool retry;
+
+  /// Vrai pendant la vérification du code tapé.
+  final bool checking;
 }
 
 class PairingSucceeded extends PairingState {
@@ -112,11 +118,11 @@ class _WifiNeeded implements Exception {
 
 /// Déroulé d'une association, qu'elle vienne d'ici ou de l'autre appareil.
 class PairingController extends Notifier<PairingState> {
-  PendingComparison? _pending;
+  PendingCode? _pending;
   Completer<void>? _closed;
 
-  /// Choix fait en répondant au code : retenir l'appareil ou non. Nul si la
-  /// question reste à poser.
+  /// Choix fait pendant l'échange du code : retenir l'appareil ou non. Nul si
+  /// la question reste à poser.
   bool? _remember;
 
   /// Identifie la tentative en cours : le résultat d'une tentative quittée par
@@ -178,21 +184,21 @@ class PairingController extends Notifier<PairingState> {
           address: reachable.address,
           port: reachable.port,
           expected: reachable.fingerprint,
-          onComparison: _show,
+          onCode: _show,
         );
   });
 
   Future<Device?> pairWithAddress(String address, int port) => _run(
     (local) => ref
         .read(pairingClientProvider)
-        .pairWithCode(local, address: address, port: port, onComparison: _show),
+        .pairWithCode(local, address: address, port: port, onCode: _show),
   );
 
   /// Appareil relié, ou nul si la tentative échoue ou est abandonnée.
   Future<Device?> _run(
     Future<PairedDevice> Function(LocalDevice) action,
   ) async {
-    if (state is PairingConnecting || state is PairingComparing) return null;
+    if (state is PairingConnecting || state is PairingCode) return null;
     final attempt = ++_attempt;
     state = const PairingConnecting();
     try {
@@ -215,10 +221,11 @@ class PairingController extends Notifier<PairingState> {
     return null;
   }
 
-  void showIncoming(PendingComparison pending) {
+  void showIncoming(PendingCode pending) {
     // Une association est déjà à l'écran : refuser la nouvelle demande.
-    if (state is PairingConnecting || state is PairingComparing) {
-      pending.decide(identical: false);
+    final again = pending.retry && state is PairingCode;
+    if (!again && (state is PairingConnecting || state is PairingCode)) {
+      pending.cancel();
       return;
     }
     _attempt++;
@@ -257,36 +264,36 @@ class PairingController extends Notifier<PairingState> {
   }
 
   void incomingFailed(PairingFailure failure) {
-    if (state is PairingComparing) _finish(PairingFailed(failure));
+    if (state is PairingCode) _finish(PairingFailed(failure));
   }
 
-  void decide({required bool identical, bool? remember}) {
+  /// Retenir ou non cet appareil, une fois le code vérifié.
+  void remember({required bool value}) => _remember = value;
+
+  void enterCode(String code) {
     final current = state;
-    if (current is! PairingComparing) return;
-    _remember = remember;
-    if (identical) {
-      state = PairingComparing(
-        code: current.code,
-        peer: current.peer,
-        confirmed: true,
-      );
-    }
-    _pending?.decide(identical: identical);
+    if (current is! PairingCode || current.code != null) return;
+    state = PairingCode(peer: current.peer, checking: true);
+    _pending?.enter(code);
   }
 
-  /// Ferme la fenêtre. Une comparaison en attente vaut alors refus.
+  /// Ferme la fenêtre. Un code en attente vaut alors refus.
   void close() {
-    _pending?.decide(identical: false);
+    _pending?.cancel();
     _attempt++;
     _finish(const PairingIdle());
     _closed?.complete();
     _closed = null;
   }
 
-  void _show(PendingComparison pending) {
-    _remember = null;
+  void _show(PendingCode pending) {
+    if (!pending.retry) _remember = null;
     _pending = pending;
-    state = PairingComparing(code: pending.code, peer: pending.peer);
+    state = PairingCode(
+      peer: pending.peer,
+      code: pending.code,
+      retry: pending.retry,
+    );
   }
 
   void _finish(PairingState next) {

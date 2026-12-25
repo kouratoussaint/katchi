@@ -14,10 +14,13 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     registerBackground(flutterViewController.engine.binaryMessenger)
+    menuBar = MenuBar(messenger: flutterViewController.engine.binaryMessenger, window: self)
+    isReleasedWhenClosed = false
 
     super.awakeFromNib()
   }
 
+  private(set) var menuBar: MenuBar?
   private var activity: NSObjectProtocol?
 
   /// Pendant un transfert, macOS ne doit ni ralentir KATCHI derriere une autre
@@ -44,10 +47,15 @@ class MainFlutterWindow: NSWindow {
     activity = nil
   }
 
-  /// Fermer la seule fenetre quitte KATCHI : passer par la sortie normale laisse
+  /// Avec KATCHI dans la barre des menus, fermer la fenetre la cache seulement.
+  /// Sinon, fermer la seule fenetre quitte KATCHI : passer par la sortie normale laisse
   /// l'application demander confirmation pendant un transfert.
   override func performClose(_ sender: Any?) {
-    NSApp.terminate(sender)
+    if MenuBar.isActive {
+      orderOut(sender)
+    } else {
+      NSApp.terminate(sender)
+    }
   }
 
   /// Taille de depart, reduite en gardant ses proportions si l'ecran est petit.

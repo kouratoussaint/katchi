@@ -106,6 +106,8 @@ void main() {
     await back(tester);
     expect(find.text('À qui l’envoyer\u00A0?'), findsOneWidget);
     await back(tester);
+    expect(find.text('Votre sacoche'), findsOneWidget);
+    await back(tester);
     expect(find.text('Que voulez-vous envoyer\u00A0?'), findsOneWidget);
     await back(tester);
     expect(find.byType(HomeGuide), findsOneWidget);

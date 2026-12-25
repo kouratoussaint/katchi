@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/models/device.dart';
 import '../../core/sounds.dart';
 import '../../design_system/design_system.dart';
 import 'pairing_state.dart';
@@ -26,7 +28,7 @@ class _PairingHostState extends ConsumerState<PairingHost> {
     super.initState();
     ref.listenManual(pairingStateProvider, (before, now) {
       final play = ref.read(playSoundProvider);
-      if (now is PairingComparing && before is! PairingComparing) {
+      if (now is PairingCode && before is! PairingCode) {
         play(KatchiSound.request);
       }
       if (now is PairingFailed) play(KatchiSound.no);
@@ -97,7 +99,12 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         message: 'Je rejoins l’appareil de votre proche.',
         children: [SoftButton(label: 'Annuler', onPressed: _controller.close)],
       ),
-      final PairingComparing state => _comparison(state),
+      PairingCode(:final code?, :final peer, :final retry) => _ShowCode(
+        code: code,
+        peer: peer,
+        retry: retry,
+      ),
+      final PairingCode state => _EnterCode(state),
       PairingSucceeded(:final peer, trusted: true) => SheetContent(
         pose: TchiPose.yes,
         title: 'C’est bien ${peer.name}\u00A0!',
@@ -148,52 +155,165 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       ),
     },
   );
+}
 
-  Widget _comparison(PairingComparing state) {
-    final peer = state.peer;
-    final where = peer.platform.isMobile ? 'téléphone' : 'ordinateur';
-    void yes({required bool remember}) =>
-        _controller.decide(identical: true, remember: remember);
-    if (state.confirmed) {
-      return SheetContent(
-        pose: TchiPose.wait,
-        title: 'J’attends ${peer.name}',
-        message: 'Votre proche doit aussi répondre oui sur son écran.',
-        children: [
-          _Digits(state.code),
-          const SizedBox(height: 16),
-          SoftButton(label: 'Annuler', onPressed: _controller.close),
-        ],
-      );
+/// Ici, l'appareil qui demande la connexion.
+class _ShowCode extends ConsumerWidget {
+  const _ShowCode({
+    required this.code,
+    required this.peer,
+    required this.retry,
+  });
+
+  final String code;
+  final Device peer;
+  final bool retry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SheetContent(
+    pose: retry ? TchiPose.sad : TchiPose.point,
+    title: 'Donnez ce code à ${peer.name}',
+    message: retry
+        ? 'Le code tapé n’était pas le bon. En voici un nouveau.'
+        : 'Votre proche doit le taper sur son ${_screen(peer)}.',
+    children: [
+      _Digits(code),
+      const SizedBox(height: 10),
+      _Remember(peer),
+      const SizedBox(height: 10),
+      SoftButton(
+        label: 'Annuler',
+        onPressed: ref.read(pairingControllerProvider.notifier).close,
+      ),
+    ],
+  );
+}
+
+String _screen(Device peer) =>
+    peer.platform.isMobile ? 'téléphone' : 'ordinateur';
+
+/// Ici, l'appareil qui reçoit la demande : le code se lit sur l'autre.
+class _EnterCode extends ConsumerStatefulWidget {
+  const _EnterCode(this.state);
+
+  final PairingCode state;
+
+  @override
+  ConsumerState<_EnterCode> createState() => _EnterCodeState();
+}
+
+class _EnterCodeState extends ConsumerState<_EnterCode> {
+  final _code = TextEditingController();
+  final _focus = FocusNode();
+
+  PairingController get _controller =>
+      ref.read(pairingControllerProvider.notifier);
+
+  @override
+  void didUpdateWidget(_EnterCode old) {
+    super.didUpdateWidget(old);
+    if (widget.state.retry && !old.state.retry ||
+        old.state.checking && !widget.state.checking) {
+      _code.clear();
+      _focus.requestFocus();
     }
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_code.text.length == 6) _controller.enterCode(_code.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final PairingCode(:peer, :retry, :checking) = widget.state;
     return SheetContent(
-      pose: TchiPose.think,
-      title: 'Première fois avec ${peer.name}',
-      message: 'Le même code s’affiche sur son $where\u00A0?',
+      pose: checking
+          ? TchiPose.wait
+          : retry
+          ? TchiPose.sad
+          : TchiPose.hear,
+      title: '${peer.name} veut se relier à vous',
+      message: checking
+          ? 'Je vérifie…'
+          : retry
+          ? 'Ce n’est pas le bon code. Un nouveau s’affiche chez votre proche.'
+          : 'Tapez le code affiché sur son ${_screen(peer)}.',
       children: [
-        _Digits(state.code),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: () => yes(remember: true),
-          child: Text(
-            'Oui, et retenir ${peer.name}',
-            textAlign: TextAlign.center,
-          ),
+        TextField(
+          controller: _code,
+          focusNode: _focus,
+          autofocus: true,
+          enabled: !checking,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.center,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(6),
+          ],
+          style: Theme.of(context).textTheme.headlineMedium
+              ?.copyWith(fontSize: 28, letterSpacing: 10),
+          decoration: const InputDecoration(labelText: 'Code à 6 chiffres'),
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: 10),
+        _Remember(peer),
+        const SizedBox(height: 10),
         ButtonPair(
-          first: SoftButton(
-            label: 'Oui, cette fois',
-            onPressed: () => yes(remember: false),
-          ),
-          second: SoftButton(
-            label: 'Non',
-            onPressed: () => _controller.decide(identical: false),
+          first: SoftButton(label: 'Refuser', onPressed: _controller.close),
+          second: FilledButton(
+            onPressed: checking || _code.text.length != 6 ? null : _submit,
+            child: const Text('Valider'),
           ),
         ),
       ],
     );
   }
+}
+
+/// Retenir l'appareil évite de refaire un code au prochain partage.
+class _Remember extends ConsumerStatefulWidget {
+  const _Remember(this.peer);
+
+  final Device peer;
+
+  @override
+  ConsumerState<_Remember> createState() => _RememberState();
+}
+
+class _RememberState extends ConsumerState<_Remember> {
+  bool _value = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _tell();
+  }
+
+  void _tell() =>
+      ref.read(pairingControllerProvider.notifier).remember(value: _value);
+
+  @override
+  Widget build(BuildContext context) => CheckboxListTile(
+    value: _value,
+    onChanged: (value) {
+      setState(() => _value = value!);
+      _tell();
+    },
+    controlAffinity: ListTileControlAffinity.leading,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+    title: Text(
+      'Le reconnaître tout seul la prochaine fois',
+      style: Theme.of(context).textTheme.titleSmall,
+    ),
+  );
 }
 
 class _Digits extends StatelessWidget {

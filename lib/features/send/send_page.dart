@@ -354,6 +354,7 @@ class _MediaPaneState extends ConsumerState<_MediaPane> {
   }
 
   String get _what => switch (widget.kind) {
+    MediaKind.all => 'vos fichiers',
     MediaKind.image => 'vos photos',
     MediaKind.video => 'vos vidéos',
     MediaKind.audio => 'votre musique',
@@ -363,16 +364,18 @@ class _MediaPaneState extends ConsumerState<_MediaPane> {
   Widget build(BuildContext context) {
     final state = ref.watch(mediaProvider(widget.kind));
     final side = context.pageMargin;
+    final everything = widget.kind == MediaKind.all;
     final other = SoftButton(
       icon: Icons.folder_open_rounded,
-      label: 'Chercher ailleurs',
+      label: everything ? 'Choisir d’autres fichiers' : 'Chercher ailleurs',
       onPressed: widget.onOther,
     );
     // Fichiers ajoutés par le sélecteur, absents de la liste du téléphone.
     final known = {for (final item in state.items) item.file.id};
     final extra = [
       for (final item in widget.selection.items)
-        if (SendTab.of(item.kind).media == widget.kind &&
+        if ((widget.kind == MediaKind.all ||
+                SendTab.of(item.kind).media == widget.kind) &&
             !known.contains(item.id))
           MediaItem(uri: item.id, name: item.name, bytes: item.bytes),
     ];
@@ -425,6 +428,12 @@ class _MediaPaneState extends ConsumerState<_MediaPane> {
       },
       child: CustomScrollView(
         slivers: [
+          // Les documents ne sont pas dans cette liste : les proposer d'abord.
+          if (everything)
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(side, 0, side, 10),
+              sliver: SliverToBoxAdapter(child: other),
+            ),
           SliverPadding(
             padding: EdgeInsets.symmetric(horizontal: side),
             sliver: switch (widget.kind) {
@@ -464,7 +473,15 @@ class _MediaPaneState extends ConsumerState<_MediaPane> {
           SliverPadding(
             padding: EdgeInsets.fromLTRB(side, 14, side, 18),
             sliver: SliverToBoxAdapter(
-              child: partial
+              child: everything
+                  ? partial
+                        ? SoftButton(
+                            icon: Icons.add_photo_alternate_outlined,
+                            label: 'En montrer plus',
+                            onPressed: _controller.request,
+                          )
+                        : null
+                  : partial
                   ? ButtonPair(
                       first: SoftButton(
                         icon: Icons.add_photo_alternate_outlined,
@@ -590,6 +607,7 @@ class _ChosenPane extends StatelessWidget {
   final bool canDrop;
 
   String get _add => switch (tab) {
+    SendTab.all => 'Choisir des fichiers',
     SendTab.photos => 'Choisir des photos',
     SendTab.videos => 'Choisir des vidéos',
     SendTab.music => 'Choisir de la musique',
@@ -605,8 +623,6 @@ class _ChosenPane extends StatelessWidget {
         if (tab.accepts(item.kind)) item,
     ];
     final side = context.pageMargin;
-    final visual = tab == SendTab.photos || tab == SendTab.videos;
-    final checked = selection.checkedIds;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(side, 0, side, 18),
       child: Column(
@@ -618,37 +634,96 @@ class _ChosenPane extends StatelessWidget {
             compact: items.isNotEmpty || !canDrop,
             onTap: onAdd,
           ),
-          if (items.isNotEmpty) const SizedBox(height: 12),
-          if (visual)
-            GridView.builder(
-              shrinkWrap: true,
-              primary: false,
-              padding: EdgeInsets.zero,
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 134,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-              ),
-              itemCount: items.length,
-              itemBuilder: (_, i) => FileTile(
-                item: items[i],
-                selected: checked.contains(items[i].id),
-                onTap: onToggle,
-              ),
-            )
-          else
-            for (final item in items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: FileLine(
-                  item: item,
-                  detail: fileDetail(item),
-                  selected: checked.contains(item.id),
-                  onTap: onToggle,
-                ),
-              ),
+          if (items.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _files(tab, items),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _files(SendTab type, List<FileItem> items) {
+    final checked = selection.checkedIds;
+    // Tout mélangé, en vignettes ; la sacoche range ensuite par type.
+    if (type == SendTab.all ||
+        type == SendTab.photos ||
+        type == SendTab.videos) {
+      return GridView.builder(
+        shrinkWrap: true,
+        primary: false,
+        padding: EdgeInsets.zero,
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 134,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+        ),
+        itemCount: items.length,
+        itemBuilder: (_, i) => FileTile(
+          item: items[i],
+          selected: checked.contains(items[i].id),
+          onTap: onToggle,
+        ),
+      );
+    }
+    return Column(
+      children: [
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: FileLine(
+              item: item,
+              detail: fileDetail(item),
+              selected: checked.contains(item.id),
+              onTap: onToggle,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// « Photos », leur nombre et leur poids.
+class TypeTitle extends StatelessWidget {
+  const TypeTitle({
+    super.key,
+    required this.type,
+    required this.items,
+    this.action,
+  });
+
+  final SendTab type;
+  final List<FileItem> items;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        DrawnIcon(type.icon, size: 20),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text.rich(
+              TextSpan(
+                text: '${type.label} (${items.length})',
+                style: textTheme.titleMedium,
+                children: [
+                  TextSpan(
+                    text: '  ${formatBytes(totalBytes(items))}',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: context.palette.soft,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        ?action,
+      ],
     );
   }
 }
@@ -761,6 +836,20 @@ class FileTile extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 FileThumb(item: item, iconSize: 36),
+                // Sans image à voir, il faut au moins un nom.
+                if (item.kind != FileKind.image && item.kind != FileKind.video)
+                  Positioned(
+                    left: 6,
+                    right: 6,
+                    bottom: duration == null ? 6 : 26,
+                    child: Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
                 if (duration case final duration?)
                   Positioned(
                     left: 7,
@@ -1034,7 +1123,7 @@ class _Bag extends ConsumerWidget {
                   onPressed: enabled && count > 0
                       ? () {
                           ref.read(playSoundProvider)(KatchiSound.tap);
-                          context.go(AppRoutes.recipient);
+                          context.go(AppRoutes.bag);
                         }
                       : null,
                   child: count == 0

@@ -23,7 +23,7 @@ class LocalDevice {
   Map<String, Object?> describe() => {'name': name, 'platform': platform.name};
 }
 
-/// Appareil dont l'empreinte a été vérifiée par QR Code ou par comparaison.
+/// Appareil dont l'empreinte a été vérifiée par QR Code ou par code tapé.
 class PairedDevice {
   const PairedDevice({
     required this.device,
@@ -49,7 +49,8 @@ enum PairingFailure {
     'Ce n’est pas l’appareil qui affichait ce code. J’ai tout arrêté, par '
     'prudence.',
   ),
-  refused('Les codes étaient différents, ou la réponse a été non.'),
+  refused('La demande a été refusée, ou est restée sans réponse.'),
+  wrongCode('Le code a été mal tapé trois fois. Recommencez au calme.'),
   busy('Votre proche répond déjà à quelqu’un. Essayez dans un instant.'),
   incompatible('Mettez KATCHI à jour sur les deux appareils, puis réessayez.'),
   interrupted('La liaison s’est coupée. Essayez encore.');
@@ -68,18 +69,29 @@ class PairingException implements Exception {
   String toString() => 'PairingException(${failure.name})';
 }
 
-/// Code affiché sur les deux écrans, en attente de l'avis de l'utilisateur.
-class PendingComparison {
-  PendingComparison({required this.code, required this.peer});
+/// Code à dicter ou à taper, en attente de la personne.
+class PendingCode {
+  PendingCode({required this.peer, this.code, this.retry = false});
 
-  final String code;
   final Device peer;
-  final _decision = Completer<bool>();
 
-  Future<bool> get decision => _decision.future;
+  /// Code à montrer. Nul si c'est ici qu'il faut le taper.
+  final String? code;
 
-  void decide({required bool identical}) {
-    if (!_decision.isCompleted) _decision.complete(identical);
+  /// Vrai si le code précédent a été mal tapé.
+  final bool retry;
+
+  final _answer = Completer<String?>();
+
+  /// Code tapé, ou nul si la personne renonce.
+  Future<String?> get answer => _answer.future;
+
+  void enter(String code) {
+    if (!_answer.isCompleted) _answer.complete(code);
+  }
+
+  void cancel() {
+    if (!_answer.isCompleted) _answer.complete(null);
   }
 }
 

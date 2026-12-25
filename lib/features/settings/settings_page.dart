@@ -90,6 +90,20 @@ class SettingsPage extends ConsumerWidget {
               change.setDark(on);
             },
           ),
+          if (ref.watch(menuBarProvider) != null) ...[
+            line,
+            toggle(
+              icon: Icons.web_asset_rounded,
+              title: 'Rester en haut de l’écran',
+              subtitle:
+                  'Des raccourcis dans la barre du Mac, même fenêtre fermée',
+              value: preferences.menuBar,
+              onChanged: (on) {
+                ref.read(playSoundProvider)(KatchiSound.tap);
+                change.setMenuBar(on);
+              },
+            ),
+          ],
           line,
           toggle(
             icon: Icons.bluetooth_rounded,

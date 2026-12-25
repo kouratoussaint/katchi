@@ -1,5 +1,13 @@
 # Livraisons et état des plateformes
 
+## 0.8.0 : sacoche, détail des partages, code à taper et barre du Mac, en validation
+
+- Envoyer s'ouvre sur « Tout » : photos, vidéos, musiques et documents se choisissent ensemble. « Votre sacoche » les range ensuite par type, avant de choisir à qui les envoyer.
+- Détail de chaque partage, dès la fin ou depuis la liste : avec qui, quand, durée, vitesse, et pour chaque fichier son nom, sa taille et son heure d'arrivée. Les partages d'avant la 0.8.0 n'ont pas cette liste.
+- Première connexion : l'appareil qui demande affiche un code, et la personne le tape sur l'appareil qui reçoit la demande.
+- Mac : icône dans la barre du haut, avec Envoyer, Recevoir, Transferts, dossier et Réglages. Fermer la fenêtre laisse KATCHI ouverte ; « Quitter KATCHI » la ferme. Réglable.
+- Une première connexion demande la 0.8.0 des deux côtés. Les appareils déjà retenus et le scan du code continuent avec la 0.4.0 et plus.
+
 ## 0.7.1 : bouton retour, en validation
 
 - Le bouton ou le geste retour d'Android rouvre l'écran précédent : la sous-page se ferme, puis la section d'avant revient telle qu'elle était.

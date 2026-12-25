@@ -10,7 +10,7 @@ Un seul projet Flutter pour les quatre plateformes. Identifiant : `com.fasosoft.
 | `lib/features` | Écrans et leurs états, par fonction | Lot 02 |
 | `catalogue` | Revue visuelle avec données d'exemple, hors application | Lot 02 |
 | `lib/network/discovery` | Annonce et recherche mDNS | Lot 03 |
-| `lib/network/pairing` | Association par QR Code ou code à comparer | Lot 03 |
+| `lib/network/pairing` | Association par QR Code ou code à taper | Lot 03 |
 | `lib/network/transport` | Trames sur la connexion TLS | Lots 03 et 04 |
 | `lib/transfer` | Moteur et liste des fichiers | Lots 04 et 05 |
 | `lib/security` | Identité et preuves | Lot 03 |
@@ -36,7 +36,7 @@ Les versions sont verrouillées par `pubspec.lock`. Les paquets réseau et de s�
 | `sqlite3` 3.9.4 | Historique et appareils de confiance, sur les quatre systèmes | MIT |
 | `flutter_local_notifications` 23.2.0 | Notifications du système, sans serveur | BSD-3 |
 
-`sqflite` a été écarté : il n'existe pas pour Windows. La base est `katchi.db`, dans le dossier privé de l'application. Elle garde les 500 derniers transferts, sans aucun nom de fichier.
+`sqflite` a été écarté : il n'existe pas pour Windows. La base est `katchi.db`, dans le dossier privé de l'application. Elle garde les 500 derniers transferts, avec le nom, la taille et l'heure de chaque élément.
 
 ### Fichiers (Lot 04), examinés le 25/12/2026
 

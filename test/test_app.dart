@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/app/app.dart';
+import 'package:katchi/core/menu_bar.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/services.dart';
 import 'package:katchi/core/sounds.dart';
@@ -34,6 +35,7 @@ Future<void> pumpKatchi(
   MediaLibrary? media,
   AppLibrary? apps,
   FakeSounds? sounds,
+  MenuBar? menuBar,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -56,6 +58,7 @@ Future<void> pumpKatchi(
         soundPlayerProvider.overrideWithValue(sounds ?? FakeSounds()),
         mediaLibraryProvider.overrideWithValue(media),
         appLibraryProvider.overrideWithValue(apps),
+        menuBarProvider.overrideWithValue(menuBar),
         systemDeviceNameProvider.overrideWith((_) => 'Téléphone de test'),
         ...overrides,
       ],

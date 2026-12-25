@@ -132,8 +132,8 @@ class ReceiveController extends Notifier<ReceiveState> {
       if (generation != _generation) return await server.close();
       _server = server;
       final pairing = ref.read(pairingControllerProvider.notifier);
-      server.comparisons.listen(pairing.showIncoming);
-      server.comparisonFailures.listen(pairing.incomingFailed);
+      server.codes.listen(pairing.showIncoming);
+      server.codeFailures.listen(pairing.incomingFailed);
       server.paired.listen((paired) {
         // Le secret a servi : en préparer un autre.
         _publish(renew: true);

@@ -25,7 +25,7 @@ class TooManyFiles implements Exception {
 }
 
 /// Ce que la personne cherche, pour n'ouvrir que les fichiers utiles.
-enum PickKind { photos, videos, music, documents, apps }
+enum PickKind { any, photos, videos, music, documents, apps }
 
 /// Sélecteurs du système. KATCHI ne lit que ce que la personne a choisi.
 abstract interface class OutgoingFiles {

@@ -3,7 +3,7 @@ import 'pairing_models.dart';
 
 /// Code court à recopier quand la recherche et l'appareil photo ne suffisent
 /// pas. Il dit seulement où joindre l'appareil : le code à six chiffres reste
-/// comparé ensuite.
+/// à taper ensuite.
 const _letters = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 String rescueCode(String address, int port) {

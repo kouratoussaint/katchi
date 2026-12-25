@@ -4,7 +4,7 @@ import '../core/models/file_item.dart';
 import 'outgoing_files.dart';
 
 /// Catégories que le téléphone sait lister.
-enum MediaKind { image, video, audio }
+enum MediaKind { all, image, video, audio }
 
 enum MediaAccess {
   all,

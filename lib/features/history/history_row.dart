@@ -5,7 +5,10 @@ import '../../core/models/transfer.dart';
 import '../../design_system/design_system.dart';
 
 class HistoryRow extends StatelessWidget {
-  const HistoryRow({super.key, required this.record, this.now});
+  const HistoryRow({super.key, required this.record, this.now, this.onTap});
+
+  /// Ouvre le détail.
+  final VoidCallback? onTap;
 
   final TransferRecord record;
 
@@ -32,6 +35,10 @@ class HistoryRow extends StatelessWidget {
     };
     return MergeSemantics(
       child: KatchiRow(
+        onTap: onTap,
+        trailing: onTap == null
+            ? null
+            : Icon(Icons.chevron_right_rounded, color: palette.soft),
         leading: Container(
           width: 42,
           height: 42,

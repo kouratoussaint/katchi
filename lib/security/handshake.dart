@@ -63,16 +63,16 @@ class HandshakeTranscript {
   List<int> qrProof(List<int> secret) =>
       Hmac(sha256, secret).convert(_bytes('qr')).bytes;
 
-  /// Code à six chiffres, identique sur les deux écrans sans intermédiaire.
-  String get comparisonCode {
-    final digest = sha256.convert(_bytes('code')).bytes;
-    var value = 0;
-    for (final byte in digest.take(8)) {
-      value = (value * 256 + byte) % 1000000;
-    }
-    return value.toString().padLeft(6, '0');
-  }
+  /// Un bit du code tapé, lié à cette connexion et à celui qui le prouve.
+  List<int> codeRound(String role, int round, int bit) => [
+    ..._bytes('saisie $role'),
+    round,
+    bit,
+  ];
 }
+
+/// Code à six chiffres, imprévisible et valable une seule fois.
+String randomCode() => _random.nextInt(1000000).toString().padLeft(6, '0');
 
 /// Engagement sur un nombre aléatoire avant de le révéler.
 List<int> commitment(List<int> nonce) => sha256.convert(nonce).bytes;

@@ -62,15 +62,21 @@ void main() {
         ),
       ),
     );
+    // « Tout » montre tous les types ensemble.
+    expect(find.bySemanticsLabel(RegExp('^Rapport.pdf')), findsOneWidget);
+    await tester.tap(find.text('Choisir des fichiers'));
     await tester.tap(find.bySemanticsLabel(RegExp('^IMG_20261220')));
-    await tester.tap(find.text('Choisir des photos'));
-    expect(calls, ['IMG_20261220.jpg', 'ajouter Photos']);
-    await tester.ensureVisible(find.text('Documents'));
-    await tester.tap(find.text('Documents'));
+    expect(calls, ['ajouter Tout', 'IMG_20261220.jpg']);
+    await tester.ensureVisible(find.text('Documents').first);
+    await tester.tap(find.text('Documents').first);
     await settle(tester);
     expect(find.text('Rapport.pdf'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^IMG_')), findsNothing);
     await tester.tap(find.text('Envoyer 3 éléments'));
+    await settle(tester);
+    expect(find.text('Votre sacoche'), findsOneWidget);
+    expect(find.textContaining('Photos (1)'), findsOneWidget);
+    await tester.tap(find.textContaining('Continuer'));
     await settle(tester);
     expect(find.text('À qui l’envoyer\u00A0?'), findsOneWidget);
   });

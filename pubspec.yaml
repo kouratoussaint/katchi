@@ -1,7 +1,7 @@
 name: katchi
 description: "KATCHI - Le transfert de fichiers sans frontières"
 publish_to: 'none'
-version: 0.7.1+10
+version: 0.8.0+11
 
 environment:
   sdk: ^3.14.4

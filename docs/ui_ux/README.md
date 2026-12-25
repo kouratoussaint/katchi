@@ -22,6 +22,7 @@ Maquette « KATCHI avec Tchi », validée le 25/12/2026. Logo, nom, signature, c
 - **Avancement** : une barre où Tchi avance de l'expéditeur vers le destinataire. Grise en pause, Tchi dort dessus.
 - **Mots simples** : l'écran ne parle ni d'adresse, ni de port, ni de chiffrement. Seule exception, le nom exact d'un réglage du système que la personne doit retrouver.
 - **Écran sombre** et **sons**, réglables. Les sons sont courts, se taisent en mode silencieux et ne coupent pas la musique.
+- **Sacoche** : tous les types se choisissent ensemble, puis sont rangés par type avant de choisir à qui les envoyer.
 - **Fichiers** : sur Android, photos, vidéos et musique s'affichent dans KATCHI, après accord, catégorie par catégorie. Un refus laisse le sélecteur du système. Ailleurs, le sélecteur du système.
 - Les vignettes ne viennent que de fichiers choisis ici. Un fichier annoncé par l'autre appareil n'est jamais ouvert.
 

@@ -9,7 +9,7 @@ import '../../security/handshake.dart';
 import '../local_network.dart';
 import '../wifi_access.dart';
 import '../transport/message_channel.dart';
-import 'pairing_exchange.dart';
+import 'code_exchange.dart';
 import 'pairing_models.dart';
 
 /// Reçoit une session dont l'identité est prouvée. C'est à lui de refuser un
@@ -61,21 +61,22 @@ class PairingServer {
   final DateTime Function() _now;
   final TransferHandler? _onTransfer;
   final _channels = <MessageChannel>{};
-  final _comparisons = StreamController<PendingComparison>.broadcast();
+  final _codes = StreamController<PendingCode>.broadcast();
   final _paired = StreamController<PairedDevice>.broadcast();
   final _ended = StreamController<PairingFailure>.broadcast();
-  PendingComparison? _pending;
+  PendingCode? _pending;
+  bool _asking = false;
 
   late PairingInvitation invitation;
 
   int get port => _socket.port;
 
-  /// Code à montrer à l'utilisateur.
-  Stream<PendingComparison> get comparisons => _comparisons.stream;
+  /// Code que la personne doit taper.
+  Stream<PendingCode> get codes => _codes.stream;
   Stream<PairedDevice> get paired => _paired.stream;
 
-  /// Comparaison terminée sans association.
-  Stream<PairingFailure> get comparisonFailures => _ended.stream;
+  /// Saisie terminée sans association.
+  Stream<PairingFailure> get codeFailures => _ended.stream;
 
   void renewInvitation() => invitation = PairingInvitation(now: _now());
 
@@ -88,12 +89,12 @@ class PairingServer {
   );
 
   Future<void> close() async {
-    _pending?.decide(identical: false);
+    _pending?.cancel();
     await _socket.close();
     await Future.wait([
       for (final channel in {..._channels}) channel.close(),
     ]);
-    await _comparisons.close();
+    await _codes.close();
     await _paired.close();
     await _ended.close();
   }
@@ -165,8 +166,8 @@ class PairingServer {
         if (!invitation.redeem(mac, transcript, _now())) {
           throw const PairingException(PairingFailure.qrExpired);
         }
-      case ConnectionMode.code:
-        await _compare(channel, transcript.comparisonCode, peer);
+      case ConnectionMode.saisie:
+        await _askCode(channel, transcript, peer);
       case ConnectionMode.transfer:
         final handle = _onTransfer;
         if (handle == null) {
@@ -184,24 +185,36 @@ class PairingServer {
     }
   }
 
-  Future<void> _compare(
+  Future<void> _askCode(
     MessageChannel channel,
-    String code,
+    HandshakeTranscript transcript,
     Device peer,
   ) async {
-    if (_pending != null || _comparisons.isClosed) {
+    if (_asking || _codes.isClosed) {
       throw const PairingException(PairingFailure.busy);
     }
-    final pending = _pending = PendingComparison(code: code, peer: peer);
+    _asking = true;
     try {
-      channel.send({'t': 'compare'});
-      _comparisons.add(pending);
-      if (!await agreeOnCode(channel, pending.decision)) {
-        if (!_ended.isClosed) _ended.add(PairingFailure.refused);
-        throw const PairingException(PairingFailure.refused);
+      await enterCode(channel, transcript, peer, (pending) {
+        _pending = pending;
+        if (_codes.isClosed) {
+          pending.cancel();
+        } else {
+          _codes.add(pending);
+        }
+      });
+    } on Object catch (error) {
+      if (!_ended.isClosed) {
+        _ended.add(
+          error is PairingException
+              ? error.failure
+              : PairingFailure.interrupted,
+        );
       }
+      rethrow;
     } finally {
       _pending = null;
+      _asking = false;
     }
   }
 

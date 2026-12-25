@@ -118,8 +118,8 @@ class SampleMedia implements MediaLibrary {
     required int limit,
   }) async => [
     for (var i = offset; i < count && i < offset + limit; i++)
-      switch (kind) {
-        MediaKind.image => MediaItem(
+      switch (kind == MediaKind.all ? MediaKind.values[1 + i % 3] : kind) {
+        MediaKind.all || MediaKind.image => MediaItem(
           uri: 'content://photo/$i',
           name: 'IMG_$i.jpg',
           bytes: 3200000 + i * 41000,
@@ -231,8 +231,23 @@ TransferRecord _record(
   DateTime? at,
   TransferFailure? failure,
   int apps = 0,
+  int? id,
 }) => TransferRecord(
+  id: id,
   apps: apps,
+  startedAt: DateTime(2026, 12, 24, 14, 3),
+  items: [
+    for (final item in _files)
+      SharedItem(
+        name: item.name,
+        kind: item.kind,
+        bytes: item.bytes,
+        childCount: item.childCount,
+        doneAt: outcome == TransferOutcome.completed
+            ? DateTime(2026, 12, 24, 14, 4)
+            : null,
+      ),
+  ],
   direction: direction,
   peerName: peer,
   outcome: outcome,
@@ -378,11 +393,12 @@ class _Tab extends SendTabController {
 }
 
 final _history = [
-  _record(TransferOutcome.completed),
+  _record(TransferOutcome.completed, id: 4),
   _record(
     TransferOutcome.completed,
     direction: TransferDirection.receive,
     peer: 'Android de Ama',
+    id: 3,
     files: 1,
     bytes: 24000000,
     at: DateTime(2026, 12, 24, 9, 12),
@@ -390,17 +406,25 @@ final _history = [
   _record(
     TransferOutcome.failed,
     peer: 'iPhone de Jo',
+    id: 2,
     files: 8,
     bytes: 310000000,
     at: DateTime(2026, 12, 23, 18, 40),
   ),
   _record(
     TransferOutcome.cancelled,
+    id: 1,
     files: 2,
     bytes: 820000000,
     at: DateTime(2026, 12, 20, 11, 3),
   ),
 ];
+
+Scenario _share(String id, String title, int record) =>
+    Scenario(id, title, '/transferts/partage/$record', [
+      shareProvider(record)
+          .overrideWithValue((_history.firstWhere((r) => r.id == record), 5)),
+    ]);
 
 final _trusted = [
   TrustedDevice(device: _pc, since: DateTime(2026, 12, 23)),
@@ -455,10 +479,13 @@ final scenarios = [
       'accueil',
       'envoi',
       'photos',
+      'sacoche',
+      'partage-envoye',
       'applications',
       'applications-recues',
       'demande',
       'assoc-code',
+      'assoc-saisie',
       'transfert',
       'pause',
       'historique',
@@ -489,10 +516,15 @@ final _light = [
       ),
     ),
   ]),
-  Scenario('destinataire', 'Choix du destinataire', '/envoyer/destinataire', [
-    sendSelectionProvider.overrideWithValue(_selection),
-    discoveryProvider.overrideWithValue(_found),
-  ]),
+  Scenario(
+    'destinataire',
+    'Choix du destinataire',
+    '/envoyer/sacoche/destinataire',
+    [
+      sendSelectionProvider.overrideWithValue(_selection),
+      discoveryProvider.overrideWithValue(_found),
+    ],
+  ),
   _discovery('recherche-prete', 'Appareils, au départ', const DiscoveryIdle()),
   Scenario('appareils', 'Appareils, dont un associé', '/appareils', [
     discoveryProvider.overrideWithValue(_found),
@@ -505,13 +537,28 @@ final _light = [
   ),
   _pairing(
     'assoc-code',
-    'Association, code à comparer',
-    const PairingComparing(code: '482913', peer: _pc),
+    'Association, code à dicter',
+    const PairingCode(code: '482913', peer: _pc),
   ),
   _pairing(
-    'assoc-attente',
-    'Association, attente de l’autre',
-    const PairingComparing(code: '482913', peer: _pc, confirmed: true),
+    'assoc-code-nouveau',
+    'Association, nouveau code à dicter',
+    const PairingCode(code: '071536', peer: _pc, retry: true),
+  ),
+  _pairing(
+    'assoc-saisie',
+    'Association, code à taper',
+    const PairingCode(peer: _android),
+  ),
+  _pairing(
+    'assoc-saisie-fausse',
+    'Association, code mal tapé',
+    const PairingCode(peer: _android, retry: true),
+  ),
+  _pairing(
+    'assoc-verification',
+    'Association, vérification du code',
+    const PairingCode(peer: _android, checking: true),
   ),
   _pairing(
     'assoc-reussie',
@@ -667,8 +714,30 @@ final _light = [
         ),
       ],
     ),
+  Scenario('sacoche', 'Sacoche, rangée par type', '/envoyer/sacoche', [
+    sendSelectionProvider.overrideWithValue(_selection),
+  ]),
+  Scenario('sacoche-vide', 'Sacoche vide', '/envoyer/sacoche', const []),
+  _share('partage-envoye', 'Détail d’un envoi', 4),
+  _share('partage-recu', 'Détail d’une réception', 3),
+  _share('partage-echoue', 'Détail d’un partage non abouti', 2),
+  Scenario(
+    'partage-ancien',
+    'Détail d’un partage d’avant la liste',
+    '/transferts/partage/1',
+    [
+      shareProvider(1)
+          .overrideWithValue((_history.last.withItems(const []), 0)),
+    ],
+  ),
   Scenario('historique', 'Transferts, liste', '/transferts', const []),
   Scenario('rien', 'Premier lancement', '/transferts', const [], empty: true),
+  _media(
+    'tout',
+    'Envoyer, tout le téléphone',
+    const SampleMedia(),
+    SendTab.all,
+  ),
   _media(
     'photos',
     'Envoyer, photos du téléphone',
@@ -702,7 +771,7 @@ final _light = [
   Scenario(
     'destinataire-application',
     'Choix du destinataire, avec une application',
-    '/envoyer/destinataire',
+    '/envoyer/sacoche/destinataire',
     [
       sendSelectionProvider.overrideWithValue(
         SendSelection(items: [_app], checkedIds: {_app.id}),
@@ -751,7 +820,7 @@ final _light = [
   Scenario(
     'aide-envoi',
     'Aide, depuis Envoyer',
-    '/envoyer/destinataire/aide',
+    '/envoyer/sacoche/destinataire/aide',
     const [],
   ),
 ];

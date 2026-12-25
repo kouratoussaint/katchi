@@ -10,6 +10,7 @@ enum KatchiIcon {
   document,
   dossier,
   application,
+  tout,
   telephone,
   ordinateur,
 }

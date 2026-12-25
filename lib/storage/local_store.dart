@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../core/models/device.dart';
+import '../core/models/file_item.dart';
 import '../core/models/transfer.dart';
 import '../network/pairing/pairing_models.dart';
 
@@ -15,8 +16,9 @@ class TrustedPeer {
   final DateTime since;
 }
 
-/// Historique et appareils de confiance, dans une base SQLite locale. Aucun
-/// nom de fichier n'y est écrit, et rien n'en sort.
+/// Historique et appareils de confiance, dans une base SQLite locale. Les noms
+/// des fichiers partagés y sont gardés pour le détail, et disparaissent avec
+/// l'historique. Rien n'en sort.
 class LocalStore {
   LocalStore._(this._db) {
     _migrate();
@@ -31,6 +33,9 @@ class LocalStore {
   factory LocalStore.temporary() => LocalStore._(sqlite3.openInMemory());
 
   static const _keptRecords = 500;
+
+  /// Au-delà, le détail d'un partage indique seulement combien il en reste.
+  static const _keptItems = 2000;
 
   final Database _db;
 
@@ -71,6 +76,25 @@ class LocalStore {
         COMMIT;
       ''');
     }
+    if (_db.userVersion < 3) {
+      _db.execute('''
+        BEGIN;
+        ALTER TABLE history ADD COLUMN started_ms INTEGER;
+        ALTER TABLE history ADD COLUMN items INTEGER;
+        CREATE TABLE history_items (
+          history_id INTEGER NOT NULL,
+          position INTEGER NOT NULL,
+          name TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          bytes INTEGER NOT NULL,
+          children INTEGER,
+          done_ms INTEGER,
+          PRIMARY KEY (history_id, position)
+        ) WITHOUT ROWID;
+        PRAGMA user_version = 3;
+        COMMIT;
+      ''');
+    }
   }
 
   /// Du plus récent au plus ancien.
@@ -82,6 +106,8 @@ class LocalStore {
           )
           case (final direction?, final outcome?))
         TransferRecord(
+          id: row['id'] as int,
+          startedAt: _date(row['started_ms']),
           direction: direction,
           peerName: row['peer'] as String,
           outcome: outcome,
@@ -99,11 +125,16 @@ class LocalStore {
         ),
   ];
 
+  static DateTime? _date(Object? ms) =>
+      ms is int ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
+
   void addRecord(TransferRecord record) {
-    _db
-      ..execute(
+    _db.execute('BEGIN');
+    try {
+      _db.execute(
         'INSERT INTO history (direction, peer, outcome, failure, files, bytes, '
-        'finished_ms, duration_ms, saved_in) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'finished_ms, duration_ms, saved_in, started_ms, items) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           record.direction.name,
           record.peerName,
@@ -114,15 +145,63 @@ class LocalStore {
           record.finishedAt.millisecondsSinceEpoch,
           record.duration?.inMilliseconds,
           record.savedIn,
+          record.startedAt?.millisecondsSinceEpoch,
+          record.items.length,
         ],
-      )
-      ..execute(
-        'DELETE FROM history WHERE id <= (SELECT MAX(id) FROM history) - ?',
-        [_keptRecords],
       );
+      final id = _db.lastInsertRowId;
+      final insert = _db.prepare(
+        'INSERT INTO history_items (history_id, position, name, kind, bytes, '
+        'children, done_ms) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      );
+      for (final (i, item) in record.items.take(_keptItems).indexed) {
+        insert.execute([
+          id,
+          i,
+          item.name,
+          item.kind.name,
+          item.bytes,
+          item.childCount,
+          item.doneAt?.millisecondsSinceEpoch,
+        ]);
+      }
+      insert.close();
+      _db
+        ..execute('DELETE FROM history WHERE id <= ?', [id - _keptRecords])
+        ..execute('DELETE FROM history_items WHERE history_id <= ?', [
+          id - _keptRecords,
+        ])
+        ..execute('COMMIT');
+    } on Object {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
-  void clearHistory() => _db.execute('DELETE FROM history');
+  /// Éléments d'un partage, et combien il y en avait en tout.
+  (List<SharedItem>, int) sharedItems(int id) {
+    final items = [
+      for (final row in _db.select(
+        'SELECT * FROM history_items WHERE history_id = ? ORDER BY position',
+        [id],
+      ))
+        SharedItem(
+          name: row['name'] as String,
+          kind: FileKind.values.asNameMap()[row['kind']] ?? FileKind.other,
+          bytes: row['bytes'] as int,
+          childCount: row['children'] as int?,
+          doneAt: _date(row['done_ms']),
+        ),
+    ];
+    final total = _db.select('SELECT items FROM history WHERE id = ?', [
+      id,
+    ]).firstOrNull?['items'];
+    return (items, total is int ? total : items.length);
+  }
+
+  void clearHistory() => _db
+    ..execute('DELETE FROM history_items')
+    ..execute('DELETE FROM history');
 
   List<TrustedPeer> trusted() => [
     for (final row in _db.select('SELECT * FROM trusted ORDER BY name, id'))

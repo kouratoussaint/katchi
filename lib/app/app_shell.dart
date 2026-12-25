@@ -8,6 +8,7 @@ import '../features/receive/receive_state.dart';
 import 'back_button.dart';
 import 'destinations.dart';
 import 'exit_guard.dart';
+import 'menu_bar_host.dart';
 import 'navigation.dart';
 import 'transfer_host.dart';
 
@@ -34,23 +35,25 @@ class AppShell extends ConsumerWidget {
       shell: shell,
       child: PairingHost(
         child: TransferHost(
-          child: ExitGuard(
-            child: context.isWide
-                ? Scaffold(
-                    body: Row(
-                      children: [
-                        _Sidebar(current: current, onOpen: open),
-                        Expanded(child: shell),
-                      ],
+          child: MenuBarHost(
+            child: ExitGuard(
+              child: context.isWide
+                  ? Scaffold(
+                      body: Row(
+                        children: [
+                          _Sidebar(current: current, onOpen: open),
+                          Expanded(child: shell),
+                        ],
+                      ),
+                    )
+                  : Scaffold(
+                      body: shell,
+                      bottomNavigationBar: _BottomBar(
+                        current: current,
+                        onOpen: open,
+                      ),
                     ),
-                  )
-                : Scaffold(
-                    body: shell,
-                    bottomNavigationBar: _BottomBar(
-                      current: current,
-                      onOpen: open,
-                    ),
-                  ),
+            ),
           ),
         ),
       ),

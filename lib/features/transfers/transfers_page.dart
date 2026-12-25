@@ -130,7 +130,14 @@ class _Shares extends ConsumerWidget {
               title: day,
               child: RowList(
                 children: [
-                  for (final record in records) HistoryRow(record: record),
+                  for (final record in records)
+                    HistoryRow(
+                      record: record,
+                      onTap: switch (record.id) {
+                        null => null,
+                        final id => () => context.go(AppRoutes.share(id)),
+                      },
+                    ),
                 ],
               ),
             ),

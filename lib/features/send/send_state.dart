@@ -29,12 +29,18 @@ class SendSelection {
   /// Dernier ajout impossible, à expliquer à l'écran.
   final String? problem;
 
-  List<FileItem> get checked =>
-      items.where((item) => checkedIds.contains(item.id)).toList();
+  /// Éléments à envoyer, rangés par type : c'est aussi leur ordre de départ.
+  List<FileItem> get checked => [
+    for (final group in byType(
+      items.where((item) => checkedIds.contains(item.id)),
+    ).values)
+      ...group,
+  ];
 }
 
 /// Catégories proposées à l'envoi.
 enum SendTab {
+  all('Tout', KatchiIcon.tout),
   photos('Photos', KatchiIcon.photo),
   videos('Vidéos', KatchiIcon.video),
   apps('Applis', KatchiIcon.application),
@@ -49,14 +55,16 @@ enum SendTab {
 
   /// Média que le téléphone sait lister, s'il y en a un.
   MediaKind? get media => switch (this) {
+    all => MediaKind.all,
     photos => MediaKind.image,
     videos => MediaKind.video,
     music => MediaKind.audio,
     _ => null,
   };
 
-  bool accepts(FileKind kind) => this == of(kind);
+  bool accepts(FileKind kind) => this == all || this == of(kind);
 
+  /// Jamais [all].
   static SendTab of(FileKind kind) => switch (kind) {
     FileKind.image => photos,
     FileKind.video => videos,
@@ -67,9 +75,18 @@ enum SendTab {
   };
 }
 
+/// Range des éléments par type, dans l'ordre des onglets.
+Map<SendTab, List<FileItem>> byType(Iterable<FileItem> items) {
+  final groups = <SendTab, List<FileItem>>{};
+  for (final item in items) {
+    (groups[SendTab.of(item.kind)] ??= []).add(item);
+  }
+  return {for (final tab in SendTab.values) tab: ?groups[tab]};
+}
+
 class SendTabController extends Notifier<SendTab> {
   @override
-  SendTab build() => SendTab.photos;
+  SendTab build() => SendTab.all;
 
   void show(SendTab tab) => state = tab;
 }
@@ -84,6 +101,7 @@ class SendActions {
     required this.add,
     required this.toggle,
     required this.sendTo,
+    this.uncheck,
     this.scan,
     this.enterCode,
     this.tabs = SendTab.values,
@@ -103,6 +121,9 @@ class SendActions {
   final ValueChanged<FileItem> toggle;
   final ValueChanged<Device> sendTo;
 
+  /// Retire plusieurs éléments d'un coup.
+  final ValueChanged<Iterable<FileItem>>? uncheck;
+
   /// Envoie à l'appareil dont le code vient d'être scanné.
   final ValueChanged<String>? scan;
 
@@ -120,6 +141,7 @@ class SelectionController extends Notifier<SendSelection> {
 
   Future<void> add(SendTab tab) => _add(
     () async => switch (tab) {
+      SendTab.all => await _files.pickFiles(PickKind.any),
       SendTab.photos => await _files.pickFiles(PickKind.photos),
       SendTab.videos => await _files.pickFiles(PickKind.videos),
       SendTab.music => await _files.pickFiles(PickKind.music),
@@ -147,11 +169,12 @@ class SelectionController extends Notifier<SendSelection> {
         _outgoing[outgoing.item.id] = outgoing;
         checked.add(outgoing.item.id);
       }
-      if (picked.isNotEmpty && ref.mounted) {
+      if (ref.mounted) {
         // Montrer ce qui vient d'être ajouté, surtout après un dépôt.
-        ref
-            .read(sendTabProvider.notifier)
-            .show(SendTab.of(picked.last.item.kind));
+        final tab = ref.read(sendTabProvider);
+        if (picked.any((outgoing) => !tab.accepts(outgoing.item.kind))) {
+          ref.read(sendTabProvider.notifier).show(SendTab.all);
+        }
       }
       _publish(checked: checked);
     } on TooManyFiles {
@@ -174,6 +197,10 @@ class SelectionController extends Notifier<SendSelection> {
     }
     _publish(checked: checked);
   }
+
+  void uncheck(Iterable<FileItem> items) => _publish(
+    checked: state.checkedIds.difference({for (final item in items) item.id}),
+  );
 
   void removeAll(Set<String> ids) {
     _outgoing.removeWhere((id, _) => ids.contains(id));
@@ -248,6 +275,7 @@ final sendActionsProvider = Provider<SendActions?>((ref) {
     ],
     dropPaths: platform.isMobile ? null : selection.addPaths,
     toggle: selection.toggle,
+    uncheck: selection.uncheck,
     sendTo: (device) => deliver(device, selection.checked),
     scan: (text) => deliverAfter((pairing) => pairing.pairWithQr(text)),
     enterCode: (address, port) =>

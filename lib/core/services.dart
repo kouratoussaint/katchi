@@ -19,6 +19,7 @@ import '../storage/received_files.dart';
 import '../storage/system_storage.dart';
 import 'background.dart';
 import 'device_name.dart';
+import 'menu_bar.dart';
 import 'models/device.dart';
 import 'notifications.dart';
 
@@ -123,5 +124,12 @@ final mediaLibraryProvider = Provider<MediaLibrary?>(
 final appLibraryProvider = Provider<AppLibrary?>(
   (ref) => ref.watch(devicePlatformProvider) == DevicePlatform.android
       ? const AndroidAppLibrary()
+      : null,
+);
+
+/// Barre du haut du Mac. Nulle ailleurs.
+final menuBarProvider = Provider<MenuBar?>(
+  (ref) => ref.watch(devicePlatformProvider) == DevicePlatform.macos
+      ? SystemMenuBar()
       : null,
 );

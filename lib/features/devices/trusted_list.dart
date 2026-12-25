@@ -20,8 +20,7 @@ class TrustedList extends ConsumerWidget {
     final confirmed = await confirmAction(
       context,
       title: 'Oublier ${trusted.device.name}\u00A0?',
-      message:
-          'Au prochain partage, vous comparerez de nouveau un code avec lui.',
+      message: 'Au prochain partage, il faudra de nouveau taper un code.',
       confirmLabel: 'Oublier',
       cancelLabel: 'Garder',
     );

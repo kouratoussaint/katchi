@@ -57,6 +57,7 @@ class ResultView extends ConsumerWidget {
     };
     final installable =
         !sent && result.apps > 0 && ref.watch(appLibraryProvider) != null;
+    final openFolder = actions?.openReceivedFiles;
     void home() => openSection(context, ref, AppDestination.home);
     final (label, action) = switch (result.outcome) {
       TransferOutcome.completed when sent => (
@@ -70,7 +71,7 @@ class ResultView extends ConsumerWidget {
         () => context.go(AppRoutes.receivedApps),
       ),
       TransferOutcome.completed => (
-        'Voir les fichiers',
+        'Ouvrir le dossier',
         actions?.openReceivedFiles,
       ),
       _ => ('Réessayer', actions?.retry),
@@ -112,10 +113,20 @@ class ResultView extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
                   ],
-                  if (installable && actions?.openReceivedFiles != null) ...[
-                    SoftButton(
-                      label: 'Voir les fichiers',
-                      onPressed: actions!.openReceivedFiles,
+                  if (result.items.isNotEmpty) ...[
+                    ButtonPair(
+                      first: SoftButton(
+                        label: result.items.length == 1
+                            ? 'Voir le détail'
+                            : 'Voir la liste',
+                        onPressed: () => context.go(AppRoutes.lastShare),
+                      ),
+                      second: installable && openFolder != null
+                          ? SoftButton(
+                              label: 'Ouvrir le dossier',
+                              onPressed: openFolder,
+                            )
+                          : null,
                     ),
                     const SizedBox(height: 10),
                   ],

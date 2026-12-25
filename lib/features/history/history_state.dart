@@ -34,3 +34,16 @@ final historyProvider = Provider<List<TransferRecord>>(
 final clearHistoryProvider = Provider<VoidCallback>(
   (ref) => ref.watch(historyControllerProvider.notifier).clear,
 );
+
+/// Un partage de la liste, ses éléments, et combien il y en avait en tout.
+final shareProvider = Provider.family<(TransferRecord, int)?, int>((ref, id) {
+  final record = ref
+      .watch(historyProvider)
+      .where((record) => record.id == id)
+      .firstOrNull;
+  if (record == null) return null;
+  final (items, total) =
+      ref.watch(localStoreProvider).value?.sharedItems(id) ??
+      (record.items, record.items.length);
+  return (record.withItems(items), total);
+});

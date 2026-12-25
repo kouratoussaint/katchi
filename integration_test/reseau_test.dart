@@ -478,6 +478,23 @@ void main() {
     }
   }, skip: defaultTargetPlatform != TargetPlatform.android);
 
+  test('galerie : tous les types ensemble', () async {
+    const library = AndroidMediaLibrary();
+    expect(await library.access(MediaKind.all), MediaAccess.all);
+    final found = await library.list(MediaKind.all, offset: 0, limit: 50);
+    debugPrint('tout : ${found.map((m) => (m.file.name, m.file.id))}');
+    for (final (name, place) in [
+      ('essai.png', '/images/'),
+      ('essai.wav', '/audio/'),
+    ]) {
+      final file = found.firstWhere((media) => media.file.name == name).file;
+      expect(file.id, contains(place));
+      final item = const AndroidOutgoingFiles().fromMedia(file);
+      final blocks = await item.files.single.open(0).toList();
+      expect(blocks.expand((b) => b).length, file.bytes);
+    }
+  }, skip: defaultTargetPlatform != TargetPlatform.android);
+
   test('application en morceaux : listée, envoyée, reçue, installée', () async {
     const library = AndroidAppLibrary();
     final apps = await library.installed();

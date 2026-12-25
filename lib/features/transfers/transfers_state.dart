@@ -322,6 +322,20 @@ class TransferController extends Notifier<TransfersState> {
     final title = direction == TransferDirection.send
         ? 'Envoi vers ${peer.name}'
         : 'Réception depuis ${peer.name}';
+    final startedAt = ref.read(clockProvider)();
+    // Heure à laquelle chaque élément est arrivé : ils partent l'un après
+    // l'autre, dans cet ordre.
+    final arrivals = <DateTime>[];
+    var arrived = 0;
+    void follow(int transferred) {
+      while (arrivals.length < items.length) {
+        final next = arrived + items[arrivals.length].bytes;
+        if (next > transferred) return;
+        arrived = next;
+        arrivals.add(ref.read(clockProvider)());
+      }
+    }
+
     int? shown;
     void show(TransferUpdate update) {
       if (!ref.mounted) return;
@@ -343,6 +357,7 @@ class TransferController extends Notifier<TransfersState> {
         );
       }
       final running = update.status == TransferStatus.running;
+      if (update.transferredBytes > 0) follow(update.transferredBytes);
       if (running) {
         clock.start();
         speed.add(clock.elapsed, update.transferredBytes);
@@ -407,7 +422,19 @@ class TransferController extends Notifier<TransfersState> {
     if (!ref.mounted) return;
     onEnd?.call(stopped);
     final completed = stopped.outcome == TransferOutcome.completed;
+    if (completed) follow(totalBytes);
     final record = TransferRecord(
+      startedAt: startedAt,
+      items: [
+        for (final (i, item) in items.indexed)
+          SharedItem(
+            name: item.name,
+            kind: item.kind,
+            bytes: item.bytes,
+            childCount: item.childCount,
+            doneAt: completed ? arrivals[i] : null,
+          ),
+      ],
       direction: direction,
       peerName: peer.name,
       outcome: stopped.outcome,

@@ -131,6 +131,9 @@ ThemeData buildKatchiTheme([KatchiPalette palette = KatchiPalette.light]) {
         borderRadius: KatchiRadius.small,
         borderSide: BorderSide(color: p.accent, width: 2),
       ),
+      // La couleur des boutons serait illisible sur un fond sombre.
+      labelStyle: textTheme.bodyLarge?.copyWith(color: p.soft),
+      floatingLabelStyle: textTheme.bodyLarge?.copyWith(color: p.accent),
       helperStyle: textTheme.bodySmall?.copyWith(color: p.soft),
       hintStyle: textTheme.bodyLarge?.copyWith(color: p.soft),
     ),
