@@ -25,6 +25,100 @@ class ReceivePage extends ConsumerWidget {
       label: canReceive ? 'Arrêter la réception' : 'Ne plus être visible',
       onPressed: actions?.stop,
     );
+    final status = KatchiCard(
+      child: switch (state) {
+        ReceiveInactive() => EmptyState(
+          icon: Icons.file_download_off_outlined,
+          title: canReceive ? 'Réception inactive' : 'Appareil non visible',
+          message: 'Les autres appareils du réseau ne voient pas celui-ci.',
+          action: actions == null
+              ? null
+              : FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: KatchiColors.orange,
+                    foregroundColor: KatchiColors.night,
+                  ),
+                  onPressed: actions.start,
+                  child: Text(
+                    canReceive ? 'Activer la réception' : 'Rendre visible',
+                  ),
+                ),
+        ),
+        ReceiveStarting() => const EmptyState(
+          illustration: SizedBox.square(
+            dimension: 44,
+            child: CircularProgressIndicator(semanticsLabel: 'Démarrage'),
+          ),
+          title: 'Démarrage…',
+          message: 'KATCHI prépare une connexion chiffrée.',
+        ),
+        ReceiveFailed() => EmptyState(
+          icon: Icons.error_outline_rounded,
+          tone: StateTone.danger,
+          title: 'Démarrage impossible',
+          message:
+              'Vérifiez le Wi-Fi et le pare-feu de cet appareil, puis '
+              'réessayez.',
+          action: FilledButton.icon(
+            onPressed: actions?.start,
+            icon: const Icon(Icons.refresh_rounded, size: 20),
+            label: const Text('Réessayer'),
+          ),
+        ),
+        ReceiveNoNetwork() => EmptyState(
+          icon: Icons.wifi_off_rounded,
+          title: 'Aucun réseau local',
+          message:
+              'Connectez les deux appareils au même Wi-Fi ou au même '
+              'point d’accès. Internet n’est pas nécessaire.',
+          action: FilledButton.icon(
+            onPressed: actions?.start,
+            icon: const Icon(Icons.refresh_rounded, size: 20),
+            label: const Text('Réessayer'),
+          ),
+        ),
+        ReceiveReady(:final deviceName, announcement: Announcement.active) =>
+          EmptyState(
+            icon: Icons.wifi_tethering_rounded,
+            tone: StateTone.success,
+            title: canReceive ? 'Prêt à recevoir' : 'Appareil visible',
+            message:
+                'Les appareils du même réseau voient celui-ci sous le nom '
+                '«\u00A0$deviceName\u00A0».',
+            action: stop,
+          ),
+        ReceiveReady(:final announcement) => EmptyState(
+          icon: Icons.visibility_off_outlined,
+          title: 'Joignable par QR Code ou adresse',
+          message: switch (announcement) {
+            Announcement.pending =>
+              'Si le système demande l’accès au réseau local, acceptez : '
+                  'cet appareil apparaîtra dans les recherches.',
+            Announcement.denied =>
+              'Pour apparaître dans les recherches, autorisez KATCHI dans '
+                  'Réglages, Confidentialité, Réseau local.',
+            _ =>
+              'Ce réseau ne permet pas d’apparaître dans les recherches '
+                  'des autres appareils.',
+          },
+          action: stop,
+        ),
+      },
+    );
+    final inbox = KatchiCard(
+      padding: EdgeInsets.zero,
+      child: KatchiLinkTile(
+        icon: Icons.move_to_inbox_rounded,
+        title: 'Demandes entrantes',
+        subtitle: switch (requests) {
+          0 => 'Aucune demande en attente',
+          1 => '1 demande en attente',
+          _ => '$requests demandes en attente',
+        },
+        onTap: () => context.go(AppRoutes.incomingRequests),
+      ),
+    );
+    const gap = SizedBox(height: 16);
     return KatchiPage(
       title: 'Recevoir des fichiers',
       onBack: () => context.go(AppDestination.home.path),
@@ -35,107 +129,28 @@ class ReceivePage extends ConsumerWidget {
               'La réception de fichiers n’est pas encore disponible. Vous '
               'pouvez déjà rendre cet appareil visible et l’associer.',
         ),
-        KatchiCard(
-          child: switch (state) {
-            ReceiveInactive() => EmptyState(
-              icon: Icons.file_download_off_outlined,
-              title: canReceive ? 'Réception inactive' : 'Appareil non visible',
-              message: 'Les autres appareils du réseau ne voient pas celui-ci.',
-              action: actions == null
-                  ? null
-                  : FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: KatchiColors.orange,
-                        foregroundColor: KatchiColors.night,
-                      ),
-                      onPressed: actions.start,
-                      child: Text(
-                        canReceive ? 'Activer la réception' : 'Rendre visible',
-                      ),
-                    ),
-            ),
-            ReceiveStarting() => const EmptyState(
-              illustration: SizedBox.square(
-                dimension: 44,
-                child: CircularProgressIndicator(semanticsLabel: 'Démarrage'),
+        if (state is! ReceiveReady) ...[
+          status,
+          gap,
+          inbox,
+        ] else if (context.isWide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Column(children: [status, gap, inbox])),
+              const SizedBox(width: 24),
+              Expanded(
+                child: QrPanel(ready: state, onRenew: actions?.renewQr),
               ),
-              title: 'Démarrage…',
-              message: 'KATCHI prépare une connexion chiffrée.',
-            ),
-            ReceiveFailed() => EmptyState(
-              icon: Icons.error_outline_rounded,
-              tone: StateTone.danger,
-              title: 'Démarrage impossible',
-              message:
-                  'Vérifiez le Wi-Fi et le pare-feu de cet appareil, puis '
-                  'réessayez.',
-              action: FilledButton.icon(
-                onPressed: actions?.start,
-                icon: const Icon(Icons.refresh_rounded, size: 20),
-                label: const Text('Réessayer'),
-              ),
-            ),
-            ReceiveNoNetwork() => EmptyState(
-              icon: Icons.wifi_off_rounded,
-              title: 'Aucun réseau local',
-              message:
-                  'Connectez les deux appareils au même Wi-Fi ou au même '
-                  'point d’accès. Internet n’est pas nécessaire.',
-              action: FilledButton.icon(
-                onPressed: actions?.start,
-                icon: const Icon(Icons.refresh_rounded, size: 20),
-                label: const Text('Réessayer'),
-              ),
-            ),
-            ReceiveReady(
-              :final deviceName,
-              announcement: Announcement.active,
-            ) =>
-              EmptyState(
-                icon: Icons.wifi_tethering_rounded,
-                tone: StateTone.success,
-                title: canReceive ? 'Prêt à recevoir' : 'Appareil visible',
-                message:
-                    'Les appareils du même réseau voient celui-ci sous le nom '
-                    '«\u00A0$deviceName\u00A0».',
-                action: stop,
-              ),
-            ReceiveReady(:final announcement) => EmptyState(
-              icon: Icons.visibility_off_outlined,
-              title: 'Joignable par QR Code ou adresse',
-              message: switch (announcement) {
-                Announcement.pending =>
-                  'Si le système demande l’accès au réseau local, acceptez : '
-                      'cet appareil apparaîtra dans les recherches.',
-                Announcement.denied =>
-                  'Pour apparaître dans les recherches, autorisez KATCHI dans '
-                      'Réglages, Confidentialité, Réseau local.',
-                _ =>
-                  'Ce réseau ne permet pas d’apparaître dans les recherches '
-                      'des autres appareils.',
-              },
-              action: stop,
-            ),
-          },
-        ),
-        if (state is ReceiveReady) ...[
-          const SizedBox(height: 16),
+            ],
+          )
+        else ...[
+          status,
+          gap,
           QrPanel(ready: state, onRenew: actions?.renewQr),
+          gap,
+          inbox,
         ],
-        const SizedBox(height: 16),
-        KatchiCard(
-          padding: EdgeInsets.zero,
-          child: KatchiLinkTile(
-            icon: Icons.move_to_inbox_rounded,
-            title: 'Demandes entrantes',
-            subtitle: switch (requests) {
-              0 => 'Aucune demande en attente',
-              1 => '1 demande en attente',
-              _ => '$requests demandes en attente',
-            },
-            onTap: () => context.go(AppRoutes.incomingRequests),
-          ),
-        ),
       ],
     );
   }

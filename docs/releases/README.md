@@ -1,6 +1,11 @@
 # Livraisons et état des plateformes
 
-## 0.2.0 : Lot 03, en validation
+## 0.2.1 : fenêtre d'ordinateur
+
+- L'interface entière grandit et rétrécit avec la fenêtre.
+- La taille de départ (1120 x 740) montre tous les écrans sans défilement, hors longues listes.
+
+## 0.2.0 : Lot 03, validé le 25/12/2026 sur Android et macOS
 
 - Identité de l'appareil, recherche mDNS, association par QR Code ou par code à comparer, saisie d'adresse, nom modifiable.
 - Correction du plantage de la version macOS au redimensionnement.

@@ -26,7 +26,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
+  // Zone utile de 1120 x 740 (WindowScale.designSize), bordures comprises.
+  Win32Window::Size size(1136, 779);
   if (!window.Create(L"KATCHI", origin, size)) {
     return EXIT_FAILURE;
   }

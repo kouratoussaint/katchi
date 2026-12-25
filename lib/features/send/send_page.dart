@@ -308,12 +308,15 @@ class _WideSelection extends StatelessWidget {
           child: CustomPaint(
             painter: const _DashedBorderPainter(),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+              padding: EdgeInsets.symmetric(
+                vertical: items.isEmpty ? 24 : 12,
+                horizontal: 16,
+              ),
               child: Column(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.cloud_upload_outlined,
-                    size: 38,
+                    size: items.isEmpty ? 38 : 28,
                     color: KatchiColors.blue,
                   ),
                   const SizedBox(height: 8),

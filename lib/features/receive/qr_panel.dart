@@ -112,7 +112,7 @@ class _QrPanelState extends ConsumerState<QrPanel> {
           SelectableText(
             'Adresse ${ready.addresses.join(' ou ')}\nPort ${ready.port}',
             textAlign: TextAlign.center,
-            style: textTheme.titleSmall,
+            style: textTheme.titleSmall?.copyWith(height: 1.8),
           ),
         ],
       ),

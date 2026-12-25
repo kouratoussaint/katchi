@@ -10,7 +10,10 @@ abstract final class KatchiLayout {
   /// Largeur à partir de laquelle la barre latérale remplace la barre basse.
   static const wideBreakpoint = 840.0;
   static const mobileMaxWidth = 560.0;
-  static const wideMaxWidth = 880.0;
+
+  /// Sur ordinateur, le contenu occupe la largeur ; la limite ne joue que sur
+  /// les fenêtres très allongées.
+  static const wideMaxWidth = 1400.0;
 }
 
 extension KatchiLayoutContext on BuildContext {

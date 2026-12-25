@@ -12,6 +12,10 @@ Référence : dossier technique KATCHI v1 et pack de références visuelles v1.
 - Couleur d'erreur : #C81E1E, rouge des planches (#FE080B, #E60809) assombri pour rester lisible (5,7:1 sur blanc, 4,9:1 sur son fond teinté).
 - Barre latérale dès 840 px de large, avec « Appareils » en plus.
 
+## Fenêtre d'ordinateur
+
+`lib/app/window_scale.dart` met toute l'interface à l'échelle de la fenêtre, de 80 % à 170 %. L'interface dispose toujours d'au moins 1120 x 740 : ce qui tient à cette taille tient à toutes les autres. Le contenu occupe toute la largeur, comme sur les planches. `test/widget/window_test.dart` ouvre chaque état dans six tailles et refuse tout défilement.
+
 ## États des écrans
 
 Chaque écran lit son état dans un fournisseur Riverpod. Dans l'application livrée, ces fournisseurs sont vides ; les lots 03 à 05 y brancheront les vraies données. Une action non fournie laisse sa commande désactivée ou masquée.

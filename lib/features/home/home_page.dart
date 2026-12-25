@@ -22,8 +22,10 @@ class HomePage extends StatelessWidget {
         child: Align(
           alignment: wide ? Alignment.topLeft : Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: KatchiLayout.mobileMaxWidth,
+            constraints: BoxConstraints(
+              maxWidth: wide
+                  ? KatchiLayout.wideMaxWidth
+                  : KatchiLayout.mobileMaxWidth,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -58,7 +60,7 @@ class HomePage extends StatelessWidget {
                           onTap: () => context.go(AppDestination.send.path),
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      SizedBox(width: wide ? 24 : 14),
                       Expanded(
                         child: ActionCard.receive(
                           onTap: () => context.go(AppDestination.receive.path),

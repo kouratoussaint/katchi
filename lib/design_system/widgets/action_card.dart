@@ -50,14 +50,18 @@ class ActionCard extends StatelessWidget {
                 onTap: onTap,
                 borderRadius: KatchiRadius.large,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
+                  padding: EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: 22,
+                    vertical: context.isWide ? 34 : 22,
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(icon, size: 44, color: foreground),
+                      Icon(
+                        icon,
+                        size: context.isWide ? 60 : 44,
+                        color: foreground,
+                      ),
                       const SizedBox(height: 10),
                       Text(
                         title,

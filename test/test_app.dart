@@ -17,7 +17,7 @@ const formats = [
   ('petit téléphone, texte agrandi', Size(320, 568), 1.6),
   ('téléphone en paysage', Size(780, 360), 1.0),
   ('tablette', Size(768, 1024), 1.0),
-  ('petite fenêtre d’ordinateur', Size(860, 420), 1.3),
+  ('tablette en paysage', Size(1024, 768), 1.3),
   ('ordinateur', desktop, 1.0),
 ];
 
@@ -25,6 +25,7 @@ Future<void> pumpKatchi(
   WidgetTester tester, {
   required Size size,
   double textScale = 1,
+  DevicePlatform platform = DevicePlatform.android,
   List<Override> overrides = const [],
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -39,7 +40,7 @@ Future<void> pumpKatchi(
         secretStoreProvider.overrideWithValue(MemoryStore()),
         localNetworkProvider.overrideWithValue(FakeNetwork(const [])),
         serviceDiscoveryProvider.overrideWithValue(FakeDiscovery(FakeLan())),
-        devicePlatformProvider.overrideWithValue(DevicePlatform.android),
+        devicePlatformProvider.overrideWithValue(platform),
         systemDeviceNameProvider.overrideWithValue('Téléphone de test'),
         ...overrides,
       ],
