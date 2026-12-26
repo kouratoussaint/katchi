@@ -234,6 +234,7 @@ class _EnterCodeState extends ConsumerState<_EnterCode> {
   @override
   Widget build(BuildContext context) {
     final PairingCode(:peer, :retry, :checking) = widget.state;
+    final wrong = retry && !checking && _code.text.isEmpty;
     return SheetContent(
       pose: checking
           ? TchiPose.wait
@@ -263,13 +264,32 @@ class _EnterCodeState extends ConsumerState<_EnterCode> {
           decoration: InputDecoration(
             labelText: 'Code à 6 chiffres',
             // Le rouge s'efface dès que la personne tape le nouveau code.
-            errorText: retry && !checking && _code.text.isEmpty
-                ? 'Ce n’est pas le bon code'
-                : null,
+            error: wrong ? const SizedBox.shrink() : null,
           ),
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _submit(),
         ),
+        if (wrong)
+          Row(
+            children: [
+              Icon(
+                Icons.error_outline_rounded,
+                size: 20,
+                color: context.palette.danger,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    'Ce n’est pas le bon code',
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(color: context.palette.danger),
+                  ),
+                ),
+              ),
+            ],
+          ),
         const SizedBox(height: 10),
         _Remember(peer),
         const SizedBox(height: 10),
