@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show Text;
+import 'package:flutter/widgets.dart' show SizedBox, Text;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -641,7 +641,16 @@ void main() {
       debugPrint('après : ${await const SystemLocalNetwork().addresses()}');
       debugPrint('écran : ${[for (final text in texts) text.data]}');
     }
-    if (!android) return expect(outcome, 'refusé');
+    // Laisser finir l'image animée de Tchi avant la fin de l'essai.
+    addTearDown(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    if (!android) {
+      expect(outcome, 'refusé');
+      await tester.pumpWidget(const SizedBox.shrink());
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      return;
+    }
     expect(outcome, isNotNull);
     if (outcome == 'prêt') {
       expect(find.textContaining('J’ai créé un Wi-Fi'), findsOneWidget);
