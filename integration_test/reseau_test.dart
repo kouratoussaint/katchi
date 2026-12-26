@@ -583,7 +583,12 @@ void main() {
       final created = {...await const SystemLocalNetwork().addresses()}
           .difference({...before});
       expect(created, isNotEmpty);
+      // Sur un petit écran, il faut faire défiler jusqu'au bouton.
+      await tester.ensureVisible(find.text('Arrêter'));
+      await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text('Arrêter'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Appareils à proximité'), findsOneWidget);
       // Le Wi-Fi habituel peut revenir avec une autre adresse : seule compte
       // la disparition de celle du Wi-Fi créé. Le système met quelques secondes à retirer l'adresse.
       final watch = Stopwatch()..start();
