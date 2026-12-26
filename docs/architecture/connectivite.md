@@ -16,9 +16,15 @@
 ## Point d'accès
 
 - `WifiManager.startLocalOnlyHotspot` : réseau sans Internet, dont Android choisit le nom et le mot de passe à chaque création. Il disparaît avec KATCHI.
+- Créé tout seul quand la personne touche Recevoir sans aucun réseau, ou à la main depuis « Besoin d'aide ? ». Pas lors d'un redémarrage automatique : sur certains téléphones, il couperait le Wi-Fi habituel, qui n'a peut-être disparu que quelques secondes.
+- « Arrêter » l'éteint. Un passage dans une autre application le garde, pour ceux qui l'ont rejoint.
 - Le QR Code de Recevoir contient alors ce nom et ce mot de passe. Qui voit l'écran peut rejoindre le réseau, comme il pouvait déjà s'associer. Les fichiers restent protégés par TLS et par l'accord.
 - Pour rejoindre, `WifiNetworkSpecifier` : Android montre le réseau et demande l'accord. Ce réseau ne sert qu'à KATCHI ; les autres applications gardent le leur.
 - Avant Android 13, le système range ces fonctions sous l'autorisation « position ». KATCHI ne lit jamais la position, et ne la demande plus à partir d'Android 13.
+
+## Recherche depuis l'accueil
+
+Elle démarre avec l'accueil et vérifie les appareils toutes les 10 secondes tant que KATCHI est à l'écran. Chez Apple, elle attend un premier appui sur « Chercher », car le système pose alors sa question sur le réseau local. Seuls les appareils ouverts sur Recevoir apparaissent.
 
 ## Bluetooth
 

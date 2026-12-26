@@ -5,14 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/destinations.dart';
 import '../../app/navigation.dart';
-import '../../app/router.dart';
 import '../../core/services.dart';
 import '../../design_system/design_system.dart';
 import '../devices/local_device.dart';
-import '../history/history_state.dart';
-import '../history/history_row.dart';
 import '../send/send_state.dart';
 import 'home_guide.dart';
+import 'nearby.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -21,13 +19,11 @@ class HomePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final wide = context.isWide;
     final palette = context.palette;
-    final textTheme = Theme.of(context).textTheme;
-    final records = ref.watch(historyProvider).take(wide ? 2 : 3).toList();
-    final now = ref.watch(clockProvider)();
     void open(AppDestination destination) {
       // « Envoyer » montre tout ; les raccourcis mènent à un seul type.
       if (destination == AppDestination.send) {
         ref.read(sendTabProvider.notifier).show(SendTab.all);
+        ref.read(sendTargetControllerProvider.notifier).clear();
       }
       openSection(context, ref, destination);
     }
@@ -104,37 +100,7 @@ class HomePage extends ConsumerWidget {
                     const SizedBox(height: 18),
                     const _Categories(),
                     const SizedBox(height: 18),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Derniers partages',
-                        style: textTheme.titleMedium,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    if (records.isEmpty)
-                      Text(
-                        'Vos prochains partages s’afficheront ici.',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: palette.soft,
-                        ),
-                      )
-                    else
-                      RowList(
-                        children: [
-                          for (final record in records)
-                            HistoryRow(
-                              record: record,
-                              now: now,
-                              onTap: switch (record.id) {
-                                null => null,
-                                final id => () => context.go(
-                                  AppRoutes.shareFromHome(id),
-                                ),
-                              },
-                            ),
-                        ],
-                      ),
+                    const Nearby(),
                   ],
                 ),
               ),
@@ -209,6 +175,7 @@ class _Categories extends ConsumerWidget {
     Widget category(SendTab tab) {
       void open() {
         ref.read(sendTabProvider.notifier).show(tab);
+        ref.read(sendTargetControllerProvider.notifier).clear();
         announceSection(ref, AppDestination.send);
         context.go(AppDestination.send.path);
       }

@@ -29,13 +29,34 @@ class _NetworkLifecycleState extends ConsumerState<NetworkLifecycle> {
   @override
   void initState() {
     super.initState();
-    _listener = AppLifecycleListener(onPause: _pause, onResume: _resume);
+    _listener = AppLifecycleListener(
+      onPause: _pause,
+      onResume: _resume,
+      onHide: _hide,
+      onShow: _show,
+    );
   }
 
   @override
   void dispose() {
     _listener.dispose();
     super.dispose();
+  }
+
+  /// Sur ordinateur, fenêtre fermée ou réduite : inutile de chercher sans fin.
+  /// La réception continue, elle.
+  void _hide() {
+    if (ref.read(devicePlatformProvider).isMobile) return;
+    final discovery = ref.read(discoveryControllerProvider.notifier);
+    if (ref.read(transferControllerProvider.notifier).isBusy) return;
+    _resumeDiscovery = discovery.isActive;
+    if (_resumeDiscovery) discovery.stop();
+  }
+
+  void _show() {
+    if (ref.read(devicePlatformProvider).isMobile || !_resumeDiscovery) return;
+    _resumeDiscovery = false;
+    ref.read(discoveryControllerProvider.notifier).start();
   }
 
   void _pause() {
@@ -46,10 +67,10 @@ class _NetworkLifecycleState extends ConsumerState<NetworkLifecycle> {
       _keptRunning = true;
       return;
     }
-    _resumeDiscovery = discovery.isRunning;
-    _resumeReceiving = receive.isRunning;
+    _resumeDiscovery = discovery.isActive;
+    _resumeReceiving = receive.isActive;
     if (_resumeDiscovery) discovery.stop();
-    if (_resumeReceiving) receive.stop();
+    if (_resumeReceiving) receive.suspend();
   }
 
   void _resume() {
@@ -62,8 +83,8 @@ class _NetworkLifecycleState extends ConsumerState<NetworkLifecycle> {
       // Le système a pu fermer ces connexions pendant l'absence.
       _resumeDiscovery = ref
           .read(discoveryControllerProvider.notifier)
-          .isRunning;
-      _resumeReceiving = ref.read(receiveControllerProvider.notifier).isRunning;
+          .isActive;
+      _resumeReceiving = ref.read(receiveControllerProvider.notifier).isActive;
     }
     if (_resumeDiscovery) {
       ref.read(discoveryControllerProvider.notifier).start();

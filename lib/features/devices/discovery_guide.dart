@@ -3,8 +3,9 @@ import 'devices_state.dart';
 
 /// Ce que Tchi dit de la recherche, et le bouton qui permet d'avancer.
 ({TchiPose pose, String text, String? button}) discoveryGuide(
-  DiscoveryState state,
-) => switch (state) {
+  DiscoveryState state, {
+  bool canScan = false,
+}) => switch (state) {
   DiscoveryIdle() => (
     pose: TchiPose.idle,
     text: 'Sur l’autre appareil, touchez Recevoir. Je m’occupe du reste.',
@@ -15,6 +16,13 @@ import 'devices_state.dart';
     text:
         'J’ai besoin de votre accord pour voir les appareils proches. Sans '
         'question à l’écran, ouvrez Réglages, Confidentialité, Réseau local.',
+    button: 'Réessayer',
+  ),
+  DiscoveryNoNetwork() when canScan => (
+    pose: TchiPose.show,
+    text:
+        'Pas de Wi-Fi ici\u00A0? Votre proche touche Recevoir sur son téléphone '
+        'Android, et vous scannez son code. Je relie les deux.',
     button: 'Réessayer',
   ),
   DiscoveryNoNetwork() => (

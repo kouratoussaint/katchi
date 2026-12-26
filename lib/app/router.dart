@@ -31,7 +31,6 @@ abstract final class AppRoutes {
   /// Détail du dernier partage, puis d'un partage de la liste.
   static const lastShare = '/transferts/partage/dernier';
   static String share(int id) => '/transferts/partage/$id';
-  static String shareFromHome(int id) => '/partage/$id';
 }
 
 /// Le catalogue d'états s'en sert pour ouvrir un écran précis.
@@ -65,11 +64,14 @@ GoRoute _sub(String path, Widget page, [List<RouteBase> routes = const []]) =>
       pageBuilder: (context, state) => _sweep(state, page),
     );
 
-GoRoute _share(AppDestination from) => GoRoute(
+GoRoute _share() => GoRoute(
   path: 'partage/:id',
   pageBuilder: (context, state) => _sweep(
     state,
-    SharePage(id: int.tryParse(state.pathParameters['id']!), from: from.path),
+    SharePage(
+      id: int.tryParse(state.pathParameters['id']!),
+      from: AppDestination.transfers.path,
+    ),
   ),
 );
 
@@ -99,7 +101,6 @@ GoRoute _routeFor(AppDestination destination) => switch (destination) {
   AppDestination.home => GoRoute(
     path: destination.path,
     builder: (context, state) => const HomePage(),
-    routes: [_share(AppDestination.home)],
   ),
   AppDestination.send => GoRoute(
     path: destination.path,
@@ -122,10 +123,7 @@ GoRoute _routeFor(AppDestination destination) => switch (destination) {
   AppDestination.transfers => GoRoute(
     path: destination.path,
     builder: (context, state) => const TransfersPage(),
-    routes: [
-      _sub('applications', const ReceivedAppsPage()),
-      _share(AppDestination.transfers),
-    ],
+    routes: [_sub('applications', const ReceivedAppsPage()), _share()],
   ),
   AppDestination.devices => GoRoute(
     path: destination.path,

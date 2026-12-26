@@ -549,4 +549,54 @@ void main() {
     expect(find.byType(PrettyQrView), findsOneWidget);
     expect(find.text('Prêt à recevoir'), findsOneWidget);
   });
+
+  // Le vrai Wi-Fi de l'émulateur est caché à KATCHI : seules comptent les
+  // adresses apparues ensuite, donc celles du Wi-Fi qu'elle crée elle-même.
+  testWidgets('sans réseau, Recevoir crée le Wi-Fi et montre le code', (
+    tester,
+  ) async {
+    final android = defaultTargetPlatform == TargetPlatform.android;
+    final before = await const SystemLocalNetwork().addresses();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localNetworkProvider.overrideWithValue(_NewNetworks({...before})),
+          localStoreProvider.overrideWith((_) => LocalStore.temporary()),
+        ],
+        child: const KatchiApp(),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text('Appareils à proximité'), findsOneWidget);
+    await tester.tap(find.text('Recevoir').first);
+    String? outcome;
+    for (var i = 0; i < 120 && outcome == null; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+      if (find.byType(PrettyQrView).evaluate().isNotEmpty) outcome = 'prêt';
+      if (find.text('Réessayer').evaluate().isNotEmpty) outcome = 'refusé';
+    }
+    debugPrint('Recevoir sans réseau : $outcome');
+    if (!android) return expect(outcome, 'refusé');
+    expect(outcome, isNotNull);
+    if (outcome == 'prêt') {
+      expect(find.textContaining('J’ai créé un Wi-Fi'), findsOneWidget);
+      await tester.tap(find.text('Arrêter'));
+      await tester.pump(const Duration(seconds: 3));
+      final left = await const SystemLocalNetwork().addresses();
+      debugPrint('après l’arrêt : $left, avant : $before');
+      expect({...left}.difference({...before}), isEmpty);
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
+}
+
+class _NewNetworks implements LocalNetwork {
+  _NewNetworks(this.hidden);
+
+  final Set<String> hidden;
+
+  @override
+  Future<List<String>> addresses() async => [
+    for (final address in await const SystemLocalNetwork().addresses())
+      if (!hidden.contains(address)) address,
+  ];
 }

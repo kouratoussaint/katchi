@@ -109,7 +109,7 @@ void main() {
       size: phone,
       overrides: [
         for (final override in scenario('partage-envoye').overrides) override,
-        ...scenario('accueil').allOverrides,
+        ...scenario('historique').allOverrides,
       ],
     );
     await tester.tap(find.text('Envoyé à Mon PC'));
@@ -119,7 +119,8 @@ void main() {
     expect(find.textContaining('de 14:03 à 14:05'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await settle(tester);
-    expect(find.text('Derniers partages'), findsOneWidget);
+    expect(find.text('Rapport.pdf'), findsNothing);
+    expect(find.text('Envoyé à Mon PC'), findsWidgets);
   });
 
   testWidgets('la liste des fichiers s’ouvre dès la fin du partage', (

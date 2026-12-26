@@ -101,7 +101,15 @@ class ReceiveController extends Notifier<ReceiveState> {
 
   bool get isRunning => _server != null;
 
-  Future<void> start() async {
+  /// Vrai aussi pendant l'attente d'un réseau.
+  bool get isActive => _watch != null;
+
+  /// À la demande de la personne. Sans aucun réseau, un téléphone Android en
+  /// crée un. Les redémarrages automatiques ne le font pas : le Wi-Fi habituel
+  /// n'est peut-être coupé que quelques secondes.
+  Future<void> open() => start(createWifi: true);
+
+  Future<void> start({bool createWifi = false}) async {
     unawaited(ref.read(notificationsProvider).prepare());
     await _release();
     final generation = _generation;
@@ -118,7 +126,17 @@ class ReceiveController extends Notifier<ReceiveState> {
       final addresses = {...own, ...found}.toList();
       if (generation != _generation) return;
       if (addresses.isEmpty) {
+        if (createWifi && await ref.read(localWifiProvider).canHost()) {
+          if (generation != _generation) return;
+          // En cas de réussite, il relance lui-même la réception.
+          await ref.read(hotspotControllerProvider.notifier).start();
+        }
+        if (generation != _generation) return;
         state = const ReceiveNoNetwork();
+        _watch = Timer.periodic(
+          const Duration(seconds: 5),
+          (_) => _followNetwork(const []),
+        );
         return;
       }
       final local = await ref.read(localDeviceProvider.future);
@@ -207,6 +225,13 @@ class ReceiveController extends Notifier<ReceiveState> {
   Future<void> stop() async {
     // Prévenir l'expéditeur : sinon il attendrait une reprise.
     await ref.read(transferControllerProvider.notifier).endReception();
+    await suspend();
+    await ref.read(hotspotControllerProvider.notifier).stop();
+  }
+
+  /// Comme [stop], mais garde le Wi-Fi créé ici : ceux qui l'ont rejoint le
+  /// retrouvent quand la personne revient dans KATCHI.
+  Future<void> suspend() async {
     await _release();
     state = const ReceiveInactive();
   }
@@ -278,7 +303,7 @@ final receiveActionsProvider = Provider<ReceiveActions?>((ref) {
   final controller = ref.watch(receiveControllerProvider.notifier);
   final transfers = ref.watch(transferControllerProvider.notifier);
   return ReceiveActions(
-    start: controller.start,
+    start: controller.open,
     stop: controller.stop,
     renewQr: controller.renewQr,
     accept: (_) => transfers.accept(),

@@ -40,6 +40,10 @@ class HotspotController extends Notifier<HotspotState> {
   static const _attempts = 20;
   static const _step = Duration(milliseconds: 400);
 
+  /// Change à chaque création ou arrêt : une création abandonnée est défaite.
+  int _attempt = 0;
+  Future<void> _last = Future.value();
+
   @override
   HotspotState build() {
     final wifi = ref.watch(localWifiProvider);
@@ -51,33 +55,48 @@ class HotspotController extends Notifier<HotspotState> {
     return const HotspotOff();
   }
 
-  Future<void> start() async {
-    if (state is HotspotStarting || state is HotspotOn) return;
+  Future<void> start() {
+    if (state is HotspotStarting || state is HotspotOn) return _last;
     state = const HotspotStarting();
+    final attempt = ++_attempt;
+    // Android refuse deux créations à la fois : laisser finir la précédente.
+    return _last = _last.then((_) => _create(attempt));
+  }
+
+  Future<void> _create(int attempt) async {
+    bool abandoned() => !ref.mounted || attempt != _attempt;
+    if (abandoned()) return;
     final network = ref.read(localNetworkProvider);
     try {
       final before = {...await network.addresses()};
-      final access = await ref.read(localWifiProvider).host();
+      final wifi = ref.read(localWifiProvider);
+      final access = await wifi.host();
       var added = const <String>[];
-      for (var i = 0; i < _attempts && added.isEmpty; i++) {
+      for (var i = 0; i < _attempts && added.isEmpty && !abandoned(); i++) {
         added = [
           for (final address in await network.addresses())
             if (!before.contains(address)) address,
         ];
         if (added.isEmpty) await Future<void>.delayed(_step);
       }
-      if (!ref.mounted || state is! HotspotStarting) return;
+      if (abandoned()) return await wifi.stopHosting();
       state = HotspotOn(access: access, addresses: added);
       // Le QR Code doit maintenant contenir l'accès à ce réseau.
       await ref.read(receiveControllerProvider.notifier).start();
     } on WifiException catch (error) {
-      if (ref.mounted) state = HotspotFailed(error.failure);
+      if (!abandoned()) state = HotspotFailed(error.failure);
     } on Object {
-      if (ref.mounted) state = const HotspotFailed(WifiFailure.failed);
+      if (!abandoned()) state = const HotspotFailed(WifiFailure.failed);
     }
   }
 
   Future<void> stop() async {
+    if (state is HotspotStarting) {
+      _attempt++;
+      state = const HotspotOff();
+      return;
+    }
+    if (state is! HotspotOn) return;
     try {
       await ref.read(localWifiProvider).stopHosting();
     } on WifiException {

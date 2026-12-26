@@ -447,6 +447,25 @@ Scenario _hotspot(String id, String title, HotspotState state) =>
       hotspotStateProvider.overrideWithValue(state),
     ]);
 
+Scenario _creating(
+  String id,
+  String title,
+  ReceiveState receive,
+  HotspotState hotspot,
+) => Scenario(id, title, '/recevoir', [
+  receiveStateProvider.overrideWithValue(receive),
+  hotspotStateProvider.overrideWithValue(hotspot),
+  hotspotActionsProvider.overrideWithValue(
+    const HotspotActions(start: _none, stop: _none),
+  ),
+]);
+
+const _searching = DiscoveryResults(devices: [], searching: true);
+const _offline = DiscoveryNoNetwork();
+
+Scenario _home(String id, String title, DiscoveryState state) =>
+    Scenario(id, title, '/', [discoveryProvider.overrideWithValue(state)]);
+
 ReceiveReady _ready([
   Announcement announcement = Announcement.active,
   WifiAccess? wifi,
@@ -477,7 +496,10 @@ final scenarios = [
   for (final scenario in _light)
     if (const {
       'accueil',
+      'accueil-recherche',
       'envoi',
+      'envoi-pour',
+      'reception-creer',
       'photos',
       'sacoche',
       'partage-envoye',
@@ -500,6 +522,43 @@ final _light = [
   Scenario('accueil', 'Accueil, appareils trouvés', '/', [
     discoveryProvider.overrideWithValue(_found),
   ]),
+  _home('accueil-recherche', 'Accueil, recherche en cours', _searching),
+  _home(
+    'accueil-personne',
+    'Accueil, personne autour',
+    const DiscoveryResults(devices: [], searching: false),
+  ),
+  _home('accueil-depart', 'Accueil, avant la recherche', const DiscoveryIdle()),
+  _home(
+    'accueil-accord',
+    'Accueil, autorisation nécessaire',
+    const DiscoveryPermissionNeeded(),
+  ),
+  _home('accueil-sans-reseau', 'Accueil, aucun réseau', _offline),
+  Scenario('envoi-pour', 'Envoyer, destinataire déjà choisi', '/envoyer', [
+    sendSelectionProvider.overrideWithValue(_selection),
+    discoveryProvider.overrideWithValue(_found),
+    sendTargetProvider.overrideWithValue(_found.devices.first),
+  ]),
+  Scenario(
+    'sacoche-pour',
+    'Sacoche, destinataire déjà choisi',
+    '/envoyer/sacoche',
+    [
+      sendSelectionProvider.overrideWithValue(_selection),
+      discoveryProvider.overrideWithValue(_found),
+      sendTargetProvider.overrideWithValue(_found.devices.first),
+    ],
+  ),
+  Scenario(
+    'destinataire-sans-reseau',
+    'Choix du destinataire, aucun réseau',
+    '/envoyer/sacoche/destinataire',
+    [
+      sendSelectionProvider.overrideWithValue(_selection),
+      discoveryProvider.overrideWithValue(_offline),
+    ],
+  ),
   Scenario('envoi', 'Envoyer, fichiers choisis', '/envoyer', [
     sendSelectionProvider.overrideWithValue(_selection),
   ]),
@@ -641,6 +700,24 @@ final _light = [
     'reception-sans-reseau',
     'Recevoir, aucun réseau',
     const ReceiveNoNetwork(),
+  ),
+  _creating(
+    'reception-creation',
+    'Recevoir, création du Wi-Fi',
+    const ReceiveStarting(),
+    const HotspotStarting(),
+  ),
+  _creating(
+    'reception-creer',
+    'Recevoir, Wi-Fi à créer',
+    const ReceiveNoNetwork(),
+    const HotspotOff(),
+  ),
+  _creating(
+    'reception-creation-refusee',
+    'Recevoir, création du Wi-Fi refusée',
+    const ReceiveNoNetwork(),
+    const HotspotFailed(WifiFailure.permission),
   ),
   _hotspot('sans-wifi', 'Sans Wi-Fi commun', const HotspotOff()),
   _hotspot(

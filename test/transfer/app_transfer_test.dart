@@ -527,6 +527,82 @@ void main() {
       },
     );
 
+    test('sans aucun réseau, Recevoir crée le Wi-Fi, puis l’éteint', () async {
+      final network = FakeNetwork(const []);
+      final wifi = FakeWifi(
+        hostable: true,
+        onHost: () => network.current = const ['127.0.0.1'],
+      );
+      final host = app('Téléphone', addresses: network, wifi: wifi);
+      final receive = host.read(receiveControllerProvider.notifier);
+      await receive.open();
+      expect(ready(host).wifi!.ssid, FakeWifi.access.ssid);
+      expect(wifi.hosting, isTrue);
+
+      // Un passage dans une autre application garde ce Wi-Fi.
+      await receive.suspend();
+      expect(wifi.hosting, isTrue);
+      await receive.start();
+      expect(ready(host).wifi, isNotNull);
+
+      await receive.stop();
+      expect(wifi.hosting, isFalse);
+      expect(host.read(hotspotStateProvider), isA<HotspotOff>());
+      expect(host.read(receiveStateProvider), isA<ReceiveInactive>());
+    });
+
+    test(
+      'un réseau déjà là, ou un simple redémarrage : pas de Wi-Fi créé',
+      () async {
+        final wifi = FakeWifi(hostable: true);
+        final connected = app('A', wifi: wifi);
+        await connected.read(receiveControllerProvider.notifier).open();
+        expect(wifi.hosting, isFalse);
+        expect(ready(connected).wifi, isNull);
+
+        final offline = app('B', addresses: FakeNetwork(const []), wifi: wifi);
+        await offline.read(receiveControllerProvider.notifier).start();
+        expect(wifi.hosting, isFalse);
+        expect(offline.read(receiveStateProvider), isA<ReceiveNoNetwork>());
+      },
+    );
+
+    test(
+      'création refusée : la raison reste, et rien ne tourne en boucle',
+      () async {
+        final wifi = FakeWifi(hostable: true, failure: WifiFailure.busy);
+        final host = app('A', addresses: FakeNetwork(const []), wifi: wifi);
+        await host.read(receiveControllerProvider.notifier).open();
+        expect(host.read(receiveStateProvider), isA<ReceiveNoNetwork>());
+        expect(
+          (host.read(hotspotStateProvider) as HotspotFailed).failure,
+          WifiFailure.busy,
+        );
+      },
+    );
+
+    test(
+      'arrêter pendant la création : le Wi-Fi ne reste pas allumé',
+      () async {
+        final network = FakeNetwork(const []);
+        // Le système répond, mais l'adresse tarde.
+        final wifi = FakeWifi(hostable: true);
+        final host = app('A', addresses: network, wifi: wifi);
+        final receive = host.read(receiveControllerProvider.notifier);
+        final opening = receive.open();
+        await until(() => wifi.hosting);
+        await receive.stop();
+        await opening;
+        expect(wifi.hosting, isFalse);
+        expect(host.read(hotspotStateProvider), isA<HotspotOff>());
+        expect(host.read(receiveStateProvider), isA<ReceiveInactive>());
+        // Et l'on peut recommencer.
+        network.current = const ['127.0.0.1'];
+        await receive.open();
+        expect(host.read(receiveStateProvider), isA<ReceiveReady>());
+      },
+    );
+
     test(
       'réseau refusé ou impossible : la marche à suivre, puis la suite',
       () async {

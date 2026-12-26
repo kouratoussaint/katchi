@@ -8,9 +8,11 @@ import '../../core/format.dart';
 import '../../core/models/file_item.dart';
 import '../../core/sounds.dart';
 import '../../design_system/design_system.dart';
+import '../transfers/transfers_state.dart';
 import 'file_thumb.dart';
 import 'send_page.dart';
 import 'send_state.dart';
+import 'send_to.dart';
 
 /// Tout ce qui va partir, rangé par type, avant de choisir à qui l'envoyer.
 class BagPage extends ConsumerWidget {
@@ -20,6 +22,8 @@ class BagPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final checked = ref.watch(sendSelectionProvider).checked;
     final actions = ref.watch(sendActionsProvider);
+    final target = ref.watch(sendTargetProvider);
+    final busy = ref.watch(transferBusyProvider);
     final side = context.pageMargin;
     void leave() => context.go(AppDestination.send.path);
     void remove(Iterable<FileItem> items) {
@@ -38,6 +42,14 @@ class BagPage extends ConsumerWidget {
       onBack: leave,
       body: Column(
         children: [
+          if (count > 0)
+            Padding(
+              padding: EdgeInsets.fromLTRB(side, 0, side, 8),
+              child: const Align(
+                alignment: Alignment.centerLeft,
+                child: MaxWidth(460, child: SendTargetBar()),
+              ),
+            ),
           Expanded(
             child: CustomScrollView(
               slivers: [
@@ -131,6 +143,8 @@ class BagPage extends ConsumerWidget {
                 second: FilledButton(
                   onPressed: actions == null || count == 0
                       ? null
+                      : target != null && !busy
+                      ? () => sendToDevice(context, ref, target, checked)
                       : () {
                           ref.read(playSoundProvider)(KatchiSound.tap);
                           context.go(AppRoutes.recipient);
@@ -138,6 +152,8 @@ class BagPage extends ConsumerWidget {
                   child: Text(
                     count == 0
                         ? 'Continuer'
+                        : target != null && !busy
+                        ? 'Envoyer, ${formatBytes(totalBytes(checked))}'
                         : 'Continuer, ${formatBytes(totalBytes(checked))}',
                     textAlign: TextAlign.center,
                   ),

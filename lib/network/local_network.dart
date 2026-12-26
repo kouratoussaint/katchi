@@ -10,9 +10,14 @@ class SystemLocalNetwork implements LocalNetwork {
 
   // Réseau mobile et VPN : ce ne sont pas des réseaux locaux.
   static final _excluded = RegExp(
-    r'^(rmnet|ccmni|pdp_ip|utun|tun|tap|ppp|ipsec|wwan|clat|v4-rmnet)',
+    // seth et sipa : téléphones à puce Unisoc, courants en entrée de gamme.
+    r'^(rmnet|r_rmnet|cc\w?mni|seth|sipa|dummy|pdp_ip|utun|tun|tap|ppp|ipsec|'
+    r'wwan|clat|v4-)',
     caseSensitive: false,
   );
+
+  /// Vrai pour une carte qui ne mène à aucun appareil proche.
+  static bool isExcluded(String interface) => _excluded.hasMatch(interface);
 
   @override
   Future<List<String>> addresses() async {
@@ -21,7 +26,7 @@ class SystemLocalNetwork implements LocalNetwork {
     );
     return [
       for (final interface in interfaces)
-        if (!_excluded.hasMatch(interface.name))
+        if (!isExcluded(interface.name))
           for (final address in interface.addresses)
             if (!address.isLoopback && isLocalAddress(address.address))
               address.address,

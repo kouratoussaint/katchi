@@ -57,9 +57,16 @@ class NearbyPeer {
 }
 
 class DeviceActions {
-  const DeviceActions({required this.search, required this.requestPermission});
+  const DeviceActions({
+    required this.search,
+    required this.requestPermission,
+    this.lookAround,
+  });
 
   final VoidCallback search;
+
+  /// Cherche sans que la personne l'ait demandé, si cela ne la dérange pas.
+  final VoidCallback? lookAround;
   final VoidCallback requestPermission;
 }
 
@@ -94,6 +101,9 @@ class DiscoveryController extends Notifier<DiscoveryState> {
 
   bool get isRunning => _subscription != null;
 
+  /// Vrai aussi pendant l'attente d'un réseau.
+  bool get isActive => _recheck != null;
+
   void remember(PairedDevice paired) {
     final route = paired.route;
     if (route == null) return;
@@ -116,14 +126,42 @@ class DiscoveryController extends Notifier<DiscoveryState> {
     if (_reachable.remove(key) != null) _publish();
   }
 
+  static const _searched = 'recherche';
+
+  /// Chez Apple, la première recherche fait poser une question par le système :
+  /// elle attend que la personne touche « Chercher ».
+  Future<void> lookAround() async {
+    if (state is! DiscoveryIdle) return;
+    if (_asksFirst) {
+      final store = await ref.read(localStoreProvider.future);
+      if (!ref.mounted || store.setting(_searched) != 'oui') return;
+    }
+    if (state is DiscoveryIdle) await start();
+  }
+
+  bool get _asksFirst => switch (ref.read(devicePlatformProvider)) {
+    DevicePlatform.ios || DevicePlatform.macos => true,
+    _ => false,
+  };
+
+  Future<void> _rememberSearch() async {
+    try {
+      final store = await ref.read(localStoreProvider.future);
+      if (ref.mounted) store.saveSetting(_searched, 'oui');
+    } on Object {
+      // La question sera seulement reposée par un appui.
+    }
+  }
+
   Future<void> start() async {
     _release();
     final generation = _generation;
     state = const DiscoveryResults(devices: [], searching: true);
     if ((await _addresses()).isEmpty) {
-      if (generation == _generation) state = const DiscoveryNoNetwork();
+      if (generation == _generation) _waitForNetwork();
       return;
     }
+    if (_asksFirst) unawaited(_rememberSearch());
     if (generation != _generation) return;
     _subscription = ref
         .read(serviceDiscoveryProvider)
@@ -147,6 +185,16 @@ class DiscoveryController extends Notifier<DiscoveryState> {
       _publish();
     });
     _recheck = Timer.periodic(_recheckEvery, (_) => _recheckAll());
+  }
+
+  /// La recherche repart seule dès qu'un réseau apparaît.
+  void _waitForNetwork() {
+    state = const DiscoveryNoNetwork();
+    _recheck = Timer.periodic(const Duration(seconds: 5), (_) async {
+      final generation = _generation;
+      final found = (await _addresses()).isNotEmpty;
+      if (found && generation == _generation) await start();
+    });
   }
 
   Future<void> _browseByBluetooth() async {
@@ -179,6 +227,7 @@ class DiscoveryController extends Notifier<DiscoveryState> {
     unawaited(_bluetooth?.cancel());
     _bluetooth = null;
     _recheck?.cancel();
+    _recheck = null;
     _patience?.cancel();
     _patience = null;
     _waitingForPermission = false;
@@ -220,7 +269,7 @@ class DiscoveryController extends Notifier<DiscoveryState> {
     if (generation != _generation) return;
     if (empty) {
       _release();
-      state = const DiscoveryNoNetwork();
+      _waitForNetwork();
       return;
     }
     for (final record in [..._services.values]) {
@@ -299,5 +348,6 @@ final deviceActionsProvider = Provider<DeviceActions?>((ref) {
     search: controller.start,
     // Le système pose la question lors du premier accès au réseau.
     requestPermission: controller.start,
+    lookAround: controller.lookAround,
   );
 });

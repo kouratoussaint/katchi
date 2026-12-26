@@ -13,6 +13,29 @@ import 'package:katchi/security/device_identity.dart';
 import 'package:katchi/security/handshake.dart';
 
 void main() {
+  test('réseau mobile écarté, Wi-Fi et partage gardés', () {
+    for (final name in [
+      'rmnet_data0',
+      'ccmni1',
+      'seth_lte0',
+      'sipa_eth0',
+      'tun0',
+    ]) {
+      expect(SystemLocalNetwork.isExcluded(name), isTrue, reason: name);
+    }
+    for (final name in [
+      'wlan0',
+      'swlan0',
+      'ap0',
+      'softap0',
+      'eth0',
+      'en0',
+      'Wi-Fi',
+    ]) {
+      expect(SystemLocalNetwork.isExcluded(name), isFalse, reason: name);
+    }
+  });
+
   test('seules les adresses privées sont locales', () {
     for (final ok in [
       '10.1.2.3',

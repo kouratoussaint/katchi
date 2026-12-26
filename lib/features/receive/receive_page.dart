@@ -10,6 +10,7 @@ import '../../app/navigation.dart';
 import '../../app/router.dart';
 import '../../core/services.dart';
 import '../../design_system/design_system.dart';
+import 'hotspot_state.dart';
 import 'receive_state.dart';
 
 /// Ouvrir cette page suffit pour recevoir : l'appareil écoute et montre son
@@ -34,8 +35,11 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     // Hors de la construction : ces actions changent l'état affiché.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_visible && ref.read(receiveStateProvider) is ReceiveInactive) {
-        ref.read(receiveActionsProvider)?.start();
+      if (_visible) {
+        final state = ref.read(receiveStateProvider);
+        if (state is ReceiveInactive || state is ReceiveNoNetwork) {
+          ref.read(receiveActionsProvider)?.start();
+        }
       }
       _planRenewal(ref.read(receiveStateProvider));
     });
@@ -64,15 +68,33 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     super.dispose();
   }
 
-  (TchiPose, String) _guide(ReceiveState state) => switch (state) {
+  (TchiPose, String) _guide(
+    ReceiveState state,
+    HotspotState hotspot, {
+    required bool canHost,
+  }) => switch (state) {
     ReceiveInactive() => (
       TchiPose.sleep,
       'Je me repose. Réveillez-moi quand vous attendez des fichiers.',
+    ),
+    ReceiveStarting() when hotspot is HotspotStarting => (
+      TchiPose.wait,
+      'Pas de Wi-Fi ici\u00A0? J’en crée un pour vous deux. Si Android pose une '
+          'question, acceptez.',
     ),
     ReceiveStarting() => (TchiPose.wait, 'Une seconde, je m’installe…'),
     ReceiveFailed() => (
       TchiPose.sad,
       'Je n’arrive pas à écouter. Vérifiez votre Wi-Fi, puis réessayez.',
+    ),
+    ReceiveNoNetwork() when hotspot is HotspotFailed => (
+      TchiPose.sad,
+      hotspot.failure.message,
+    ),
+    ReceiveNoNetwork() when canHost => (
+      TchiPose.show,
+      'Pas de Wi-Fi ici. Je peux en créer un pour vous deux, sans Internet et '
+          'sans toucher à votre forfait.',
     ),
     ReceiveNoNetwork() => (
       TchiPose.sad,
@@ -81,7 +103,8 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     ),
     ReceiveReady(wifi: _?) => (
       TchiPose.hear,
-      'Votre proche scanne ce code : il rejoindra aussi mon Wi-Fi.',
+      'J’ai créé un Wi-Fi pour vous deux\u00A0! Votre proche scanne ce code. Sur '
+          'ordinateur, touchez «\u00A0Besoin d’aide\u00A0?\u00A0».',
     ),
     ReceiveReady(announcement: Announcement.active) => (
       TchiPose.hear,
@@ -108,7 +131,9 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final state = ref.watch(receiveStateProvider);
     final actions = ref.watch(receiveActionsProvider);
     final textTheme = Theme.of(context).textTheme;
-    final (pose, text) = _guide(state);
+    final hotspot = ref.watch(hotspotStateProvider);
+    final canHost = ref.watch(hotspotActionsProvider) != null;
+    final (pose, text) = _guide(state, hotspot, canHost: canHost);
     final ready = state is ReceiveReady ? state : null;
 
     void stop() {
@@ -125,6 +150,11 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
         onPressed: actions?.start,
         child: const Text('Recevoir'),
       ),
+      ReceiveNoNetwork() when canHost && hotspot is! HotspotFailed =>
+        FilledButton(
+          onPressed: actions?.start,
+          child: const Text('Créer un Wi-Fi'),
+        ),
       _ => FilledButton(
         onPressed: actions?.start,
         child: const Text('Réessayer'),

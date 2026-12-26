@@ -68,7 +68,7 @@ void main() {
       platform: DevicePlatform.windows,
     );
     Rect card() => tester.getRect(find.byType(ActionCard).first);
-    Rect title() => tester.getRect(find.text('Derniers partages'));
+    Rect title() => tester.getRect(find.text('Appareils à proximité'));
     final (smallCard, smallTitle) = (card(), title());
 
     tester.view.physicalSize = WindowScale.designSize * 1.4;

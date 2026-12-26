@@ -36,6 +36,7 @@ Future<void> pumpKatchi(
   AppLibrary? apps,
   FakeSounds? sounds,
   MenuBar? menuBar,
+  FakeNetwork? network,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -47,7 +48,9 @@ Future<void> pumpKatchi(
       // Aucun test d'écran ne touche au vrai réseau ni au vrai trousseau.
       overrides: [
         secretStoreProvider.overrideWithValue(MemoryStore()),
-        localNetworkProvider.overrideWithValue(FakeNetwork(const [])),
+        localNetworkProvider.overrideWithValue(
+          network ?? FakeNetwork(const []),
+        ),
         serviceDiscoveryProvider.overrideWithValue(FakeDiscovery(FakeLan())),
         devicePlatformProvider.overrideWithValue(platform),
         localStoreProvider.overrideWith((_) => LocalStore.temporary()),

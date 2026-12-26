@@ -153,7 +153,7 @@ class SettingsPage extends ConsumerWidget {
                   ),
                   Text(
                     'Version ${AppInfo.version}',
-                    style: textTheme.bodySmall?.copyWith(color: palette.soft),
+                    style: textTheme.bodySmall,
                   ),
                   const SizedBox(height: 8),
                   Text(

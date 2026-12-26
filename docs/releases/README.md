@@ -1,5 +1,14 @@
 # Livraisons et état des plateformes
 
+## 0.9.0 : Wi-Fi créé tout seul et appareils à proximité, en validation
+
+- Sur Android 8 et plus, toucher Recevoir sans aucun réseau crée le Wi-Fi KATCHI et montre le code à scanner. « Arrêter » l'éteint. Un simple redémarrage ou une coupure passagère n'en crée pas.
+- Côté envoi, sans réseau, KATCHI propose tout de suite de scanner le code.
+- Accueil : les appareils prêts à recevoir remplacent les derniers partages, qui restent dans Transferts. « Chercher » relance la recherche. Toucher un appareil prépare l'envoi à son nom.
+- Recevoir et la recherche repartent seuls dès qu'un réseau apparaît.
+- Corrigé : sur les téléphones à puce Unisoc, le réseau mobile pouvait passer pour un Wi-Fi.
+- Compatible avec la 0.8.0.
+
 ## 0.8.0 : sacoche, détail des partages, code à taper et barre du Mac, en validation
 
 - Envoyer s'ouvre sur « Tout » : photos, vidéos, musiques et documents se choisissent ensemble. « Votre sacoche » les range ensuite par type, avant de choisir à qui les envoyer.

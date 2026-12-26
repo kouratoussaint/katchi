@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/models/device.dart';
 import '../../design_system/design_system.dart';
+import '../devices/devices_state.dart';
 
 /// Tchi accueille, montre quoi faire si l'on hésite, puis s'endort.
-class HomeGuide extends StatefulWidget {
+class HomeGuide extends ConsumerStatefulWidget {
   const HomeGuide({super.key, required this.size});
 
   static const welcome = 'Envoyez et recevez vos fichiers en toute simplicité';
@@ -13,10 +16,10 @@ class HomeGuide extends StatefulWidget {
   final double size;
 
   @override
-  State<HomeGuide> createState() => _HomeGuideState();
+  ConsumerState<HomeGuide> createState() => _HomeGuideState();
 }
 
-class _HomeGuideState extends State<HomeGuide> {
+class _HomeGuideState extends ConsumerState<HomeGuide> {
   static const _steps = [
     (Duration(milliseconds: 5200), TchiPose.wave, HomeGuide.welcome),
     (
@@ -32,13 +35,33 @@ class _HomeGuideState extends State<HomeGuide> {
   int _step = 0;
   bool _visible = false;
 
+  /// Appareil qui vient d'apparaître, annoncé quelques secondes.
+  String? _found;
+
   void _show(int step) {
     _timer?.cancel();
+    _found = null;
     _step = step;
     final wait = _steps[step].$1;
     if (wait == null || !_visible) return;
     _timer = Timer(wait, () {
       if (mounted) setState(() => _show(step + 1));
+    });
+  }
+
+  static Set<Device> _devices(DiscoveryState? state) =>
+      state is DiscoveryResults ? {...state.devices} : const {};
+
+  void _announce(DiscoveryState? before, DiscoveryState now) {
+    final known = {for (final device in _devices(before)) device.id};
+    final fresh = _devices(now)
+        .where((device) => !known.contains(device.id))
+        .firstOrNull;
+    if (fresh == null || !_visible) return;
+    _timer?.cancel();
+    setState(() => _found = fresh.name);
+    _timer = Timer(const Duration(seconds: 7), () {
+      if (mounted) setState(() => _show(2));
     });
   }
 
@@ -60,7 +83,14 @@ class _HomeGuideState extends State<HomeGuide> {
 
   @override
   Widget build(BuildContext context) {
-    final (_, pose, text) = _steps[_step];
+    ref.listen(discoveryProvider, _announce);
+    final (pose, text) = switch (_found) {
+      final name? => (
+        TchiPose.yes,
+        'Voilà $name\u00A0! Touchez-le pour lui envoyer vos fichiers.',
+      ),
+      null => (_steps[_step].$2, _steps[_step].$3),
+    };
     return TchiGuide(
       pose: pose,
       text: text,

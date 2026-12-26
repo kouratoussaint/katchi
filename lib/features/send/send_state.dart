@@ -8,6 +8,7 @@ import '../../design_system/widgets/katchi_icon.dart';
 import '../../storage/media_library.dart';
 import '../../storage/outgoing_files.dart';
 import '../../transfer/protocol/manifest.dart';
+import '../devices/devices_state.dart';
 import '../pairing/pairing_state.dart';
 import '../transfers/transfers_state.dart';
 
@@ -94,6 +95,29 @@ class SendTabController extends Notifier<SendTab> {
 final sendTabProvider = NotifierProvider<SendTabController, SendTab>(
   SendTabController.new,
 );
+
+/// Appareil touché sur l'accueil, à qui iront les fichiers choisis ensuite.
+class SendTargetController extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void choose(Device device) => state = device.id;
+  void clear() => state = null;
+}
+
+final sendTargetControllerProvider =
+    NotifierProvider<SendTargetController, String?>(SendTargetController.new);
+
+/// Nul s'il ne répond plus : il faudra alors choisir quelqu'un.
+final sendTargetProvider = Provider<Device?>((ref) {
+  final id = ref.watch(sendTargetControllerProvider);
+  if (id == null) return null;
+  return switch (ref.watch(discoveryProvider)) {
+    DiscoveryResults(:final devices) =>
+      devices.where((device) => device.id == id).firstOrNull,
+    _ => null,
+  };
+});
 
 /// Actions d'envoi. Une action absente n'est pas proposée à l'écran.
 class SendActions {
@@ -242,6 +266,7 @@ final sendActionsProvider = Provider<SendActions?>((ref) {
       if (!ref.read(pairedIdsProvider).contains(device.id)) return;
       await pairing.closed;
     }
+    ref.read(sendTargetControllerProvider.notifier).clear();
     await ref
         .read(transferControllerProvider.notifier)
         .send(

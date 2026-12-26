@@ -8,13 +8,14 @@ import '../../core/models/device.dart';
 import '../../core/models/file_item.dart';
 import '../../core/sounds.dart';
 import '../../design_system/design_system.dart';
-import '../../storage/app_library.dart';
+import '../devices/device_peer.dart';
 import '../devices/devices_state.dart';
 import '../devices/discovery_guide.dart';
 import '../pairing/pairing_state.dart';
 import '../transfers/transfers_state.dart';
 import 'file_thumb.dart';
 import 'send_state.dart';
+import 'send_to.dart';
 
 /// Choix du destinataire. Seuls les appareils qui répondent vraiment
 /// apparaissent.
@@ -37,31 +38,6 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
     });
   }
 
-  /// Une application d'Android ne sert à rien ailleurs : autant le dire avant.
-  Future<void> _choose(
-    Device device,
-    List<FileItem> items,
-    ValueChanged<Device> send,
-  ) async {
-    ref.read(playSoundProvider)(KatchiSound.tap);
-    final apps = items.any(
-      (item) => item is InstalledApp || item.name.endsWith('.apk'),
-    );
-    if (apps && device.platform != DevicePlatform.android) {
-      final confirmed = await confirmAction(
-        context,
-        title: 'Envoyer quand même\u00A0?',
-        message:
-            'Ces applications s’installent seulement sur un téléphone Android. '
-            '${device.name} pourra juste les garder.',
-        confirmLabel: 'Envoyer',
-        cancelLabel: 'Choisir un autre',
-      );
-      if (!confirmed || !mounted) return;
-    }
-    send(device);
-  }
-
   static int _count(DiscoveryState? state) =>
       state is DiscoveryResults ? state.devices.length : 0;
 
@@ -80,19 +56,27 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
     final devices = discovery is DiscoveryResults
         ? discovery.devices
         : const <Device>[];
-    final guide = discoveryGuide(discovery);
-    final onSelect = checked.isEmpty || busy ? null : actions?.sendTo;
+    final canScan = ref.watch(canScanQrProvider);
+    final guide = discoveryGuide(discovery, canScan: canScan);
+    final ready = checked.isNotEmpty && !busy;
+    // Sans réseau, le code de l'autre appareil contient souvent le sien.
+    final scanFirst = canScan && discovery is DiscoveryNoNetwork;
+    final VoidCallback? scan = ready
+        ? () => context.go(AppRoutes.sendScanner)
+        : null;
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final asList =
         devices.length > Radar.spots.length ||
         scale > 1.15 ||
         MediaQuery.sizeOf(context).height < 560;
 
-    Widget device(Device device) => _Peer(
+    Widget device(Device device) => DevicePeer(
       key: ValueKey(device.id),
       device: device,
       asRow: asList,
-      onTap: onSelect == null ? null : () => _choose(device, checked, onSelect),
+      onTap: !ready || actions == null
+          ? null
+          : () => sendToDevice(context, ref, device, checked),
     );
     final bag = _Bag(checked);
 
@@ -137,7 +121,14 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
                 size: 96,
               ),
               const SizedBox(height: 10),
-              if (guide.button case final label?) ...[
+              if (scanFirst) ...[
+                FilledButton.icon(
+                  onPressed: scan,
+                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                  label: const Text('Scanner son code'),
+                ),
+                const SizedBox(height: 10),
+              ] else if (guide.button case final label?) ...[
                 FilledButton(onPressed: search, child: Text(label)),
                 const SizedBox(height: 10),
               ],
@@ -146,13 +137,13 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
                   label: 'Besoin d’aide\u00A0?',
                   onPressed: () => context.go(AppRoutes.sendHelp),
                 ),
-                second: ref.watch(canScanQrProvider)
+                second: scanFirst
+                    ? SoftButton(label: 'Réessayer', onPressed: search)
+                    : canScan
                     ? SoftButton(
                         icon: Icons.qr_code_scanner_rounded,
                         label: 'Scanner',
-                        onPressed: checked.isEmpty || busy
-                            ? null
-                            : () => context.go(AppRoutes.sendScanner),
+                        onPressed: scan,
                       )
                     : null,
               ),
@@ -225,67 +216,6 @@ class _Bag extends StatelessWidget {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Peer extends StatelessWidget {
-  const _Peer({
-    super.key,
-    required this.device,
-    required this.asRow,
-    required this.onTap,
-  });
-
-  final Device device;
-  final bool asRow;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final badge = DeviceBadge(
-      name: device.name,
-      platform: device.platform,
-      size: asRow ? 46 : 58,
-    );
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      label: 'Envoyer à ${device.name}, ${device.platform.label}',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: KatchiRadius.medium,
-        child: asRow
-            ? KatchiRow(
-                leading: badge,
-                title: device.name,
-                subtitle: device.platform.label,
-              )
-            : SizedBox(
-                width: 128,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      badge,
-                      const SizedBox(height: 4),
-                      Text(
-                        device.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: textTheme.titleSmall?.copyWith(height: 1.2),
-                      ),
-                      Text(device.platform.label, style: textTheme.bodySmall),
-                    ],
-                  ),
-                ),
-              ),
       ),
     );
   }

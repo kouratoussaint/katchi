@@ -5,6 +5,7 @@ Référence : dossier technique KATCHI v1 et pack de références visuelles v1.
 ## Décisions validées
 
 - Accueil mobile : « Envoyer » et « Recevoir » côte à côte.
+- Sous les raccourcis de l'accueil : « Appareils à proximité » et « Chercher », à la place des derniers partages (demandé le 25/12/2026).
 - Texte bleu nuit sur l'orange : contraste de 6,8:1, contre 2,4:1 en blanc.
 - Barre inférieure mobile : Accueil, Envoyer, Recevoir, Transferts, Réglages.
 - Icône d'application : symbole du logo sur fond blanc.

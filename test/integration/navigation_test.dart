@@ -34,7 +34,7 @@ void main() {
       'Transferts',
       'Réglages',
     ]);
-    expect(find.text('Derniers partages'), findsOneWidget);
+    expect(find.text('Appareils à proximité'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Envoyer'));
     expect(find.text('Que voulez-vous envoyer\u00A0?'), findsOneWidget);
@@ -67,7 +67,7 @@ void main() {
     for (final destination in AppDestination.values.reversed) {
       await tapAndCheck(tester, find.text(destination.label).first);
     }
-    expect(find.text('Derniers partages'), findsOneWidget);
+    expect(find.text('Appareils à proximité'), findsOneWidget);
   });
 
   testWidgets('sans réseau, chaque écran l’explique', (tester) async {

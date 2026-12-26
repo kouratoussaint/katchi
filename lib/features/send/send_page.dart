@@ -16,6 +16,7 @@ import 'file_thumb.dart';
 import 'fly_to_bag.dart';
 import 'media_state.dart';
 import 'send_state.dart';
+import 'send_to.dart';
 
 /// Choix des fichiers. Sur Android, photos, vidéos et musiques s'affichent
 /// directement ; ailleurs, le sélecteur du système les ajoute.
@@ -97,6 +98,13 @@ class _SendPageState extends ConsumerState<SendPage> {
                 ),
               ),
             ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: side),
+            child: const Align(
+              alignment: Alignment.centerLeft,
+              child: MaxWidth(460, child: SendTargetBar()),
+            ),
+          ),
           const SizedBox(height: 6),
           _Tabs(
             selected: tab,
