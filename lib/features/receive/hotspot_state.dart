@@ -37,7 +37,7 @@ class HotspotFailed extends HotspotState {
 
 class HotspotController extends Notifier<HotspotState> {
   /// Temps laissé au système pour donner une adresse au nouveau réseau.
-  static const _attempts = 20;
+  static const _attempts = 50;
   static const _step = Duration(milliseconds: 400);
 
   /// Change à chaque création ou arrêt : une création abandonnée est défaite.
@@ -80,6 +80,11 @@ class HotspotController extends Notifier<HotspotState> {
         if (added.isEmpty) await Future<void>.delayed(_step);
       }
       if (abandoned()) return await wifi.stopHosting();
+      if (added.isEmpty) {
+        // Allumé, mais personne ne pourrait y joindre KATCHI.
+        await wifi.stopHosting();
+        throw const WifiException(WifiFailure.failed);
+      }
       state = HotspotOn(access: access, addresses: added);
       // Le QR Code doit maintenant contenir l'accès à ce réseau.
       await ref.read(receiveControllerProvider.notifier).start();

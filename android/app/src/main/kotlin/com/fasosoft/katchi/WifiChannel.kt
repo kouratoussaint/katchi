@@ -106,10 +106,15 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
             if (!answered) result.action()
             answered = true
         }
+        val main = Handler(Looper.getMainLooper())
+        // Certains téléphones ne répondent jamais : ne pas attendre sans fin.
+        main.postDelayed({ answer { error("failed", "sans réponse", null) } }, PATIENCE)
         try {
             wifi.startLocalOnlyHotspot(
                 object : WifiManager.LocalOnlyHotspotCallback() {
                     override fun onStarted(started: WifiManager.LocalOnlyHotspotReservation) {
+                        // Trop tard : la personne a déjà vu un refus.
+                        if (answered) return started.close()
                         reservation = started
                         val access = access(started)
                         if (access == null) {
@@ -135,7 +140,7 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
                         )
                     }
                 },
-                Handler(Looper.getMainLooper()),
+                main,
             )
         } catch (_: SecurityException) {
             answer { error("permission", null, null) }
@@ -248,6 +253,7 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
     }
 
     private companion object {
+        const val PATIENCE = 25_000L
         const val PERMISSION_REQUEST = 4102
         const val JOIN_TIMEOUT = 60_000
     }

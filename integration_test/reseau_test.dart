@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Text;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -634,6 +635,12 @@ void main() {
       if (find.text('Réessayer').evaluate().isNotEmpty) outcome = 'refusé';
     }
     debugPrint('Recevoir sans réseau : $outcome');
+    if (outcome == null) {
+      final texts = tester.widgetList<Text>(find.byType(Text));
+      debugPrint('avant : $before');
+      debugPrint('après : ${await const SystemLocalNetwork().addresses()}');
+      debugPrint('écran : ${[for (final text in texts) text.data]}');
+    }
     if (!android) return expect(outcome, 'refusé');
     expect(outcome, isNotNull);
     if (outcome == 'prêt') {
