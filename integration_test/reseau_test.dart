@@ -581,10 +581,19 @@ void main() {
     if (outcome == 'prêt') {
       expect(find.textContaining('J’ai créé un Wi-Fi'), findsOneWidget);
       await tester.tap(find.text('Arrêter'));
-      await tester.pump(const Duration(seconds: 3));
-      final left = await const SystemLocalNetwork().addresses();
-      debugPrint('après l’arrêt : $left, avant : $before');
-      expect({...left}.difference({...before}), isEmpty);
+      // Le système met quelques secondes à retirer l'adresse.
+      final watch = Stopwatch()..start();
+      var left = <String>{};
+      do {
+        await tester.pump(const Duration(seconds: 1));
+        left = {...await const SystemLocalNetwork().addresses()};
+      } while (left.difference({...before}).isNotEmpty &&
+          watch.elapsed < const Duration(seconds: 40));
+      debugPrint(
+        'après l’arrêt : $left, avant : $before, '
+        '${watch.elapsed.inSeconds} s',
+      );
+      expect(left.difference({...before}), isEmpty);
     }
   }, timeout: const Timeout(Duration(minutes: 3)));
 }
