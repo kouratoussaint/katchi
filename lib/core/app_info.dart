@@ -4,5 +4,5 @@ abstract final class AppInfo {
   static const publisher = 'FasoSoft';
 
   /// Un test vérifie que cette valeur reste égale à celle de pubspec.yaml.
-  static const version = '0.9.0';
+  static const version = '0.10.0';
 }

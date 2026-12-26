@@ -184,8 +184,9 @@ class HelpPage extends ConsumerWidget {
       ],
       _ => [
         Text(
-          'Je peux créer un Wi-Fi entre vos deux appareils. Il ne passe pas '
-          'par Internet et n’utilise pas votre forfait.',
+          'Sans aucun Wi-Fi, j’en crée un tout seul. Si vos deux appareils '
+          'sont sur des Wi-Fi différents, demandez-le-moi ici. Il ne passe '
+          'pas par Internet et n’utilise pas votre forfait.',
           style: textTheme.bodyMedium,
         ),
         const SizedBox(height: 12),
@@ -202,18 +203,23 @@ class HelpPage extends ConsumerWidget {
   }
 
   static List<String> _steps(DevicePlatform platform) => [
-    'Le plus simple : votre proche a un téléphone Android\u00A0? Dans '
-        'Recevoir, «\u00A0Besoin d’aide\u00A0?\u00A0», il touche «\u00A0Créer le Wi-Fi '
-        'KATCHI\u00A0».',
+    'Votre proche a un téléphone Android\u00A0? Il touche Recevoir. Sans aucun '
+        'Wi-Fi, son téléphone en crée un tout seul. S’il est déjà sur un '
+        'autre Wi-Fi, il touche «\u00A0Besoin d’aide\u00A0?\u00A0», puis «\u00A0Créer '
+        'le Wi-Fi KATCHI\u00A0».',
+    platform.isMobile
+        ? 'Scannez ensuite le code affiché sur son écran.'
+        : 'Choisissez ensuite ce Wi-Fi sur cet ordinateur, avec le mot de '
+              'passe affiché dans «\u00A0Besoin d’aide\u00A0?\u00A0».',
     switch (platform) {
       DevicePlatform.android =>
-        'Ou allumez le partage de connexion dans les réglages de ce '
+        'Sinon, allumez le partage de connexion dans les réglages de ce '
             'téléphone, et connectez-y l’autre appareil.',
       DevicePlatform.ios =>
-        'Ou allumez Réglages, Partage de connexion, «\u00A0Autoriser d’autres '
+        'Sinon, allumez Réglages, Partage de connexion, «\u00A0Autoriser d’autres '
             'utilisateurs\u00A0», et connectez-y l’autre appareil.',
       DevicePlatform.windows || DevicePlatform.macos =>
-        'Ou allumez le partage de connexion sur un téléphone, et '
+        'Sinon, allumez le partage de connexion sur un téléphone, et '
             'connectez-y cet ordinateur.',
     },
     'Revenez ici et réessayez. KATCHI n’utilise pas Internet, mais vos '

@@ -131,7 +131,7 @@ void main() {
       size: phone,
       overrides: scenario('termine').allOverrides,
     );
-    await tester.tap(find.text('Voir la liste'));
+    await tester.tap(find.text('Voir les fichiers'));
     await settle(tester);
     expect(find.text('Détail du partage'), findsOneWidget);
     expect(find.text('IMG_20261220.jpg'), findsOneWidget);

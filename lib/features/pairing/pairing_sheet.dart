@@ -215,6 +215,7 @@ class _EnterCodeState extends ConsumerState<_EnterCode> {
     if (widget.state.retry && !old.state.retry ||
         old.state.checking && !widget.state.checking) {
       _code.clear();
+      if (widget.state.retry) unawaited(HapticFeedback.heavyImpact());
       _focus.requestFocus();
     }
   }
@@ -243,7 +244,7 @@ class _EnterCodeState extends ConsumerState<_EnterCode> {
       message: checking
           ? 'Je vérifie…'
           : retry
-          ? 'Ce n’est pas le bon code. Un nouveau s’affiche chez votre proche.'
+          ? 'Un nouveau code s’affiche sur son ${_screen(peer)}. Tapez-le.'
           : 'Tapez le code affiché sur son ${_screen(peer)}.',
       children: [
         TextField(
@@ -259,7 +260,13 @@ class _EnterCodeState extends ConsumerState<_EnterCode> {
           ],
           style: Theme.of(context).textTheme.headlineMedium
               ?.copyWith(fontSize: 28, letterSpacing: 10),
-          decoration: const InputDecoration(labelText: 'Code à 6 chiffres'),
+          decoration: InputDecoration(
+            labelText: 'Code à 6 chiffres',
+            // Le rouge s'efface dès que la personne tape le nouveau code.
+            errorText: retry && !checking && _code.text.isEmpty
+                ? 'Ce n’est pas le bon code'
+                : null,
+          ),
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _submit(),
         ),

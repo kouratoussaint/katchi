@@ -117,20 +117,10 @@ class _BackButtonHandlerState extends ConsumerState<BackButtonHandler> {
       return;
     }
     _armed = true;
-    final palette = context.palette;
-    final message = messenger.showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: palette.dark ? palette.tint : KatchiColors.night,
-        shape: const RoundedRectangleBorder(borderRadius: KatchiRadius.small),
-        content: Text(
-          'Appuyez encore sur Retour pour quitter',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleSmall
-              ?.copyWith(color: KatchiColors.white),
-        ),
-      ),
+    final message = showNotice(
+      context,
+      'Appuyez encore sur Retour pour quitter',
+      duration: const Duration(seconds: 2),
     );
     unawaited(message.closed.then((_) => _armed = false));
   }

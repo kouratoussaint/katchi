@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../core/models/transfer.dart';
 import '../../core/services.dart';
 import '../../design_system/design_system.dart';
+import 'open_received.dart';
 import 'transfers_state.dart';
 
 /// Fin d'un partage : la fête s'il est complet, sinon ce qui s'est passé.
@@ -55,6 +56,15 @@ class ResultView extends ConsumerWidget {
         (result.failure ?? TransferFailure.unknown).message,
       ),
     };
+    // Ce qui est arrivé est gardé : le dire, et dire quoi faire du reste.
+    final kept = !result.isPartial
+        ? null
+        : sent
+        ? '${keptCount(result)} sont déjà chez $peer. Réessayez pour envoyer '
+              'le reste.'
+        : '${keptCount(result)} sont arrivés, et je les ai gardés.';
+    final single = result.items.length == 1 ? result.items.single.place : null;
+    void open() => openReceived(context, ref, result.items.single);
     final installable =
         !sent && result.apps > 0 && ref.watch(appLibraryProvider) != null;
     final openFolder = actions?.openReceivedFiles;
@@ -70,12 +80,32 @@ class ResultView extends ConsumerWidget {
             : 'Installer les applications',
         () => context.go(AppRoutes.receivedApps),
       ),
+      TransferOutcome.completed when single != null => ('Ouvrir', open),
+      TransferOutcome.completed when result.items.isNotEmpty => (
+        'Voir les fichiers',
+        () => context.go(AppRoutes.lastShare),
+      ),
       TransferOutcome.completed => (
         'Ouvrir le dossier',
         actions?.openReceivedFiles,
       ),
+      _ when !sent && result.isPartial => (
+        'Voir les fichiers',
+        () => context.go(AppRoutes.lastShare),
+      ),
       _ => ('Réessayer', actions?.retry),
     };
+    // Pas deux boutons pour la même chose.
+    final extras = [
+      if (result.items.isNotEmpty && label != 'Voir les fichiers')
+        SoftButton(
+          label: result.items.length == 1 ? 'Voir le détail' : 'Voir la liste',
+          onPressed: () => context.go(AppRoutes.lastShare),
+        ),
+      if (!sent && result.keptFiles > 0 && openFolder != null)
+        if (label != 'Ouvrir le dossier')
+          SoftButton(label: 'Ouvrir le dossier', onPressed: openFolder),
+    ];
     final flood = !completed
         ? null
         : sent
@@ -97,7 +127,7 @@ class ResultView extends ConsumerWidget {
               pose: pose,
               size: completed ? 196 : 150,
               title: title,
-              message: message,
+              message: kept == null ? message : '$message $kept',
             ),
           ),
           Center(
@@ -113,20 +143,10 @@ class ResultView extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
                   ],
-                  if (result.items.isNotEmpty) ...[
+                  if (extras.isNotEmpty) ...[
                     ButtonPair(
-                      first: SoftButton(
-                        label: result.items.length == 1
-                            ? 'Voir le détail'
-                            : 'Voir la liste',
-                        onPressed: () => context.go(AppRoutes.lastShare),
-                      ),
-                      second: installable && openFolder != null
-                          ? SoftButton(
-                              label: 'Ouvrir le dossier',
-                              onPressed: openFolder,
-                            )
-                          : null,
+                      first: extras.first,
+                      second: extras.length > 1 ? extras[1] : null,
                     ),
                     const SizedBox(height: 10),
                   ],

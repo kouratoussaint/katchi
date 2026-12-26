@@ -38,7 +38,8 @@ abstract interface class OutgoingFiles {
   /// Nul si la personne renonce.
   Future<OutgoingItem?> pickFolder();
 
-  /// Éléments déposés dans la fenêtre.
+  /// Éléments déposés dans la fenêtre, donnés par une autre application ou
+  /// déjà reçus.
   Future<List<OutgoingItem>> fromPaths(List<String> paths);
 }
 
@@ -230,8 +231,29 @@ class AndroidOutgoingFiles implements OutgoingFiles {
     return _folderItem(root.uri, name, files);
   }
 
+  /// Fichiers donnés par une autre application, ou déjà reçus.
   @override
-  Future<List<OutgoingItem>> fromPaths(List<String> paths) async => const [];
+  Future<List<OutgoingItem>> fromPaths(List<String> paths) async => [
+    for (final path in paths)
+      if (path.startsWith('content:'))
+        await _document(path)
+      else
+        ...await const SystemOutgoingFiles().fromPaths([path]),
+  ];
+
+  static Future<OutgoingItem> _document(String uri) async {
+    final document = await describeAndroidDocument(uri);
+    final name = outgoingName(document.name);
+    return OutgoingItem(
+      item: FileItem.file(id: uri, name: name, bytes: document.bytes),
+      files: [
+        SourceFile(
+          entry: ManifestEntry.file(name, document.bytes),
+          open: (start) => readAndroidDocument(uri, start: start),
+        ),
+      ],
+    );
+  }
 
   static SourceFile _source(SafDocumentFile document, String path) =>
       SourceFile(

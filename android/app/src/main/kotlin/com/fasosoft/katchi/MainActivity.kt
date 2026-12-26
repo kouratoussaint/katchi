@@ -9,6 +9,7 @@ class MainActivity : FlutterActivity() {
     private var wifi: WifiChannel? = null
     private var media: MediaChannel? = null
     private var apps: AppsChannel? = null
+    private var share: ShareChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -17,6 +18,10 @@ class MainActivity : FlutterActivity() {
         wifi = WifiChannel(this).also { it.register(messenger) }
         media = MediaChannel(this).also { it.register(messenger) }
         apps = AppsChannel(this).also { it.register(messenger) }
+        share = ShareChannel(this).also {
+            it.register(messenger)
+            it.read(intent)
+        }
         MethodChannel(messenger, "katchi/background").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
@@ -44,8 +49,15 @@ class MainActivity : FlutterActivity() {
         media = null
         apps?.close()
         apps = null
+        share?.close()
+        share = null
         TransferService.end()
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        share?.read(intent)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

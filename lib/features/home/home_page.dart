@@ -18,6 +18,8 @@ class HomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final wide = context.isWide;
+    // Sur un petit écran, garder les appareils proches visibles.
+    final short = context.isShort;
     final palette = context.palette;
     void open(AppDestination destination) {
       // « Envoyer » montre tout ; les raccourcis mènent à un seul type.
@@ -75,10 +77,16 @@ class HomePage extends ConsumerWidget {
                       alignment: Alignment.centerLeft,
                       child: MaxWidth(
                         480,
-                        child: HomeGuide(size: wide ? 146 : 118),
+                        child: HomeGuide(
+                          size: wide
+                              ? 146
+                              : short
+                              ? 78
+                              : 118,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    SizedBox(height: short ? 8 : 14),
                     IntrinsicHeight(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -97,9 +105,9 @@ class HomePage extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    SizedBox(height: short ? 10 : 18),
                     const _Categories(),
-                    const SizedBox(height: 18),
+                    SizedBox(height: short ? 6 : 18),
                     const Nearby(),
                   ],
                 ),
@@ -171,7 +179,11 @@ class _Categories extends ConsumerWidget {
       for (final tab in ref.watch(sendActionsProvider)?.tabs ?? SendTab.values)
         if (tab != SendTab.all) tab,
     ];
-    final style = Theme.of(context).textTheme.labelMedium;
+    final narrow = MediaQuery.sizeOf(context).width < 350;
+    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
+      fontSize: narrow ? 11 : null,
+      letterSpacing: narrow ? -0.2 : null,
+    );
     Widget category(SendTab tab) {
       void open() {
         ref.read(sendTabProvider.notifier).show(tab);
@@ -189,19 +201,28 @@ class _Categories extends ConsumerWidget {
           onTap: open,
           borderRadius: KatchiRadius.medium,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            padding: EdgeInsets.symmetric(
+              vertical: 4,
+              horizontal: narrow ? 0 : 2,
+            ),
             child: Column(
               children: [
-                IconTile(size: 50, child: DrawnIcon(tab.icon, size: 27)),
+                IconTile(
+                  size: narrow ? 42 : 50,
+                  child: DrawnIcon(tab.icon, size: narrow ? 23 : 27),
+                ),
                 const SizedBox(height: 5),
-                Text(
-                  switch (tab) {
-                    SendTab.documents => 'Docs',
-                    _ => tab.label,
-                  },
-                  maxLines: 1,
-                  softWrap: false,
-                  style: style,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    switch (tab) {
+                      SendTab.documents => 'Docs',
+                      _ => tab.label,
+                    },
+                    maxLines: 1,
+                    softWrap: false,
+                    style: style,
+                  ),
                 ),
               ],
             ),
@@ -210,8 +231,7 @@ class _Categories extends ConsumerWidget {
       );
     }
 
-    final narrow = MediaQuery.sizeOf(context).width < 350;
-    if (narrow || MediaQuery.textScalerOf(context).scale(1) >= 1.25) {
+    if (MediaQuery.textScalerOf(context).scale(1) >= 1.25) {
       return Wrap(
         spacing: 14,
         runSpacing: 8,

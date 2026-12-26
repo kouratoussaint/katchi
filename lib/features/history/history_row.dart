@@ -66,7 +66,7 @@ class HistoryRow extends StatelessWidget {
         ),
         title: title,
         subtitle:
-            '${formatFileCount(record.fileCount)}, '
+            '${record.isPartial ? keptCount(record) : formatFileCount(record.fileCount)}, '
             '${formatBytes(record.bytes)}, $when',
       ),
     );

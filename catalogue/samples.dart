@@ -231,9 +231,11 @@ TransferRecord _record(
   DateTime? at,
   TransferFailure? failure,
   int apps = 0,
+  int kept = 0,
   int? id,
 }) => TransferRecord(
   id: id,
+  keptFiles: outcome == TransferOutcome.completed ? files : kept,
   apps: apps,
   startedAt: DateTime(2026, 12, 24, 14, 3),
   items: [
@@ -246,6 +248,12 @@ TransferRecord _record(
         doneAt: outcome == TransferOutcome.completed
             ? DateTime(2026, 12, 24, 14, 4)
             : null,
+        place:
+            direction == TransferDirection.receive &&
+                (kept > 0 || outcome == TransferOutcome.completed)
+            ? item.name
+            : null,
+        keptFiles: kept > 0 && item.childCount == 12 ? kept : null,
       ),
   ],
   direction: direction,
@@ -738,6 +746,55 @@ final _light = [
     receiveStateProvider.overrideWithValue(_ready(Announcement.active, _wifi)),
     hotspotStateProvider.overrideWithValue(_hotspotOn),
   ]),
+  Scenario('demande-suite', 'Demande, suite d’un envoi', '/recevoir', [
+    receiveStateProvider.overrideWithValue(_ready()),
+    incomingRequestsProvider.overrideWithValue([
+      IncomingRequest(
+        id: 'r2',
+        sender: _android,
+        items: _files,
+        alreadyHere: 1450000000,
+      ),
+    ]),
+  ]),
+  _result(
+    'echec-partiel',
+    'Échec, une partie arrivée',
+    _record(
+      TransferOutcome.failed,
+      failure: TransferFailure.connectionLost,
+      files: 12,
+      kept: 7,
+    ),
+  ),
+  _result(
+    'arret-partiel',
+    'Réception arrêtée, une partie gardée',
+    _record(
+      TransferOutcome.cancelled,
+      direction: TransferDirection.receive,
+      peer: 'Android de Ama',
+      files: 12,
+      kept: 7,
+    ),
+  ),
+  Scenario(
+    'partage-partiel',
+    'Détail d’une réception arrêtée',
+    '/transferts/partage/1',
+    [
+      shareProvider(1).overrideWithValue((
+        _record(
+          TransferOutcome.cancelled,
+          direction: TransferDirection.receive,
+          peer: 'Android de Ama',
+          files: 12,
+          kept: 7,
+        ),
+        _files.length,
+      )),
+    ],
+  ),
   Scenario('demande', 'Demande entrante', '/recevoir', [
     receiveStateProvider.overrideWithValue(_ready()),
     incomingRequestsProvider.overrideWithValue([

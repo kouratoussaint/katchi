@@ -19,6 +19,7 @@ import '../storage/received_files.dart';
 import '../storage/system_storage.dart';
 import 'background.dart';
 import 'device_name.dart';
+import 'incoming_share.dart';
 import 'menu_bar.dart';
 import 'models/device.dart';
 import 'notifications.dart';
@@ -125,6 +126,14 @@ final appLibraryProvider = Provider<AppLibrary?>(
   (ref) => ref.watch(devicePlatformProvider) == DevicePlatform.android
       ? const AndroidAppLibrary()
       : null,
+);
+
+/// Nul là où aucune autre application ne peut confier de fichier à KATCHI.
+final incomingShareProvider = Provider<IncomingShare?>(
+  (ref) => switch (ref.watch(devicePlatformProvider)) {
+    DevicePlatform.android || DevicePlatform.macos => SystemIncomingShare(),
+    _ => null,
+  },
 );
 
 /// Barre du haut du Mac. Nulle ailleurs.

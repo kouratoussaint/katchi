@@ -8,6 +8,7 @@ import '../../core/services.dart';
 import '../../design_system/design_system.dart';
 import '../send/send_page.dart';
 import '../send/send_state.dart';
+import '../transfers/open_received.dart';
 import '../transfers/transfers_state.dart';
 import 'history_state.dart';
 
@@ -21,6 +22,10 @@ class SharePage extends ConsumerWidget {
 
   /// Écran où revenir.
   final String from;
+
+  /// Android ne redonne pas encore un dossier entier à KATCHI.
+  static bool _canForward(SharedItem item) =>
+      !item.place!.startsWith('dossier:');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -84,14 +89,22 @@ class SharePage extends ConsumerWidget {
           TransferOutcome.failed => 'Pas abouti',
         },
       ),
+      if (record.isPartial) (sent ? 'Arrivés' : 'Gardés', keptCount(record)),
       if (record.savedIn case final place?) ('Rangé dans', place),
     ];
-    final openFolder = !sent && completed
+    final openFolder = !sent && record.keptFiles > 0
         ? ref.watch(transferActionsProvider)?.openReceivedFiles
         : null;
     final groups = byType([
       for (final (i, item) in items.indexed) item.file('$i'),
     ]);
+
+    final openable = items.any((item) => !sent && item.place != null);
+    final hint = Text(
+      'Touchez un fichier pour l’ouvrir.',
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: context.palette.soft),
+    );
 
     return KatchiPage.fill(
       title: 'Détail du partage',
@@ -132,11 +145,23 @@ class SharePage extends ConsumerWidget {
                 ),
               ),
             ),
+          if (openable && !context.isWide)
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(side, 12, side, 0),
+              sliver: SliverToBoxAdapter(child: hint),
+            ),
           for (final MapEntry(key: type, value: files) in groups.entries) ...[
             SliverPadding(
               padding: EdgeInsets.fromLTRB(side, 14, side, 4),
               sliver: SliverToBoxAdapter(
-                child: TypeTitle(type: type, items: files),
+                child: TypeTitle(
+                  type: type,
+                  items: files,
+                  action:
+                      openable && context.isWide && type == groups.keys.first
+                      ? hint
+                      : null,
+                ),
               ),
             ),
             SliverPadding(
@@ -147,14 +172,34 @@ class SharePage extends ConsumerWidget {
                     Divider(height: 1, color: context.palette.line),
                 itemBuilder: (_, i) {
                   final file = files[i];
-                  final at = items[int.parse(file.id)].doneAt;
+                  final item = items[int.parse(file.id)];
+                  final at = item.doneAt;
+                  final part = item.keptFiles;
+                  final word = sent ? 'envoyé' : 'reçu';
+                  // Un dossier arrivé en partie s'ouvre aussi.
+                  final here = !sent && item.place != null;
                   return KatchiRow(
+                    onTap: here ? () => openReceived(context, ref, item) : null,
                     leading: IconTile(child: DrawnIcon(fileIcon(file.kind))),
                     title: file.name,
-                    subtitle: at == null
-                        ? '${fileDetail(file)}, pas ${sent ? 'envoyé' : 'reçu'}'
+                    subtitle: part != null
+                        ? '$part sur ${item.childCount} '
+                              '${part < 2 ? word : '${word}s'}'
+                        : at == null
+                        ? '${fileDetail(file)}, pas $word'
                         : '${fileDetail(file)}, à ${formatTime(at)}',
-                    trailing: at == null
+                    trailing: here && at != null && _canForward(item)
+                        ? IconButton(
+                            tooltip: 'Envoyer ${file.name} à quelqu’un',
+                            onPressed: () =>
+                                forwardReceived(context, ref, item),
+                            icon: Icon(
+                              Icons.send_rounded,
+                              size: 20,
+                              color: context.palette.accent,
+                            ),
+                          )
+                        : at == null
                         ? null
                         : Icon(
                             Icons.check_circle_rounded,
@@ -188,7 +233,7 @@ class SharePage extends ConsumerWidget {
                 ),
               ),
             ),
-          const SliverToBoxAdapter(child: SizedBox(height: 14)),
+          const SliverToBoxAdapter(child: SizedBox(height: 12)),
         ],
       ),
     );

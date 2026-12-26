@@ -184,7 +184,7 @@ class _DropHere extends StatelessWidget {
   );
 }
 
-class _Tabs extends ConsumerWidget {
+class _Tabs extends ConsumerStatefulWidget {
   const _Tabs({
     required this.selected,
     required this.selection,
@@ -196,7 +196,49 @@ class _Tabs extends ConsumerWidget {
   final List<SendTab> tabs;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Tabs> createState() => _TabsState();
+}
+
+class _TabsState extends ConsumerState<_Tabs> {
+  final _selected = GlobalKey();
+
+  bool _current = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Sous une autre page, les onglets n'ont pas encore de place à l'écran.
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    if (current && !_current) _reveal(Duration.zero);
+    _current = current;
+  }
+
+  @override
+  void didUpdateWidget(_Tabs old) {
+    super.didUpdateWidget(old);
+    if (widget.selected != old.selected) {
+      _reveal(const Duration(milliseconds: 260));
+    }
+  }
+
+  /// L'onglet ouvert reste visible, même choisi depuis l'accueil.
+  void _reveal(Duration duration) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final tab = _selected.currentContext;
+        if (!_current || tab == null || !tab.mounted) return;
+        Scrollable.ensureVisible(
+          tab,
+          alignment: 0.5,
+          duration: MediaQuery.disableAnimationsOf(tab)
+              ? Duration.zero
+              : duration,
+          curve: Curves.easeOutCubic,
+        );
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final _Tabs(:selected, :selection, :tabs) = widget;
     final counts = <SendTab, int>{};
     for (final item in selection.checked) {
       final tab = SendTab.of(item.kind);
@@ -209,6 +251,7 @@ class _Tabs extends ConsumerWidget {
         children: [
           for (final tab in tabs)
             Padding(
+              key: tab == selected ? _selected : null,
               padding: const EdgeInsets.only(right: 8),
               child: _Tab(
                 tab: tab,
@@ -1141,24 +1184,26 @@ class _Bag extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Flexible(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Envoyer $count '
-                                    '${count < 2 ? 'élément' : 'éléments'}',
-                                  ),
-                                  Text(
-                                    formatBytes(totalBytes(checked)),
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: KatchiColors.white,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text('Voir ma sacoche'),
+                                    Text(
+                                      '$count '
+                                      '${count < 2 ? 'élément' : 'éléments'}, '
+                                      '${formatBytes(totalBytes(checked))}',
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: KatchiColors.white,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                             const SizedBox(width: 12),
-                            const Icon(Icons.send_rounded, size: 20),
+                            const Icon(Icons.arrow_forward_rounded, size: 20),
                           ],
                         ),
                 ),

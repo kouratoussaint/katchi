@@ -20,14 +20,14 @@ L'expéditeur (E) se connecte au destinataire (D), dont l'empreinte est déjà c
 | Sens | Message | Contenu |
 |---|---|---|
 | D → E | `ready` | D attend une proposition (`offer`) ou une reprise (`resume`) |
-| E → D | `offer` | Nombre d'entrées et taille totale |
+| E → D | `offer` | Nombre d'entrées et taille totale. `again` : jeton de l'envoi arrêté que celui-ci termine |
 | E → D | `files` | Pages de `[chemin, taille]`. Taille -1 : dossier vide |
 | E → D | `offer-end` | Fin de la liste |
-| D → E | `accept` | Jeton aléatoire de 256 bits, après l'accord de la personne |
+| D → E | `accept` | Jeton aléatoire de 256 bits, après l'accord de la personne. `from` : première entrée à envoyer, lors d'un nouvel essai |
 | E → D | `start` | Le même jeton |
 | E → D | `file`, données, `end` | Pour chaque fichier : numéro et position de départ, contenu, SHA-256 du fichier entier |
 | Les deux | `pause`, `play` | Voir plus bas |
-| D → E | `progress` | Octets réellement écrits, cinq fois par seconde au plus et au moins toutes les cinq secondes |
+| D → E | `progress` | Octets réellement écrits, cinq fois par seconde au plus et au moins toutes les cinq secondes. `kept` : entrées complètes et rangées |
 | E → D | `done` | Tout est envoyé |
 | D → E | `received` | Tout est vérifié et enregistré |
 
@@ -48,7 +48,16 @@ Si D avait déjà tout enregistré, il répond `received`. Une nouvelle proposit
 
 Le port d'écoute est propre à chaque appareil et ne change pas d'une ouverture à l'autre, sauf s'il est déjà pris. L'expéditeur retrouve ainsi le destinataire sans nouvelle recherche.
 
-**Envoi complet à refaire** si l'un des deux appareils ferme KATCHI, si la coupure dure plus de 10 minutes, ou si elle survient avant l'accord. Les fichiers provisoires sont alors effacés, au plus tard à la réception suivante.
+## Nouvel essai après un arrêt (0.10.0)
+
+Annulation, coupure de plus de 10 minutes, disque plein, fichier abîmé : les fichiers complets et vérifiés restent en place, seul celui qui était en route est effacé.
+
+1. `cancel` et `error` portent aussi `kept`. L'expéditeur affiche ainsi combien de fichiers sont vraiment arrivés.
+2. « Réessayer » envoie la même liste avec `again`. D redemande l'accord, en disant combien il reste.
+3. D compare la liste, entrée par entrée, à ce qu'il avait rangé (chemin et taille), et contrôle que chaque élément principal est toujours là. Il s'arrête à la première différence et répond par `from`.
+4. Un dossier commencé est complété au même endroit.
+
+Limites : D garde cela en mémoire. S'il ferme KATCHI entre-temps, tout repart, à côté de l'existant (« nom (2) »). Une version avant 0.10 ignore `again`, ne donne pas `kept` et efface tout, comme avant. Un fichier modifié sans changer de taille entre les deux essais n'est pas renvoyé.
 
 ## Règles du destinataire
 
@@ -57,7 +66,8 @@ Le port d'écoute est propre à chaque appareil et ne change pas d'une ouverture
 - Au plus 20 000 entrées et 32 niveaux de dossiers.
 - Rien n'est écrasé : un nom déjà pris devient `nom (2).ext`.
 - L'espace libre est contrôlé avant le premier octet sur Android et Windows. Les systèmes Apple libèrent de la place à la demande : un disque plein y est signalé pendant l'écriture.
-- Tout ou rien : les fichiers restent provisoires jusqu'à la vérification du dernier. Une annulation, une coupure sans reprise ou une empreinte fausse supprime le lot entier.
+- Fichier par fichier : chacun reste provisoire jusqu'à sa vérification, puis devient visible. Une application en morceaux attend le dernier : incomplète, elle ne sert à rien et s'efface.
+- Un programme reçu sur ordinateur ne se lance jamais depuis KATCHI : seul son dossier s'ouvre.
 
 ## Emplacement des fichiers reçus
 

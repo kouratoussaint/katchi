@@ -14,6 +14,7 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     registerBackground(flutterViewController.engine.binaryMessenger)
+    AppDelegate.registerShare(flutterViewController.engine.binaryMessenger)
     menuBar = MenuBar(messenger: flutterViewController.engine.binaryMessenger, window: self)
     isReleasedWhenClosed = false
 

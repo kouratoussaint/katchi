@@ -16,6 +16,7 @@ import 'package:katchi/storage/received_files.dart';
 import 'package:katchi/transfer/engine/receive_task.dart';
 import 'package:katchi/transfer/engine/send_task.dart';
 import 'package:katchi/transfer/engine/transfer_task.dart';
+import 'package:katchi/transfer/protocol/manifest.dart';
 
 import '../network/fakes.dart';
 import 'relay.dart';
@@ -58,7 +59,7 @@ void main() {
   ReceivedFiles storage() => DirectoryReceivedFiles(
     label: 'essai',
     locate: () async => target,
-    open: null,
+    openFolder: null,
   );
 
   Future<List<SourceFile>> pick(List<String> names) async => mergeOutgoing(
@@ -79,8 +80,9 @@ void main() {
     void Function(ReceiveTask)? onRequest,
     ReceivedFiles? files,
     bool resumable = false,
+    KeptPart? previous,
   }) async {
-    final task = ReceiveTask(storage: files ?? storage());
+    final task = ReceiveTask(storage: files ?? storage(), previous: previous);
     final end = Completer<TransferStopped?>();
     final server = await PairingServer.start(
       mac,
@@ -219,8 +221,10 @@ void main() {
         final sent = await sending(task, channel);
         expect(sent!.outcome, TransferOutcome.cancelled);
         expect((await end)!.outcome, TransferOutcome.cancelled);
-        // Même le petit fichier déjà complet a disparu.
-        expect(await received(), isEmpty);
+        // Le petit fichier, complet, reste. L'autre ne laisse aucune trace.
+        expect(await received(), ['petit.txt']);
+        expect(receive.kept, 1);
+        expect(task.kept, bySender ? lessThanOrEqualTo(1) : 1);
       },
     );
   }
@@ -265,6 +269,140 @@ void main() {
     await sending(SendTask(files: await pick(['a.txt'])), channel);
     await end;
     expect(await received(), ['a.txt']);
+  });
+
+  group('nouvel essai après un arrêt', () {
+    const mib = 1024 * 1024;
+
+    /// Arrête l'envoi dès que [bytes] octets sont arrivés.
+    Future<KeptPart> stopAt(List<String> names, int bytes) async {
+      final task = SendTask(files: await pick(names));
+      final (channel, receive, end) = await open();
+      receive.updates
+          .firstWhere((u) => u.transferredBytes >= bytes)
+          .then((_) => receive.cancel());
+      await sending(task, channel);
+      await end;
+      expect(task.token, receive.token);
+      return receive.part!;
+    }
+
+    test('un dossier se complète, sans doublon ni renvoi', () async {
+      await write('Photos/1.jpg', random(1000));
+      await write('Photos/2.jpg', random(2000));
+      await write('Photos/3.jpg', Uint8List(80 * mib));
+      // L'ordre du disque varie : le gros fichier passe toujours en dernier.
+      final files = await pick(['Photos'])
+        ..sort((a, b) => a.entry.path.compareTo(b.entry.path));
+      final first = SendTask(files: files);
+      final (channel, receive, end) = await open();
+      receive.updates
+          .firstWhere((u) => u.transferredBytes > mib)
+          .then((_) => receive.cancel());
+      await sending(first, channel);
+      await end;
+      expect(await received(), ['Photos', 'Photos/1.jpg', 'Photos/2.jpg']);
+      expect(keptByItem(receive.entries, receive.kept).single, (
+        files: 2,
+        complete: false,
+      ));
+
+      final second = SendTask(files: files, again: first.token);
+      final progress = <int>[];
+      second.updates.listen((u) => progress.add(u.transferredBytes));
+      final (next, again, done) = await open(previous: receive.part);
+      expect(await sending(second, next), isNull);
+      expect(await done, isNull);
+      expect(again.alreadyKept, 2);
+      expect(progress.where((bytes) => bytes > 0).first, 3000);
+      expect(await received(), [
+        'Photos',
+        'Photos/1.jpg',
+        'Photos/2.jpg',
+        'Photos/3.jpg',
+      ]);
+      expect(relay.forwarded, lessThan(82 * mib));
+    });
+
+    test('un fichier reçu puis effacé repart', () async {
+      await write('a.bin', random(1000));
+      await write('b.bin', Uint8List(80 * mib));
+      final part = await stopAt(['a.bin', 'b.bin'], mib);
+      await File('${target.path}/a.bin').delete();
+      final task = SendTask(
+        files: await pick(['a.bin', 'b.bin']),
+        again: part.token,
+      );
+      final (channel, receive, end) = await open(previous: part);
+      expect(await sending(task, channel), isNull);
+      await end;
+      expect(receive.alreadyKept, 0);
+      expect(await received(), ['a.bin', 'b.bin']);
+    });
+
+    test('un fichier modifié entre-temps repart en entier', () async {
+      await write('a.bin', random(1000));
+      await write('b.bin', Uint8List(80 * mib));
+      final part = await stopAt(['a.bin', 'b.bin'], mib);
+      await write('a.bin', random(1500));
+      final task = SendTask(
+        files: await pick(['a.bin', 'b.bin']),
+        again: part.token,
+      );
+      final (channel, _, end) = await open(previous: part);
+      expect(await sending(task, channel), isNull);
+      await end;
+      expect(await received(), ['a (2).bin', 'a.bin', 'b.bin']);
+    });
+
+    test('un faux rappel ne fait rien sauter', () async {
+      await write('a.bin', random(1000));
+      await write('b.bin', Uint8List(80 * mib));
+      final part = await stopAt(['a.bin', 'b.bin'], mib);
+      final task = SendTask(
+        files: await pick(['a.bin', 'b.bin']),
+        again: base64.encode(Uint8List(32)),
+      );
+      final (channel, receive, end) = await open(previous: part);
+      expect(await sending(task, channel), isNull);
+      await end;
+      expect(receive.alreadyKept, 0);
+      expect(await received(), ['a (2).bin', 'a.bin', 'b.bin']);
+    });
+
+    test('une application incomplète ne laisse rien', () async {
+      await write('Jeu/base.apk', random(1000));
+      await write('Jeu/split.apk', Uint8List(80 * mib));
+      await write('note.txt', [1]);
+      final files = [
+        ...await pick(['note.txt']),
+        ...(await pick(['Jeu'])
+          ..sort((a, b) => a.entry.path.compareTo(b.entry.path))),
+      ];
+      final task = SendTask(files: files);
+      final (channel, receive, end) = await open();
+      receive.updates
+          .firstWhere((u) => u.transferredBytes > mib)
+          .then((_) => receive.cancel());
+      await sending(task, channel);
+      await end;
+      expect(await received(), ['note.txt']);
+      expect(receive.kept, 1);
+
+      final (next, again, done) = await open(previous: receive.part);
+      expect(
+        await sending(SendTask(files: files, again: task.token), next),
+        isNull,
+      );
+      await done;
+      expect(again.alreadyKept, 1);
+      expect(await received(), [
+        'Jeu',
+        'Jeu/base.apk',
+        'Jeu/split.apk',
+        'note.txt',
+      ]);
+    });
   });
 
   group('reprise', () {
@@ -529,20 +667,32 @@ void main() {
   });
 }
 
-class _FullStorage implements ReceivedFiles {
-  @override
-  Future<ReceivedBatch> begin(int expectedBytes) async =>
-      throw const StorageFull();
+/// Ce que ces essais n'utilisent pas.
+abstract class _OnlyBegin implements ReceivedFiles {
   @override
   bool get canReveal => false;
   @override
   String get label => '';
   @override
   Future<void> reveal() async {}
+  @override
+  Future<bool> exists(String place) async => false;
+  @override
+  Future<void> open(String place) async {}
+  @override
+  Future<String?> source(String place) async => null;
 }
 
-/// Retient l'enregistrement final jusqu'à [finish].
-class _SlowStorage implements ReceivedFiles {
+class _FullStorage extends _OnlyBegin {
+  @override
+  Future<ReceivedBatch> begin(
+    int expectedBytes, {
+    Map<String, String> places = const {},
+  }) async => throw const StorageFull();
+}
+
+/// Retient l'enregistrement du fichier jusqu'à [finish].
+class _SlowStorage extends _OnlyBegin {
   _SlowStorage(this._real);
 
   final ReceivedFiles _real;
@@ -550,14 +700,10 @@ class _SlowStorage implements ReceivedFiles {
   final finish = Completer<void>();
 
   @override
-  Future<ReceivedBatch> begin(int expectedBytes) async =>
-      _SlowBatch(this, await _real.begin(expectedBytes));
-  @override
-  bool get canReveal => false;
-  @override
-  String get label => '';
-  @override
-  Future<void> reveal() async {}
+  Future<ReceivedBatch> begin(
+    int expectedBytes, {
+    Map<String, String> places = const {},
+  }) async => _SlowBatch(this, await _real.begin(expectedBytes));
 }
 
 class _SlowBatch implements ReceivedBatch {
@@ -567,15 +713,35 @@ class _SlowBatch implements ReceivedBatch {
   final ReceivedBatch _real;
 
   @override
-  Future<ReceivedOutput> createFile(String path) => _real.createFile(path);
+  Map<String, String> get places => _real.places;
+  @override
+  Future<ReceivedOutput> createFile(
+    String path, {
+    bool grouped = false,
+  }) async =>
+      _SlowOutput(_storage, await _real.createFile(path, grouped: grouped));
   @override
   Future<void> createFolder(String path) => _real.createFolder(path);
   @override
-  Future<void> discard() => _real.discard();
+  Future<void> keepGroup(String root) => _real.keepGroup(root);
   @override
-  Future<void> commit() async {
+  Future<void> close() => _real.close();
+}
+
+class _SlowOutput implements ReceivedOutput {
+  _SlowOutput(this._storage, this._real);
+
+  final _SlowStorage _storage;
+  final ReceivedOutput _real;
+
+  @override
+  Future<void> write(Uint8List bytes) => _real.write(bytes);
+  @override
+  Future<void> close() => _real.close();
+  @override
+  Future<void> keep() async {
     _storage.committing.complete();
     await _storage.finish.future;
-    await _real.commit();
+    await _real.keep();
   }
 }

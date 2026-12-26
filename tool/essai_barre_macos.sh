@@ -51,6 +51,15 @@ screencapture -x barre/4-transferts.png
 
 pilote 'click (first button of window 1 whose subrole is "AXCloseButton")' > /dev/null
 sleep 2
+# « Ouvrir avec », fenêtre fermée : elle se rouvre avec le fichier.
+echo essai > "Partage du Finder.txt"
+open -a "$(cd "$1" && pwd)" "Partage du Finder.txt"
+sleep 5
+verifie "$(fenetres)" 1 '« Ouvrir avec » rouvre la fenêtre'
+verifie "$(pgrep -x KATCHI | wc -l | tr -d ' ')" 1 'une seule KATCHI ouverte'
+screencapture -x barre/5-ouvrir-avec.png
+pilote 'click (first button of window 1 whose subrole is "AXCloseButton")' > /dev/null
+sleep 2
 raccourci 'Ouvrir KATCHI'
 verifie "$(fenetres)" 1 'Ouvrir KATCHI rouvre la fenêtre'
 raccourci 'Quitter KATCHI'

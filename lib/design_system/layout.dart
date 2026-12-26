@@ -20,6 +20,9 @@ extension KatchiLayoutContext on BuildContext {
   bool get isWide =>
       MediaQuery.sizeOf(this).width >= KatchiLayout.wideBreakpoint;
 
+  /// Petit téléphone : chaque ligne compte.
+  bool get isShort => !isWide && MediaQuery.sizeOf(this).height < 700;
+
   /// Marge latérale du contenu des pages.
   double get pageMargin => isWide ? 32 : 20;
 }

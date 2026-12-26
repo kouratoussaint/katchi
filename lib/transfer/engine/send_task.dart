@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../../core/models/transfer.dart';
@@ -20,7 +21,9 @@ class SourceFile {
 
 /// Envoie des fichiers à un appareil déjà authentifié.
 class SendTask extends TransferTask {
-  SendTask({required this.files, this.blockSize = 1024 * 1024})
+  /// [again] désigne un envoi arrêté avant la fin : le destinataire dit alors
+  /// où continuer.
+  SendTask({required this.files, this.again, this.blockSize = 1024 * 1024})
     : assert(blockSize <= MessageChannel.maxData),
       totalBytes = files.fold(
         0,
@@ -28,12 +31,21 @@ class SendTask extends TransferTask {
       );
 
   final List<SourceFile> files;
+  final String? again;
 
   /// Taille des trames de données.
   final int blockSize;
   final int totalBytes;
 
-  late final String _token;
+  @override
+  String? token;
+
+  @override
+  int kept = 0;
+
+  @override
+  int alreadyKept = 0;
+
   int _confirmed = 0;
   int _index = 0;
   int _indexStart = 0;
@@ -58,13 +70,22 @@ class SendTask extends TransferTask {
     );
     checkEnd(answer);
     final token = answer['token'];
-    if (answer['t'] != 'accept' || token is! String) {
+    final from = answer['from'] ?? 0;
+    if (answer['t'] != 'accept' ||
+        token is! String ||
+        from is! int ||
+        from < 0 ||
+        from > (again == null ? 0 : files.length)) {
       throw const ChannelException('réponse');
     }
-    _token = token;
+    this.token = token;
+    kept = alreadyKept = from;
+    _confirmed = files
+        .take(from)
+        .fold(0, (sum, file) => sum + max(0, file.entry.size));
     channel.send({'t': 'start', 'token': token});
 
-    (int, int)? position = (0, 0);
+    (int, int)? position = (from, 0);
     while (position != null) {
       try {
         return await _sendFrom(position);
@@ -75,6 +96,16 @@ class SendTask extends TransferTask {
       }
     }
   });
+
+  /// Le compte vient du destinataire, qui seul sait ce qu'il a rangé. Une
+  /// ancienne version de KATCHI n'en dit rien, et ne garde rien.
+  void _readKept(Map<String, Object?> message) {
+    final count = message['kept'];
+    if (count is int && count > kept && count <= files.length) kept = count;
+  }
+
+  @override
+  void readEnd(Map<String, Object?> message) => _readKept(message);
 
   @override
   void pause() => _tellPaused(true);
@@ -93,7 +124,12 @@ class SendTask extends TransferTask {
   }
 
   void _sendOffer(MessageChannel channel) {
-    channel.send({'t': 'offer', 'count': files.length, 'bytes': totalBytes});
+    channel.send({
+      't': 'offer',
+      'count': files.length,
+      'bytes': totalBytes,
+      'again': ?again,
+    });
     var page = <List<Object>>[];
     var length = 0;
     void flush() {
@@ -170,7 +206,7 @@ class SendTask extends TransferTask {
       try {
         final channel = await guard(opening);
         checkEnd(await guard(channel.receive()));
-        channel.send({'t': 'resume', 'token': _token});
+        channel.send({'t': 'resume', 'token': token});
         while (true) {
           final answer = await guard(
             channel.receive(timeout: transferIdleTimeout),
@@ -180,6 +216,7 @@ class SendTask extends TransferTask {
             case {'t': 'progress'}:
               continue;
             case {'t': 'received'}:
+              kept = files.length;
               attach(channel);
               return null;
             case {'t': 'resumed', 'i': final int index, 'from': final int from}
@@ -260,7 +297,11 @@ class SendTask extends TransferTask {
         await blocks.cancel();
       }
     } on Object catch (error) {
-      if (error is! FileSystemException && error is! StorageDenied) rethrow;
+      if (error is! FileSystemException &&
+          error is! StorageDenied &&
+          error is! MissingFile) {
+        rethrow;
+      }
       throw const TransferStopped.failed(TransferFailure.accessDenied);
     }
   }
@@ -309,6 +350,7 @@ class SendTask extends TransferTask {
         checkEnd(message);
         switch (message['t']) {
           case 'progress':
+            _readKept(message);
             final bytes = message['bytes'];
             if (bytes is int && bytes >= _confirmed && bytes <= totalBytes) {
               _confirmed = bytes;
@@ -319,6 +361,7 @@ class SendTask extends TransferTask {
           case 'play':
             _tellPaused(false);
           case 'received':
+            kept = files.length;
             if (!_received.isCompleted) _received.complete();
             return;
         }

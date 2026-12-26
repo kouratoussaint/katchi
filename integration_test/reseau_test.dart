@@ -32,6 +32,7 @@ import 'package:katchi/storage/media_library.dart';
 import 'package:katchi/storage/outgoing_files.dart';
 import 'package:katchi/storage/received_files.dart';
 import 'package:katchi/storage/system_storage.dart';
+import 'package:katchi/transfer/protocol/manifest.dart';
 import 'package:katchi/transfer/engine/receive_task.dart';
 import 'package:katchi/transfer/engine/send_task.dart';
 import 'package:katchi/transfer/engine/transfer_task.dart';
@@ -509,16 +510,18 @@ void main() {
     final batch = await (await systemReceivedFiles(DevicePlatform.android))
         .begin(app.bytes);
     for (final file in files) {
-      final output = await batch.createFile(file.entry.path);
+      final output = await batch.createFile(file.entry.path, grouped: true);
       var written = 0;
       await for (final block in file.open(0)) {
         written += block.length;
         await output.write(Uint8List.fromList(block));
       }
       expect(written, file.entry.size);
-      await output.close();
+      await output.keep();
     }
-    await batch.commit();
+    expect(await library.received(), isEmpty, reason: 'encore incomplète');
+    await batch.keepGroup(rootOf(files.first.entry.path));
+    await batch.close();
 
     final received = (await library.received()).firstWhere(
       (received) => received.name == 'Essai KATCHI',
@@ -529,6 +532,61 @@ void main() {
     expect(await library.canInstall(), isTrue);
     expect(await library.install(received), InstallOutcome.installed);
   }, skip: defaultTargetPlatform != TargetPlatform.android);
+
+  test('rangement réel : gardé, complété, relu, puis introuvable', () async {
+    final platform = ProviderContainer().read(devicePlatformProvider);
+    final files = await systemReceivedFiles(platform);
+    final mark = DateTime.now().millisecondsSinceEpoch;
+    final folder = 'Essai $mark';
+    Future<void> put(ReceivedBatch batch, String path, List<int> bytes) async {
+      final output = await batch.createFile(path);
+      await output.write(Uint8List.fromList(bytes));
+      await output.keep();
+    }
+
+    final first = await files.begin(100);
+    await put(first, '$folder/a.txt', [1, 2, 3]);
+    await put(first, 'seul $mark.txt', [4, 5]);
+    // Celui-ci reste en route : il ne doit laisser aucune trace.
+    final lost = await first.createFile('$folder/perdu.txt');
+    await lost.write(Uint8List.fromList([9]));
+    await lost.close();
+    await first.close();
+
+    final second = await files.begin(100, places: first.places);
+    await put(second, '$folder/b.txt', [6]);
+    await second.close();
+    expect(second.places[folder], first.places[folder]);
+    debugPrint('emplacements : ${second.places}');
+
+    final place = first.places['seul $mark.txt']!;
+    expect(await files.exists(place), isTrue);
+    expect(await files.exists(first.places[folder]!), isTrue);
+    final source = (await files.source(place))!;
+    final OutgoingFiles outgoing = platform == DevicePlatform.android
+        ? const AndroidOutgoingFiles()
+        : const SystemOutgoingFiles();
+    final again = (await outgoing.fromPaths([source])).single;
+    expect(again.item.name, 'seul $mark.txt');
+    expect(again.item.bytes, 2);
+    expect(await again.files.single.open(1).expand((b) => b).toList(), [5]);
+
+    final root = platform == DevicePlatform.android
+        ? '/storage/emulated/0/Download/KATCHI'
+        : File(source).parent.path;
+    expect(
+      [
+        await for (final file in Directory('$root/$folder').list())
+          file.uri.pathSegments.last,
+      ]..sort(),
+      ['a.txt', 'b.txt'],
+    );
+    await File('$root/seul $mark.txt').delete();
+    if (platform != DevicePlatform.android) {
+      await expectLater(files.open(place), throwsA(isA<MissingFile>()));
+    }
+    await Directory('$root/$folder').delete(recursive: true);
+  });
 
   test('la mise en veille est suspendue puis rétablie', () async {
     await WakelockPlus.enable();

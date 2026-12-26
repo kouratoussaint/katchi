@@ -201,7 +201,7 @@ jobs:
           retention-days: 3
 
   retour-android:
-    name: Bouton retour Android ${{ matrix.version }}
+    name: Retour et partage Android ${{ matrix.version }}
     needs: compilation
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -225,7 +225,7 @@ jobs:
           api-level: ${{ matrix.version }}
           arch: x86_64
           target: google_apis
-          script: bash tool/essai_retour_android.sh
+          script: bash tool/essai_retour_android.sh && bash tool/essai_partage_android.sh
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

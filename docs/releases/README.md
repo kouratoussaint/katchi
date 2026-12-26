@@ -1,5 +1,16 @@
 # Livraisons et état des plateformes
 
+## 0.10.0 : rien de perdu, et le menu « Partager », en validation
+
+- Un partage arrêté garde les fichiers complets. « Réessayer » n'envoie que le reste. Il faut la 0.10 des deux côtés ; avec une version plus ancienne, le partage marche comme avant.
+- Android : KATCHI dans le menu « Partager » des autres applications (photos, vidéos, musiques, documents, un ou plusieurs). Les textes seuls attendront.
+- Mac : « Ouvrir avec » du Finder, et dépôt sur l'icône du Dock.
+- Un fichier reçu s'ouvre d'un appui dans le détail du partage, et se renvoie à quelqu'un d'autre.
+- Petits téléphones : appareils proches visibles à l'accueil, boutons de Recevoir et d'Envoyer toujours visibles, noms qui ne couvrent plus la sacoche.
+- L'onglet choisi reste visible, « Voir ma sacoche » remplace « Envoyer 3 éléments », l'erreur de code s'affiche en rouge, et l'aide décrit le Wi-Fi créé tout seul.
+
+iPhone et Windows n'ont pas encore de menu « Partager » : iPhone demande un compte développeur Apple.
+
 ## 0.9.0 : Wi-Fi créé tout seul et appareils à proximité, en validation
 
 - Sur Android 8 et plus, toucher Recevoir sans aucun réseau crée le Wi-Fi KATCHI et montre le code à scanner. « Arrêter » l'éteint. Un simple redémarrage ou une coupure passagère n'en crée pas.

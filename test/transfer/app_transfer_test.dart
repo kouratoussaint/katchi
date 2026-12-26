@@ -19,6 +19,7 @@ import 'package:katchi/features/receive/hotspot_state.dart';
 import 'package:katchi/features/receive/receive_state.dart';
 import 'package:katchi/features/send/send_state.dart';
 import 'package:katchi/features/settings/bluetooth_state.dart';
+import 'package:katchi/features/transfers/received_file_state.dart';
 import 'package:katchi/features/transfers/transfers_state.dart';
 import 'package:katchi/network/discovery/bluetooth_discovery.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
@@ -31,6 +32,8 @@ import 'relay.dart';
 
 /// Deux applications complètes s'échangent de vrais fichiers.
 void main() {
+  final opened = <String>[];
+  setUp(opened.clear);
   late Directory base;
   late FakeLan lan;
 
@@ -83,7 +86,8 @@ void main() {
           (ref) => DirectoryReceivedFiles(
             label: 'Téléchargements/KATCHI',
             locate: () async => Directory('${base.path}/$name'),
-            open: (_) async {},
+            openFolder: (_) async {},
+            openFile: (file) async => opened.add(file.path),
           ),
         ),
       ],
@@ -159,6 +163,68 @@ void main() {
   TransferRecord? last(ProviderContainer app) => app.read(lastResultProvider);
   ReceiveActions receive(ProviderContainer app) =>
       app.read(receiveActionsProvider)!;
+
+  test('arrêté en route : le reste seulement repart, puis s’ouvre', () async {
+    final phone = app('Téléphone');
+    final mac = app('Mac');
+    final device = await pair(phone, mac);
+    await choose(phone, 'a.jpg', 1000);
+    await choose(phone, 'b.jpg', 2000);
+    await choose(phone, 'gros.zip', 120 * 1024 * 1024);
+    sendTo(phone, device);
+    await until(() => requests(mac).isNotEmpty);
+    expect(requests(mac).single.alreadyHere, 0);
+    receive(mac).accept!(requests(mac).single);
+    await until(
+      () => (mac.read(activeTransferProvider)?.transferredBytes ?? 0) > 5000000,
+    );
+    mac.read(transferActionsProvider)!.cancel();
+    await until(() => last(mac) != null && last(phone) != null);
+    for (final side in [phone, mac]) {
+      final record = last(side)!;
+      expect(record.outcome, TransferOutcome.cancelled);
+      expect(record.keptFiles, 2);
+      expect(record.isPartial, isTrue);
+      expect(record.items.map((item) => item.doneAt != null), [
+        true,
+        true,
+        false,
+      ]);
+    }
+    expect(last(mac)!.savedIn, isNotNull);
+    expect(File('${base.path}/Mac/a.jpg').existsSync(), isTrue);
+    expect(File('${base.path}/Mac/gros.zip').existsSync(), isFalse);
+    final arrivedAt = last(mac)!.items.first.doneAt;
+
+    phone.read(transferActionsProvider)!.retry!();
+    await until(() => requests(mac).isNotEmpty);
+    expect(requests(mac).single.alreadyHere, 3000);
+    receive(mac).accept!(requests(mac).single);
+    await until(() => last(phone)!.outcome == TransferOutcome.completed);
+    await until(() => last(mac)!.outcome == TransferOutcome.completed);
+    expect(
+      Directory('${base.path}/Mac')
+          .listSync()
+          .map((f) => f.uri.pathSegments.last)
+          .toList()
+        ..sort(),
+      ['a.jpg', 'b.jpg', 'gros.zip'],
+    );
+    expect(last(mac)!.items.first.doneAt, arrivedAt);
+    expect(phone.read(sendSelectionProvider).items, isEmpty);
+
+    // Le détail gardé dans l'historique permet d'ouvrir et de renvoyer.
+    final id = mac.read(historyProvider).first.id!;
+    final (record, _) = mac.read(shareProvider(id))!;
+    final item = record.items.first;
+    final actions = mac.read(receivedFileActionsProvider);
+    expect(await actions.open(item.place!), isNull);
+    expect(opened.single, endsWith('/Mac/a.jpg'));
+    expect(await actions.forward(item.place!), isNull);
+    expect(mac.read(sendSelectionProvider).checked.single.name, 'a.jpg');
+    File('${base.path}/Mac/a.jpg').deleteSync();
+    expect(await actions.open(item.place!), contains('plus là'));
+  });
 
   test('choisir, envoyer, accepter, recevoir', () async {
     final phone = app('Téléphone');

@@ -28,7 +28,7 @@ class _RequestSheetState extends ConsumerState<RequestSheet> {
         ref.watch(incomingRequestsProvider).firstOrNull ?? _shown;
     final actions = ref.watch(receiveActionsProvider);
     if (request == null) return const SizedBox.shrink();
-    final IncomingRequest(:sender, :items) = request;
+    final IncomingRequest(:sender, :items, :alreadyHere) = request;
     final count = items.length;
     final hidden = count - _previewCount;
     final refuse = switch (actions?.refuse) {
@@ -42,10 +42,14 @@ class _RequestSheetState extends ConsumerState<RequestSheet> {
       },
       child: SheetContent(
         pose: TchiPose.offer,
-        title:
-            '${sender.name} vous envoie $count\u00A0'
-            '${count < 2 ? 'élément' : 'éléments'}',
-        message: formatBytes(totalBytes(items)),
+        title: alreadyHere > 0
+            ? '${sender.name} vous envoie la suite'
+            : '${sender.name} vous envoie $count\u00A0'
+                  '${count < 2 ? 'élément' : 'éléments'}',
+        message: alreadyHere > 0
+            ? 'Il reste ${formatBytes(totalBytes(items) - alreadyHere)} sur '
+                  '${formatBytes(totalBytes(items))}'
+            : formatBytes(totalBytes(items)),
         children: [
           // Les vignettes attendent l'accord : seuls les noms sont connus.
           RowList(

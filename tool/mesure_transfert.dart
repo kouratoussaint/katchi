@@ -32,7 +32,7 @@ Future<void> main(List<String> arguments) async {
   final storage = DirectoryReceivedFiles(
     label: '',
     locate: () async => Directory('${work.path}/recus'),
-    open: null,
+    openFolder: null,
   );
   final server = await PairingServer.start(
     receiver,

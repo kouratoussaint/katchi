@@ -16,7 +16,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Calculatrice'));
     await settle(tester);
-    expect(find.text('Envoyer 1 élément'), findsOneWidget);
+    expect(find.text('Voir ma sacoche'), findsOneWidget);
     await tester.tap(find.text('Calculatrice'));
     await settle(tester);
     expect(find.text('Choisissez d’abord un fichier'), findsOneWidget);

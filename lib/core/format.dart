@@ -1,6 +1,8 @@
 /// Textes français pour les tailles, vitesses, durées et dates.
 library;
 
+import 'models/transfer.dart';
+
 const _nbsp = '\u00A0';
 
 /// Unités décimales (1 Go = 1 000 000 000 octets), comme Android, iOS et macOS.
@@ -80,3 +82,7 @@ String formatDay(DateTime date, {required DateTime now}) {
           '${_months[date.month - 1]} ${date.year}',
   };
 }
+
+/// « 94 fichiers sur 100 », pour un partage arrêté avant la fin.
+String keptCount(TransferRecord record) =>
+    '${formatFileCount(record.keptFiles)} sur ${record.fileCount}';

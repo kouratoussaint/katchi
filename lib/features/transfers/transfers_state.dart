@@ -64,6 +64,15 @@ class TransferController extends Notifier<TransfersState> {
   Device? _peer;
   String? _lastSender;
 
+  /// Ce qu'un envoi arrêté a déjà rangé ici, par expéditeur.
+  final _parts = <String, KeptPart>{};
+
+  /// Envoi arrêté que le prochain vers cet appareil doit terminer.
+  (String peer, String token)? _again;
+
+  /// Heures d'arrivée du dernier partage arrêté, par désignation.
+  final _pastArrivals = <String, List<DateTime>>{};
+
   /// Dernière réception, même achevée : l'expéditeur peut n'avoir pas reçu la
   /// confirmation et la redemander.
   ReceiveTask? _lastReceived;
@@ -94,7 +103,12 @@ class TransferController extends Notifier<TransfersState> {
     _retry = null;
     unawaited(ref.read(notificationsProvider).prepare());
     final sources = mergeOutgoing(items);
-    final task = _task = SendTask(files: sources);
+    final again = _again;
+    _again = null;
+    final task = _task = SendTask(
+      files: sources,
+      again: again?.$1 == peer.id ? again!.$2 : null,
+    );
     await _follow(
       task,
       direction: TransferDirection.send,
@@ -102,6 +116,7 @@ class TransferController extends Notifier<TransfersState> {
       items: [for (final outgoing in items) outgoing.item],
       entries: [for (final source in sources) source.entry],
       totalBytes: task.totalBytes,
+      again: task.again,
       body: () async {
         ReachableDevice? last;
         Future<MessageChannel> connect() =>
@@ -112,7 +127,11 @@ class TransferController extends Notifier<TransfersState> {
         if (end.outcome == TransferOutcome.completed) {
           onCompleted?.call();
         } else {
-          _retry = retry;
+          final token = task.token ?? task.again;
+          _retry = () {
+            if (token != null) _again = (peer.id, token);
+            retry();
+          };
         }
         // L'autre appareil a oublié l'association : la refaire au besoin.
         if (end.failure == TransferFailure.notPaired) {
@@ -212,6 +231,7 @@ class TransferController extends Notifier<TransfersState> {
       final storage = await ref.read(receivedFilesProvider.future);
       final current = _task = task = _lastReceived = ReceiveTask(
         storage: storage,
+        previous: _parts[sender.id],
       );
       _lastSender = sender.id;
       final accepted = Completer<void>();
@@ -226,12 +246,13 @@ class TransferController extends Notifier<TransfersState> {
               id: '${identityHashCode(current)}',
               sender: sender,
               items: summarizeManifest(current.entries),
+              alreadyHere: _sizeOf(current.entries.take(current.alreadyKept)),
             ),
           );
           _notify(
             KatchiNotification.request,
             '${sender.name} vous envoie des fichiers',
-            '${formatBytes(current.totalBytes)}. Ouvrez KATCHI pour répondre '
+            '${formatBytes(current.totalBytes - _sizeOf(current.entries.take(current.alreadyKept)))}. Ouvrez KATCHI pour répondre '
                 'dans les 2 minutes.',
           );
         },
@@ -254,15 +275,29 @@ class TransferController extends Notifier<TransfersState> {
         entries: current.entries,
         totalBytes: current.totalBytes,
         savedIn: storage.label,
+        again: current.previous?.token,
+        places: () => current.places,
         body: () => done,
       );
     } finally {
+      final part = task?.part;
+      if (part == null || part.entries.isEmpty || _finished(task!)) {
+        _parts.remove(sender.id);
+      } else {
+        _parts[sender.id] = part;
+      }
       if (identical(_task, task)) {
         _release();
         if (ref.mounted) state = TransfersState(last: state.last);
       }
     }
   }
+
+  static int _sizeOf(Iterable<ManifestEntry> entries) =>
+      entries.fold(0, (sum, e) => sum + (e.isFolder ? 0 : e.size));
+
+  static bool _finished(ReceiveTask task) =>
+      task.token != null && task.kept == task.entries.length;
 
   Future<void> cancelAndWait() async {
     _task?.cancel();
@@ -315,6 +350,8 @@ class TransferController extends Notifier<TransfersState> {
     required Future<void> Function() body,
     void Function(TransferStopped end)? onEnd,
     String? savedIn,
+    String? again,
+    Map<String, String> Function()? places,
   }) async {
     final clock = Stopwatch();
     var speed = SpeedMeter();
@@ -326,13 +363,16 @@ class TransferController extends Notifier<TransfersState> {
     // Heure à laquelle chaque élément est arrivé : ils partent l'un après
     // l'autre, dans cet ordre.
     final arrivals = <DateTime>[];
+    final past = _pastArrivals[again] ?? const <DateTime>[];
     var arrived = 0;
     void follow(int transferred) {
       while (arrivals.length < items.length) {
         final next = arrived + items[arrivals.length].bytes;
         if (next > transferred) return;
         arrived = next;
-        arrivals.add(ref.read(clockProvider)());
+        final i = arrivals.length;
+        final before = i < past.length && i < _wholeItems(entries, task);
+        arrivals.add(before ? past[i] : ref.read(clockProvider)());
       }
     }
 
@@ -423,6 +463,15 @@ class TransferController extends Notifier<TransfersState> {
     onEnd?.call(stopped);
     final completed = stopped.outcome == TransferOutcome.completed;
     if (completed) follow(totalBytes);
+    final now = ref.read(clockProvider)();
+    final kept = keptByItem(entries, completed ? entries.length : task.kept);
+    final keptFiles = kept.fold(0, (sum, item) => sum + item.files);
+    final token = task.token;
+    if (token != null) {
+      _pastArrivals.clear();
+      if (!completed) _pastArrivals[token] = arrivals;
+    }
+    final found = places?.call() ?? const <String, String>{};
     final record = TransferRecord(
       startedAt: startedAt,
       items: [
@@ -432,7 +481,15 @@ class TransferController extends Notifier<TransfersState> {
             kind: item.kind,
             bytes: item.bytes,
             childCount: item.childCount,
-            doneAt: completed ? arrivals[i] : null,
+            doneAt: !kept[i].complete
+                ? null
+                : i < arrivals.length
+                ? arrivals[i]
+                : now,
+            keptFiles: kept[i].complete || kept[i].files == 0
+                ? null
+                : kept[i].files,
+            place: found[item.id],
           ),
       ],
       direction: direction,
@@ -441,9 +498,10 @@ class TransferController extends Notifier<TransfersState> {
       failure: stopped.failure,
       fileCount: entries.where((entry) => !entry.isFolder).length,
       bytes: totalBytes,
-      finishedAt: ref.read(clockProvider)(),
+      finishedAt: now,
+      keptFiles: keptFiles,
       duration: clock.elapsed,
-      savedIn: completed ? savedIn : null,
+      savedIn: keptFiles > 0 ? savedIn : null,
       apps: items.where((item) => item.kind == FileKind.app).length,
     );
     state = TransfersState(last: record);
@@ -459,10 +517,21 @@ class TransferController extends Notifier<TransfersState> {
         TransferOutcome.refused => 'Envoi refusé',
         TransferOutcome.failed => 'Le partage n’a pas abouti',
       },
-      '${peer.name}, ${formatFileCount(record.fileCount)}, '
-      '${formatBytes(totalBytes)}',
+      record.isPartial
+          ? '${peer.name}, ${keptCount(record)} bien arrivés'
+          : '${peer.name}, ${formatFileCount(record.fileCount)}, '
+                '${formatBytes(totalBytes)}',
     );
   }
+
+  /// Éléments complets avant même ce transfert, lors d'un nouvel essai.
+  static int _wholeItems(List<ManifestEntry> entries, TransferTask task) =>
+      task.alreadyKept == 0
+      ? 0
+      : keptByItem(
+          entries,
+          task.alreadyKept,
+        ).takeWhile((item) => item.complete).length;
 
   void _notify(KatchiNotification kind, String title, String body) {
     if (ref.read(appVisibleProvider)()) return;

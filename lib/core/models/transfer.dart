@@ -95,6 +95,8 @@ class SharedItem {
     required this.bytes,
     this.childCount,
     this.doneAt,
+    this.keptFiles,
+    this.place,
   });
 
   final String name;
@@ -102,9 +104,14 @@ class SharedItem {
   final int bytes;
   final int? childCount;
 
-  /// Heure d'arrivée, mesurée. Nulle si le partage n'est pas allé au bout :
-  /// rien n'est alors gardé.
+  /// Heure d'arrivée, mesurée. Nulle si l'élément n'est pas arrivé en entier.
   final DateTime? doneAt;
+
+  /// Dossier arrivé en partie : combien de ses fichiers sont là.
+  final int? keptFiles;
+
+  /// Où il est rangé, pour un élément reçu. Voir ReceivedFiles.
+  final String? place;
 
   /// [id] distingue deux éléments du même nom.
   FileItem file(String id) => switch (kind) {
@@ -135,6 +142,7 @@ class TransferRecord {
     this.id,
     this.startedAt,
     this.items = const [],
+    this.keptFiles = 0,
   });
 
   final TransferDirection direction;
@@ -145,6 +153,12 @@ class TransferRecord {
   final DateTime finishedAt;
   final Duration? duration;
   final TransferFailure? failure;
+
+  /// Fichiers bien arrivés, même si le partage s'est arrêté avant la fin.
+  final int keptFiles;
+
+  /// Vrai si une partie seulement est arrivée.
+  bool get isPartial => outcome != TransferOutcome.completed && keptFiles > 0;
 
   /// Dossier des fichiers reçus, en clair.
   final String? savedIn;
@@ -174,6 +188,7 @@ class TransferRecord {
     savedIn: savedIn,
     apps: apps,
     items: items,
+    keptFiles: keptFiles,
   );
 }
 
@@ -182,9 +197,13 @@ class IncomingRequest {
     required this.id,
     required this.sender,
     required this.items,
+    this.alreadyHere = 0,
   });
 
   final String id;
   final Device sender;
   final List<FileItem> items;
+
+  /// Octets déjà arrivés, quand l'expéditeur termine un envoi arrêté.
+  final int alreadyHere;
 }

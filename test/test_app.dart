@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katchi/app/app.dart';
+import 'package:katchi/core/incoming_share.dart';
 import 'package:katchi/core/menu_bar.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/services.dart';
@@ -37,6 +38,7 @@ Future<void> pumpKatchi(
   FakeSounds? sounds,
   MenuBar? menuBar,
   FakeNetwork? network,
+  IncomingShare? share,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -62,6 +64,7 @@ Future<void> pumpKatchi(
         mediaLibraryProvider.overrideWithValue(media),
         appLibraryProvider.overrideWithValue(apps),
         menuBarProvider.overrideWithValue(menuBar),
+        incomingShareProvider.overrideWithValue(share),
         systemDeviceNameProvider.overrideWith((_) => 'Téléphone de test'),
         ...overrides,
       ],

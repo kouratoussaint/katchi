@@ -164,8 +164,14 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     return KatchiPage.fill(
       title: ready == null ? 'Recevoir' : 'Prêt à recevoir',
       flood: KatchiPalette.receive,
-      body: FillOrScroll(
-        padding: const EdgeInsets.only(bottom: 16),
+      body: WithFooter(
+        footer: ButtonPair(
+          first: SoftButton(
+            label: 'Besoin d’aide\u00A0?',
+            onPressed: () => context.go(AppRoutes.receiveHelp),
+          ),
+          second: button,
+        ),
         children: [
           if (ready != null) ...[
             Text(
@@ -182,7 +188,9 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
           ],
           Expanded(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 236),
+              constraints: BoxConstraints(
+                minHeight: context.isShort ? 190 : 236,
+              ),
               child: Radar(
                 inward: true,
                 active: ready != null,
@@ -195,14 +203,10 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
           const SizedBox(height: 8),
           BottomPanel(
             children: [
-              TchiGuide(pose: pose, text: text, size: 96),
-              const SizedBox(height: 10),
-              ButtonPair(
-                first: SoftButton(
-                  label: 'Besoin d’aide\u00A0?',
-                  onPressed: () => context.go(AppRoutes.receiveHelp),
-                ),
-                second: button,
+              TchiGuide(
+                pose: pose,
+                text: text,
+                size: context.isShort ? 76 : 96,
               ),
             ],
           ),

@@ -9,16 +9,20 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.OsConstants
 import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
+import androidx.core.content.FileProvider
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -33,8 +37,10 @@ class FilesChannel(private val context: Context) : MethodChannel.MethodCallHandl
     private val inputs = HashMap<Int, InputStream>()
     private var nextInput = 0
 
-    private val batch = ArrayList<Uri>()
+    /** Fichiers encore invisibles, chacun avec son élément principal. */
+    private val pending = LinkedHashMap<Uri, String>()
     private val roots = HashMap<String, String>()
+    private var current: Pair<Uri, String>? = null
     private var output: OutputStream? = null
 
     fun register(messenger: BinaryMessenger) {
@@ -61,6 +67,17 @@ class FilesChannel(private val context: Context) : MethodChannel.MethodCallHandl
                     inputs.remove(call.arguments<Int>()!!)?.close()
                     result.success(null)
                 }
+                "describe" -> result.success(describe(Uri.parse(call.arguments()!!)))
+                "exists" -> result.success(exists(call.arguments()!!))
+                "open" -> {
+                    open(call.arguments()!!)
+                    result.success(null)
+                }
+                "openPath" -> {
+                    val file = File(call.arguments<String>()!!)
+                    view(FileProvider.getUriForFile(context, "${context.packageName}.recus", file))
+                    result.success(null)
+                }
                 else ->
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         receive(call, result)
@@ -68,6 +85,10 @@ class FilesChannel(private val context: Context) : MethodChannel.MethodCallHandl
                         result.notImplemented()
                     }
             }
+        } catch (_: FileNotFoundException) {
+            result.error("missing", null, null)
+        } catch (_: ActivityNotFoundException) {
+            result.error("viewer", null, null)
         } catch (error: Exception) {
             result.error(if (isDiskFull(error)) "full" else "denied", error.message, null)
         }
@@ -109,6 +130,7 @@ class FilesChannel(private val context: Context) : MethodChannel.MethodCallHandl
             "begin" -> {
                 discard()
                 deleteLeftovers()
+                roots.putAll(call.arguments<Map<String, String>>()!!)
                 result.success(null)
             }
             "create" -> {
@@ -124,17 +146,23 @@ class FilesChannel(private val context: Context) : MethodChannel.MethodCallHandl
                 result.success(null)
             }
             "createFolder" -> {
-                val path = place(call.arguments()!!)
+                val wanted = call.arguments<String>()!!
+                val path = place(wanted)
                 val folder = File(Environment.getExternalStorageDirectory(), path)
                 if (!folder.isDirectory && !folder.mkdirs()) throw IOException("dossier")
-                result.success(null)
+                result.success(placeOf(wanted))
             }
-            "commit" -> {
-                val visible = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-                for (uri in batch) resolver.update(uri, visible, null, null)
-                batch.clear()
-                roots.clear()
-                result.success(null)
+            "keep" -> {
+                val (uri, path) = current ?: throw IOException("fermé")
+                closeOutput()
+                show(uri)
+                current = null
+                result.success(if ('/' in path) placeOf(path) else uri.toString())
+            }
+            "keepGroup" -> {
+                val root = call.arguments<String>()!!
+                for (uri in pending.filterValues { it == root }.keys.toList()) show(uri)
+                result.success(placeOf(root))
             }
             "discard" -> {
                 discard()
@@ -169,24 +197,40 @@ class FilesChannel(private val context: Context) : MethodChannel.MethodCallHandl
         }
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: throw IOException("création")
-        batch.add(uri)
+        pending[uri] = path.substringBefore('/')
+        current = uri to path
         output = resolver.openOutputStream(uri, "w") ?: throw IOException("écriture")
     }
 
-    /** Un dossier déjà présent n'est jamais complété : « nom (2) » est créé. */
+    /** Rend un fichier visible aux autres applications. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun show(uri: Uri) {
+        val visible = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+        if (resolver.update(uri, visible, null, null) == 0) throw IOException("effacé")
+        pending.remove(uri)
+    }
+
+    /** Un dossier est désigné par son nom, un fichier par son adresse. */
+    private fun placeOf(path: String) =
+        FOLDER + (roots[path.substringBefore('/')] ?: path.substringBefore('/'))
+
+    /**
+     * Un dossier déjà présent n'est jamais complété, sauf s'il vient du même
+     * envoi : « nom (2) » est créé.
+     */
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun place(folder: String): String {
         val root = folder.substringBefore('/')
         val free = roots.getOrPut(root) {
             generateSequence(1) { it + 1 }
                 .map { if (it == 1) root else "$root ($it)" }
-                .first { !exists(it) }
+                .first { !isTaken(it) }
         }
         return "$ROOT/$free${folder.removePrefix(root)}"
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun exists(folder: String): Boolean {
+    private fun isTaken(folder: String): Boolean {
         val path = "$ROOT/$folder"
         if (File(Environment.getExternalStorageDirectory(), path).exists()) return true
         val escaped = path.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -211,8 +255,9 @@ class FilesChannel(private val context: Context) : MethodChannel.MethodCallHandl
         } catch (_: IOException) {
             // Le fichier est effacé juste après.
         }
-        for (uri in batch) resolver.delete(uri, null, null)
-        batch.clear()
+        for (uri in pending.keys) resolver.delete(uri, null, null)
+        pending.clear()
+        current = null
         roots.clear()
     }
 
@@ -245,9 +290,91 @@ class FilesChannel(private val context: Context) : MethodChannel.MethodCallHandl
         for (uri in found) resolver.delete(uri, null, null)
     }
 
-    private fun reveal() {
-        val folder = Uri.parse(
-            "content://com.android.externalstorage.documents/document/primary%3ADownload%2FKATCHI",
+    /** Nom et taille d'un document donné par une autre application. */
+    private fun describe(uri: Uri): Map<String, Any?> {
+        var name: String? = null
+        var bytes = -1L
+        val columns = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        resolver.query(uri, columns, null, null, null)?.use {
+            if (it.moveToFirst()) {
+                val nameAt = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeAt = it.getColumnIndex(OpenableColumns.SIZE)
+                if (nameAt >= 0) name = it.getString(nameAt)
+                if (sizeAt >= 0 && !it.isNull(sizeAt)) bytes = it.getLong(sizeAt)
+            }
+        }
+        // La taille réelle passe avant celle qu'annonce l'application.
+        val real = try {
+            resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+        } catch (_: FileNotFoundException) {
+            -1L
+        }
+        if (real >= 0) bytes = real
+        if (bytes < 0) bytes = measure(uri)
+        return mapOf("name" to complete(name ?: uri.lastPathSegment ?: "Fichier", uri), "bytes" to bytes)
+    }
+
+    /** Certaines applications donnent un nom sans extension. */
+    private fun complete(name: String, uri: Uri): String {
+        if (name.substringAfterLast('.', "").length in 1..5) return name
+        val type = resolver.getType(uri) ?: return name
+        val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(type) ?: return name
+        return "$name.$extension"
+    }
+
+    private fun measure(uri: Uri): Long {
+        val input = resolver.openInputStream(uri) ?: throw FileNotFoundException()
+        return input.use {
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val n = it.read(buffer)
+                if (n < 0) break
+                total += n
+            }
+            total
+        }
+    }
+
+    private fun exists(place: String): Boolean {
+        if (place.startsWith(FOLDER)) return folderOf(place).isDirectory
+        return try {
+            resolver.query(
+                Uri.parse(place),
+                arrayOf(MediaStore.MediaColumns._ID),
+                null,
+                null,
+                null,
+            )?.use { it.count > 0 } ?: false
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
+    private fun folderOf(place: String) = File(
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+        "KATCHI/${place.removePrefix(FOLDER)}",
+    )
+
+    private fun open(place: String) {
+        if (!exists(place)) throw FileNotFoundException()
+        if (place.startsWith(FOLDER)) {
+            reveal("/${place.removePrefix(FOLDER)}")
+        } else {
+            view(Uri.parse(place))
+        }
+    }
+
+    private fun view(uri: Uri) = context.startActivity(
+        Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, resolver.getType(uri) ?: "*/*")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
+    )
+
+    private fun reveal(inside: String = "") {
+        val folder = DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents",
+            "primary:Download/KATCHI$inside",
         )
         val precise = Intent(Intent.ACTION_VIEW)
             .setDataAndType(folder, "vnd.android.document/directory")
@@ -265,5 +392,6 @@ class FilesChannel(private val context: Context) : MethodChannel.MethodCallHandl
 
     private companion object {
         val ROOT = "${Environment.DIRECTORY_DOWNLOADS}/KATCHI"
+        const val FOLDER = "dossier:"
     }
 }

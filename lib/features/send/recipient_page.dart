@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -70,10 +72,17 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
         scale > 1.15 ||
         MediaQuery.sizeOf(context).height < 560;
 
+    // De chaque côté de la sacoche, sans jamais la couvrir.
+    final side =
+        (MediaQuery.sizeOf(context).width -
+            2 * context.pageMargin -
+            _Bag.size) /
+        2;
     Widget device(Device device) => DevicePeer(
       key: ValueKey(device.id),
       device: device,
       asRow: asList,
+      width: min(side * 0.9, 128),
       onTap: !ready || actions == null
           ? null
           : () => sendToDevice(context, ref, device, checked),
@@ -84,8 +93,38 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
       title: 'À qui l’envoyer\u00A0?',
       flood: KatchiPalette.send,
       onBack: () => context.go(AppRoutes.bag),
-      body: FillOrScroll(
-        padding: const EdgeInsets.only(bottom: 16),
+      body: WithFooter(
+        footer: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (scanFirst) ...[
+              FilledButton.icon(
+                onPressed: scan,
+                icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                label: const Text('Scanner son code'),
+              ),
+              const SizedBox(height: 10),
+            ] else if (guide.button case final label?) ...[
+              FilledButton(onPressed: search, child: Text(label)),
+              const SizedBox(height: 10),
+            ],
+            ButtonPair(
+              first: SoftButton(
+                label: 'Besoin d’aide\u00A0?',
+                onPressed: () => context.go(AppRoutes.sendHelp),
+              ),
+              second: scanFirst
+                  ? SoftButton(label: 'Réessayer', onPressed: search)
+                  : canScan
+                  ? SoftButton(
+                      icon: Icons.qr_code_scanner_rounded,
+                      label: 'Scanner',
+                      onPressed: scan,
+                    )
+                  : null,
+            ),
+          ],
+        ),
         children: [
           Expanded(
             child: asList && devices.isNotEmpty
@@ -118,34 +157,7 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
                     ? 'Un partage est déjà en cours. Encore un peu de '
                           'patience.'
                     : guide.text,
-                size: 96,
-              ),
-              const SizedBox(height: 10),
-              if (scanFirst) ...[
-                FilledButton.icon(
-                  onPressed: scan,
-                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
-                  label: const Text('Scanner son code'),
-                ),
-                const SizedBox(height: 10),
-              ] else if (guide.button case final label?) ...[
-                FilledButton(onPressed: search, child: Text(label)),
-                const SizedBox(height: 10),
-              ],
-              ButtonPair(
-                first: SoftButton(
-                  label: 'Besoin d’aide\u00A0?',
-                  onPressed: () => context.go(AppRoutes.sendHelp),
-                ),
-                second: scanFirst
-                    ? SoftButton(label: 'Réessayer', onPressed: search)
-                    : canScan
-                    ? SoftButton(
-                        icon: Icons.qr_code_scanner_rounded,
-                        label: 'Scanner',
-                        onPressed: scan,
-                      )
-                    : null,
+                size: context.isShort ? 76 : 96,
               ),
             ],
           ),
@@ -159,6 +171,8 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
 class _Bag extends StatelessWidget {
   const _Bag(this.items);
 
+  static const size = 96.0;
+
   final List<FileItem> items;
 
   @override
@@ -170,7 +184,7 @@ class _Bag extends StatelessWidget {
           '${formatBytes(totalBytes(items))}',
       excludeSemantics: true,
       child: SizedBox.square(
-        dimension: 96,
+        dimension: size,
         child: Stack(
           alignment: Alignment.center,
           children: [

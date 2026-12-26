@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Avant Android 10, les fichiers reçus sont dans le dossier de KATCHI : ils
+     sont prêtés un par un à l'application qui les ouvre. -->
+<paths>
+    <external-files-path name="recus" path="." />
+</paths>

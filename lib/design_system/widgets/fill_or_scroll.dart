@@ -37,6 +37,28 @@ class FillOrScroll extends StatelessWidget {
   );
 }
 
+/// Comme [FillOrScroll], avec des boutons toujours visibles en bas.
+class WithFooter extends StatelessWidget {
+  const WithFooter({super.key, required this.children, required this.footer});
+
+  final List<Widget> children;
+  final Widget footer;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Expanded(
+        child: FillOrScroll(
+          padding: const EdgeInsets.only(bottom: 10),
+          children: children,
+        ),
+      ),
+      BottomPanel(children: [footer]),
+      const SizedBox(height: 16),
+    ],
+  );
+}
+
 /// Consignes et boutons sous un visuel qui occupe toute la largeur.
 class BottomPanel extends StatelessWidget {
   const BottomPanel({super.key, required this.children});

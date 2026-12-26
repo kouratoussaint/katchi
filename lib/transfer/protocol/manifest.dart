@@ -141,3 +141,27 @@ List<FileItem> summarizeManifest(List<ManifestEntry> entries) {
                 )),
   ];
 }
+
+/// Pour chaque élément principal, dans l'ordre de la liste : fichiers rangés
+/// parmi les [kept] premières entrées, et si l'élément est complet.
+List<({int files, bool complete})> keptByItem(
+  List<ManifestEntry> entries,
+  int kept,
+) {
+  final items = <String, ({int files, bool complete})>{};
+  for (final (i, entry) in entries.indexed) {
+    final root = rootOf(entry.path);
+    final (:files, :complete) = items[root] ?? (files: 0, complete: true);
+    items[root] = (
+      files: files + (i < kept && !entry.isFolder ? 1 : 0),
+      complete: complete && i < kept,
+    );
+  }
+  return [...items.values];
+}
+
+/// Élément principal auquel appartient un chemin.
+String rootOf(String path) {
+  final slash = path.indexOf('/');
+  return slash < 0 ? path : path.substring(0, slash);
+}

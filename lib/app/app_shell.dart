@@ -10,6 +10,7 @@ import 'destinations.dart';
 import 'exit_guard.dart';
 import 'menu_bar_host.dart';
 import 'navigation.dart';
+import 'share_host.dart';
 import 'transfer_host.dart';
 
 /// Cadre commun : barre inférieure sur mobile, barre latérale au format large.
@@ -36,23 +37,25 @@ class AppShell extends ConsumerWidget {
       child: PairingHost(
         child: TransferHost(
           child: MenuBarHost(
-            child: ExitGuard(
-              child: context.isWide
-                  ? Scaffold(
-                      body: Row(
-                        children: [
-                          _Sidebar(current: current, onOpen: open),
-                          Expanded(child: shell),
-                        ],
+            child: ShareHost(
+              child: ExitGuard(
+                child: context.isWide
+                    ? Scaffold(
+                        body: Row(
+                          children: [
+                            _Sidebar(current: current, onOpen: open),
+                            Expanded(child: shell),
+                          ],
+                        ),
+                      )
+                    : Scaffold(
+                        body: shell,
+                        bottomNavigationBar: _BottomBar(
+                          current: current,
+                          onOpen: open,
+                        ),
                       ),
-                    )
-                  : Scaffold(
-                      body: shell,
-                      bottomNavigationBar: _BottomBar(
-                        current: current,
-                        onOpen: open,
-                      ),
-                    ),
+              ),
             ),
           ),
         ),

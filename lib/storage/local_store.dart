@@ -95,6 +95,16 @@ class LocalStore {
         COMMIT;
       ''');
     }
+    if (_db.userVersion < 4) {
+      _db.execute('''
+        BEGIN;
+        ALTER TABLE history ADD COLUMN kept INTEGER;
+        ALTER TABLE history_items ADD COLUMN kept INTEGER;
+        ALTER TABLE history_items ADD COLUMN place TEXT;
+        PRAGMA user_version = 4;
+        COMMIT;
+      ''');
+    }
   }
 
   /// Du plus récent au plus ancien.
@@ -122,6 +132,10 @@ class LocalStore {
             _ => null,
           },
           savedIn: row['saved_in'] as String?,
+          // Avant la version 4, un partage arrêté ne gardait rien.
+          keptFiles:
+              row['kept'] as int? ??
+              (outcome == TransferOutcome.completed ? row['files'] as int : 0),
         ),
   ];
 
@@ -133,8 +147,8 @@ class LocalStore {
     try {
       _db.execute(
         'INSERT INTO history (direction, peer, outcome, failure, files, bytes, '
-        'finished_ms, duration_ms, saved_in, started_ms, items) '
-        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'finished_ms, duration_ms, saved_in, started_ms, items, kept) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           record.direction.name,
           record.peerName,
@@ -147,12 +161,13 @@ class LocalStore {
           record.savedIn,
           record.startedAt?.millisecondsSinceEpoch,
           record.items.length,
+          record.keptFiles,
         ],
       );
       final id = _db.lastInsertRowId;
       final insert = _db.prepare(
         'INSERT INTO history_items (history_id, position, name, kind, bytes, '
-        'children, done_ms) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'children, done_ms, kept, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       );
       for (final (i, item) in record.items.take(_keptItems).indexed) {
         insert.execute([
@@ -163,6 +178,8 @@ class LocalStore {
           item.bytes,
           item.childCount,
           item.doneAt?.millisecondsSinceEpoch,
+          item.keptFiles,
+          item.place,
         ]);
       }
       insert.close();
@@ -191,6 +208,8 @@ class LocalStore {
           bytes: row['bytes'] as int,
           childCount: row['children'] as int?,
           doneAt: _date(row['done_ms']),
+          keptFiles: row['kept'] as int?,
+          place: row['place'] as String?,
         ),
     ];
     final total = _db.select('SELECT items FROM history WHERE id = ?', [

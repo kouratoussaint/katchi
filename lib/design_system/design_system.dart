@@ -14,6 +14,7 @@ export 'widgets/katchi_icon.dart';
 export 'widgets/katchi_page.dart';
 export 'widgets/katchi_sheet.dart';
 export 'widgets/moment.dart';
+export 'widgets/notice.dart';
 export 'widgets/progress.dart';
 export 'widgets/radar.dart';
 export 'widgets/section.dart';

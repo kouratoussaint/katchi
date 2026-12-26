@@ -76,6 +76,22 @@ abstract class TransferTask {
   void pause();
   void resume();
 
+  /// Entrées rangées chez le destinataire, à compter de la première.
+  int get kept;
+
+  /// Entrées déjà rangées avant ce transfert, lors d'un envoi arrêté.
+  int get alreadyKept;
+
+  /// Désigne ce transfert, une fois accepté. Un nouvel essai le rappelle.
+  String? get token;
+
+  /// Dit à l'autre appareil, avec la fin, ce qui a été rangé.
+  @protected
+  Map<String, Object?> get endDetails => const {};
+
+  @protected
+  void readEnd(Map<String, Object?> message) {}
+
   /// Arrêt demandé par l'utilisateur de cet appareil.
   void cancel() => stop(const TransferStopped(TransferOutcome.cancelled));
 
@@ -177,9 +193,10 @@ abstract class TransferTask {
           TransferStopped(outcome: TransferOutcome.failed, :final failure?) => {
             't': 'error',
             'code': failure.name,
+            ...endDetails,
           },
           TransferStopped(outcome: TransferOutcome.refused) => {'t': 'refuse'},
-          _ => {'t': 'cancel'},
+          _ => {'t': 'cancel', ...endDetails},
         });
       }
       throw reason;
@@ -204,6 +221,7 @@ abstract class TransferTask {
       _ => null,
     };
     if (stopped != null) {
+      readEnd(message);
       _endedByPeer = true;
       throw stopped;
     }

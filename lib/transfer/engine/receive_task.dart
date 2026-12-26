@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
+import '../../core/models/file_item.dart';
 import '../../core/models/transfer.dart';
 import '../../network/transport/message_channel.dart';
 import '../../security/handshake.dart';
@@ -17,17 +19,60 @@ Future<Map<String, Object?>> greetSender(MessageChannel channel) {
   return channel.receive();
 }
 
+/// Ce qu'un transfert arrêté a déjà rangé, pour n'en redemander que le reste.
+class KeptPart {
+  const KeptPart({
+    required this.token,
+    required this.entries,
+    required this.places,
+  });
+
+  final String token;
+
+  /// Entrées complètes, dans l'ordre de la liste d'origine.
+  final List<ManifestEntry> entries;
+  final Map<String, String> places;
+}
+
 /// Reçoit des fichiers d'un appareil déjà authentifié et associé.
 class ReceiveTask extends TransferTask {
-  ReceiveTask({required this.storage});
+  ReceiveTask({required this.storage, this.previous});
 
   final ReceivedFiles storage;
+
+  /// Dernier transfert arrêté avant la fin, venu du même appareil.
+  final KeptPart? previous;
 
   late final List<ManifestEntry> entries;
   late final int totalBytes;
   final _decision = Completer<bool>();
 
-  String? _token;
+  @override
+  String? token;
+
+  @override
+  int kept = 0;
+
+  @override
+  int alreadyKept = 0;
+
+  /// Emplacement de chaque élément principal rangé.
+  Map<String, String> places = const {};
+
+  /// Applications en morceaux : dernière et première entrée de chacune. Un
+  /// morceau ne sert à rien seul.
+  final _groups = <String, ({int first, int last})>{};
+
+  /// Ce qu'un nouvel essai pourra continuer.
+  KeptPart? get part => switch (token) {
+    null => previous,
+    final token => KeptPart(
+      token: token,
+      entries: entries.sublist(0, kept),
+      places: places,
+    ),
+  };
+
   bool _interrupted = false;
   bool _saved = false;
 
@@ -63,8 +108,9 @@ class ReceiveTask extends TransferTask {
 
   /// Vrai si [token] ouvre cette session. L'identité de l'appareil doit déjà
   /// avoir été contrôlée.
-  bool opens(Object? token) {
-    final own = _token;
+  bool opens(Object? token) => _same(token, this.token);
+
+  static bool _same(Object? token, String? own) {
     return own != null &&
         token is String &&
         constantTimeEquals(utf8.encode(token), utf8.encode(own));
@@ -104,6 +150,7 @@ class ReceiveTask extends TransferTask {
     bool resumable = true,
   }) => runWith(channel, () async {
     await _readOffer(channel, offer);
+    await guard(_findKept(offer['again']));
     onRequest();
 
     // Le prochain message est « start », ou un abandon de l'expéditeur.
@@ -123,12 +170,17 @@ class ReceiveTask extends TransferTask {
     if (first == false) throw const TransferStopped(TransferOutcome.refused);
     onAccepted?.call();
 
-    final batch = await storage.begin(totalBytes);
+    final batch = await storage.begin(totalBytes - _done, places: places);
+    places = batch.places;
     final hash = await HashWorker.start();
     Timer? timer;
     try {
-      _token = base64.encode(secureRandomBytes(32));
-      channel.send({'t': 'accept', 'token': _token});
+      token = base64.encode(secureRandomBytes(32));
+      channel.send({
+        't': 'accept',
+        'token': token,
+        if (alreadyKept > 0) 'from': alreadyKept,
+      });
       _report();
       timer = Timer.periodic(_progressEvery, (_) => _report());
       Future<Map<String, Object?>>? start = next;
@@ -151,24 +203,71 @@ class ReceiveTask extends TransferTask {
           start = null;
         }
       }
-      await batch.commit();
       _saved = true;
       (_incoming ?? connection)?.send({'t': 'received'});
     } on Object {
       try {
         await _output?.close();
       } on Object {
-        // Le lot entier est effacé juste après.
+        // Ce fichier est effacé juste après.
       }
-      await batch.discard();
       rethrow;
     } finally {
+      await batch.close();
       timer?.cancel();
       hash.stop();
       final incoming = _incoming;
       if (incoming != null) unawaited(incoming.close());
     }
   });
+
+  /// Retrouve ce qui est déjà rangé, si l'expéditeur reprend un envoi arrêté
+  /// et que rien n'a changé depuis.
+  Future<void> _findKept(Object? again) async {
+    final previous = this.previous;
+    if (previous != null && _same(again, previous.token)) {
+      final known = previous.entries;
+      final present = <String, bool>{};
+      while (_index < known.length && _index < entries.length) {
+        final ManifestEntry(:path, :size) = entries[_index];
+        if (known[_index].path != path || known[_index].size != size) break;
+        final root = rootOf(path);
+        final place = previous.places[root];
+        final still = present[root] ??=
+            place != null && await storage.exists(place);
+        if (!still) break;
+        if (size > 0) _done += size;
+        _index++;
+      }
+      if (_index > 0) places = {...previous.places};
+    }
+    for (final item in summarizeManifest(entries)) {
+      if (item.kind != FileKind.app) continue;
+      final first = entries.indexWhere((e) => rootOf(e.path) == item.id);
+      // D'un seul fichier, elle arrive comme les autres.
+      if (entries[first].path == item.id) continue;
+      final last = entries.lastIndexWhere((e) => rootOf(e.path) == item.id);
+      if (last >= _index) _groups[item.id] = (first: first, last: last);
+    }
+    kept = alreadyKept = _index;
+  }
+
+  /// Une entrée de plus est complète.
+  Future<void> _advance(ReceivedBatch batch) async {
+    final root = rootOf(entries[_index].path);
+    if (_groups[root]?.last == _index) {
+      await batch.keepGroup(root);
+      _groups.remove(root);
+    }
+    _index++;
+    _written = 0;
+    kept = _groups.values
+        .where((group) => group.first < _index)
+        .fold(_index, (least, group) => min(least, group.first));
+  }
+
+  @override
+  Map<String, Object?> get endDetails => {'kept': kept};
 
   /// Garde tout ce qui est déjà enregistré en attendant l'expéditeur.
   Future<void> _awaitReturn() async {
@@ -248,7 +347,10 @@ class ReceiveTask extends TransferTask {
         if (file['i'] != _index || file['from'] != _written) {
           throw const ChannelException('position');
         }
-        final output = _output ??= await batch.createFile(entry.path);
+        final output = _output ??= await batch.createFile(
+          entry.path,
+          grouped: _groups.containsKey(rootOf(entry.path)),
+        );
         while (_written < entry.size) {
           final frame = await _next();
           if (frame is! DataFrame ||
@@ -266,11 +368,10 @@ class ReceiveTask extends TransferTask {
         if (!constantTimeEquals(expected, await guard(hash.finish()))) {
           throw const TransferStopped.failed(TransferFailure.integrity);
         }
-        await output.close();
+        await output.keep();
         _output = null;
       }
-      _index++;
-      _written = 0;
+      await _advance(batch);
     }
     await _nextMessage('done');
   }
@@ -318,7 +419,7 @@ class ReceiveTask extends TransferTask {
     }
     _silence = 0;
     _reported = _done;
-    channel.send({'t': 'progress', 'bytes': _done});
+    channel.send({'t': 'progress', 'bytes': _done, 'kept': kept});
     _publish();
   }
 
@@ -350,9 +451,9 @@ class ReceiveTask extends TransferTask {
     ),
     FileSystemException(:final osError?) when isDiskFull(osError.errorCode) =>
       const TransferStopped.failed(TransferFailure.notEnoughSpace),
-    FileSystemException() || StorageDenied() => const TransferStopped.failed(
-      TransferFailure.accessDenied,
-    ),
+    FileSystemException() ||
+    StorageDenied() ||
+    MissingFile() => const TransferStopped.failed(TransferFailure.accessDenied),
     _ => super.translate(error),
   };
 }

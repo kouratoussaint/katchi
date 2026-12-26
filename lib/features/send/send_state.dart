@@ -175,11 +175,13 @@ class SelectionController extends Notifier<SendSelection> {
     },
   );
 
-  Future<void> addPaths(List<String> paths) =>
+  /// Fichiers déposés, partagés par une autre application ou déjà reçus.
+  Future<bool> addPaths(List<String> paths) =>
       _add(() => _files.fromPaths(paths));
 
-  Future<void> _add(Future<List<OutgoingItem>> Function() pick) async {
-    if (state.adding) return;
+  /// Vrai si tout a été ajouté. Sinon, le problème est dans l'état.
+  Future<bool> _add(Future<List<OutgoingItem>> Function() pick) async {
+    if (state.adding) return false;
     _publish(adding: true);
     try {
       final picked = await pick();
@@ -201,6 +203,7 @@ class SelectionController extends Notifier<SendSelection> {
         }
       }
       _publish(checked: checked);
+      return true;
     } on TooManyFiles {
       _publish(
         problem:
@@ -210,6 +213,7 @@ class SelectionController extends Notifier<SendSelection> {
     } on Object {
       _publish(problem: 'Je n’arrive pas à lire cet élément. Essayez encore.');
     }
+    return false;
   }
 
   void toggle(FileItem item) {
