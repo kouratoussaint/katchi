@@ -580,20 +580,24 @@ void main() {
     expect(outcome, isNotNull);
     if (outcome == 'prêt') {
       expect(find.textContaining('J’ai créé un Wi-Fi'), findsOneWidget);
+      final created = {...await const SystemLocalNetwork().addresses()}
+          .difference({...before});
+      expect(created, isNotEmpty);
       await tester.tap(find.text('Arrêter'));
-      // Le système met quelques secondes à retirer l'adresse.
+      // Le Wi-Fi habituel peut revenir avec une autre adresse : seule compte
+      // la disparition de celle du Wi-Fi créé. Le système met quelques secondes à retirer l'adresse.
       final watch = Stopwatch()..start();
       var left = <String>{};
       do {
         await tester.pump(const Duration(seconds: 1));
         left = {...await const SystemLocalNetwork().addresses()};
-      } while (left.difference({...before}).isNotEmpty &&
+      } while (left.intersection(created).isNotEmpty &&
           watch.elapsed < const Duration(seconds: 40));
       debugPrint(
-        'après l’arrêt : $left, avant : $before, '
+        'après l’arrêt : $left, créé : $created, '
         '${watch.elapsed.inSeconds} s',
       );
-      expect(left.difference({...before}), isEmpty);
+      expect(left.intersection(created), isEmpty);
     }
   }, timeout: const Timeout(Duration(minutes: 3)));
 }
