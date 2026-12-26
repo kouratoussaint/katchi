@@ -233,7 +233,7 @@ void main() {
     expect(blocks.expand((b) => b).toList(), await file.readAsBytes());
     await expectLater(
       readAndroidDocument('content://absent/1').toList(),
-      throwsA(isA<StorageDenied>()),
+      throwsA(isA<MissingFile>()),
     );
   }, skip: defaultTargetPlatform != TargetPlatform.android);
 

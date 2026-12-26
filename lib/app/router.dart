@@ -41,6 +41,8 @@ final initialLocationProvider = Provider<String>(
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: ref.watch(initialLocationProvider),
+    // Une adresse inconnue ramène à l'accueil.
+    onException: (_, _, router) => router.go(AppDestination.home.path),
     routes: [
       StatefulShellRoute(
         builder: (context, state, shell) => AppShell(shell: shell),

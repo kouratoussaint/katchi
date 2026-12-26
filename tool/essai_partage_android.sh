@@ -68,8 +68,17 @@ visible 'Partage1.png' && visible 'Partage2.png' || echec 'KATCHI ouverte : fich
 [ "$(fenetres)" = 1 ] || echec "plusieurs fenêtres ($(fenetres))"
 echo 'ok : partagé vers KATCHI ouverte, une seule fenêtre'
 
-adb shell am start -W -n "$paquet/.MainActivity" -a "$paquet.PARTAGE" \
-  -d "content://$paquet.recus/recus/secret" > /dev/null 2>&1
-sleep 3
+# Une application malveillante essaie de faire envoyer un fichier privé de
+# KATCHI, puis d'ouvrir une page à sa place.
+prive="content://$paquet.recus/recus/secret.png"
+adb shell am start -W -n "$paquet/.ShareActivity" -a android.intent.action.SEND \
+  -t image/png --eu android.intent.extra.STREAM "$prive" > /dev/null 2>&1
+sleep 4
 visible 'secret' && echec 'fichier privé accepté'
+visible 'Partage1.png' || echec 'la sacoche a changé'
 echo 'ok : les fichiers privés de KATCHI sont refusés'
+adb shell am start -W -n "$paquet/.MainActivity" -d "$prive" > /dev/null 2>&1
+sleep 4
+visible 'secret' && echec 'page ouverte par une autre application'
+visible 'Partage1.png' || echec 'page inattendue'
+echo 'ok : aucune autre application ne choisit la page'

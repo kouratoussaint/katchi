@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:katchi/core/incoming_share.dart';
 import 'package:katchi/core/models/file_item.dart';
 import 'package:katchi/core/services.dart';
@@ -95,6 +96,15 @@ void main() {
     await settle(tester);
     expect(find.text('un.jpg'), findsOneWidget);
     expect(find.text('deux.jpg'), findsOneWidget);
+  });
+
+  testWidgets('une adresse inconnue ramène à l’accueil', (tester) async {
+    await open(tester, _Share(const []));
+    final context = tester.element(find.text('Appareils à proximité'));
+    GoRouter.of(context).go('content://ailleurs/secret');
+    await settle(tester);
+    expect(find.text('Appareils à proximité'), findsOneWidget);
+    expect(find.textContaining('secret'), findsNothing);
   });
 
   testWidgets('fichier illisible : KATCHI l’explique', (tester) async {
