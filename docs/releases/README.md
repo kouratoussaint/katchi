@@ -1,5 +1,13 @@
 # Livraisons et état des plateformes
 
+## 0.11.0 : le Wi-Fi du téléphone, visible sur l'ordinateur, en validation
+
+- Android 10 et plus : le Wi-Fi créé par KATCHI s'appelle `DIRECT-KA-KATCHI-4821-Prénom`, avec un mot de passe court déduit de son numéro (`katchi4821`). Ce numéro reste le même pour un téléphone. Si le Wi-Fi est éteint, Android propose de l'allumer.
+- Mac et Windows : KATCHI voit ce Wi-Fi dans Accueil, Envoyer, Recevoir et Appareils, et le rejoint d'un clic. Le système demande l'accord « position » la première fois (Mac, Windows 11 24H2). Refusé, KATCHI donne le nom et le mot de passe à choisir à la main.
+- Nom et mot de passe affichés sur Recevoir. « Créer un Wi-Fi » est un bouton de Recevoir et d'Envoyer ; l'aide passe derrière « ? ».
+- Du téléphone vers l'ordinateur aussi : créer le Wi-Fi depuis Envoyer, puis « Se connecter » sur l'ordinateur.
+- À confirmer sur de vrais appareils : la connexion du Mac et du PC. Les machines d'essai n'ont pas de carte Wi-Fi.
+
 ## 0.10.1 : corrections de la revue d'interface, en validation
 
 - Recevoir : nom lisible en écran sombre, marge autour des noms longs, « Arrêter » plus discret, et Tchi au lieu de cercles vides quand le code n'est pas encore là.

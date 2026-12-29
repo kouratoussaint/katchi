@@ -89,6 +89,7 @@ class DiscoveryController extends Notifier<DiscoveryState> {
   final _known = <String, ServiceRecord>{};
 
   bool _waitingForPermission = false;
+  bool _exploring = false;
 
   /// Change à chaque démarrage ou arrêt : une réponse tardive est ignorée.
   int _generation = 0;
@@ -184,6 +185,7 @@ class DiscoveryController extends Notifier<DiscoveryState> {
       _patience = null;
       _publish();
     });
+    unawaited(_exploreGroup());
     _recheck = Timer.periodic(_recheckEvery, (_) => _recheckAll());
   }
 
@@ -274,6 +276,37 @@ class DiscoveryController extends Notifier<DiscoveryState> {
     }
     for (final record in [..._services.values]) {
       unawaited(_probe(record));
+    }
+    unawaited(_exploreGroup());
+  }
+
+  /// Sur un Wi-Fi KATCHI, essaie directement les adresses possibles : le
+  /// téléphone qui l'a créé, ou ceux qui l'ont rejoint.
+  Future<void> _exploreGroup() async {
+    if (_exploring) return;
+    final group = ref.read(groupNetworkProvider);
+    if (_reachable.values.any((r) => group.contains(r.address))) return;
+    _exploring = true;
+    final generation = _generation;
+    try {
+      final own = (await _addresses()).where(group.contains).firstOrNull;
+      if (own == null) return;
+      final hosts = own == group.gateway
+          ? await group.neighbours()
+          : [group.gateway];
+      if (generation != _generation || !isRunning) return;
+      for (final host in hosts) {
+        final record = ServiceRecord(
+          name: 'wifi $host',
+          port: group.port,
+          platform: DevicePlatform.android,
+          addresses: [host],
+        );
+        _services[record.name] = record;
+        unawaited(_probe(record));
+      }
+    } finally {
+      _exploring = false;
     }
   }
 

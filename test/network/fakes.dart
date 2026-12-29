@@ -143,6 +143,9 @@ class FakeWifi implements LocalWifi {
     this.failure,
     this.onHost,
     this.onJoin,
+    this.view = WifiSight.unsupported,
+    this.around = const [],
+    this.keepsName = false,
   });
 
   static const access = WifiAccess(
@@ -155,6 +158,11 @@ class FakeWifi implements LocalWifi {
   WifiFailure? failure;
   final void Function()? onHost;
   final void Function()? onJoin;
+  WifiSight view;
+  List<String> around;
+
+  /// Vrai si le système accepte le nom demandé par KATCHI.
+  final bool keepsName;
   final stopped = StreamController<void>.broadcast();
   final joined = <WifiAccess>[];
   bool hosting = false;
@@ -166,11 +174,17 @@ class FakeWifi implements LocalWifi {
   @override
   Stream<void> get hostingStopped => stopped.stream;
   @override
-  Future<WifiAccess> host() async {
+  Future<WifiSight> sight() async => view;
+  @override
+  Future<WifiSight> askSight() async => view = WifiSight.ready;
+  @override
+  Future<List<String>> scan() async => around;
+  @override
+  Future<WifiAccess> host(WifiAccess wanted) async {
     if (failure case final failure?) throw WifiException(failure);
     hosting = true;
     onHost?.call();
-    return access;
+    return keepsName ? wanted : access;
   }
 
   @override

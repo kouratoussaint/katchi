@@ -167,7 +167,8 @@ class HelpPage extends ConsumerWidget {
       HotspotOn(:final access) => [
         WifiCard(name: access.ssid, password: access.passphrase),
         Text(
-          'Sur iPhone ou ordinateur, choisissez ce Wi-Fi à la main.',
+          'Un ordinateur le trouve tout seul dans KATCHI. Sur iPhone, '
+          'choisissez-le dans Réglages, Wi-Fi.',
           textAlign: TextAlign.center,
           style: textTheme.bodySmall,
         ),
@@ -205,12 +206,11 @@ class HelpPage extends ConsumerWidget {
   static List<String> _steps(DevicePlatform platform) => [
     'Votre proche a un téléphone Android\u00A0? Il touche Recevoir. Sans aucun '
         'Wi-Fi, son téléphone en crée un tout seul. S’il est déjà sur un '
-        'autre Wi-Fi, il touche «\u00A0Besoin d’aide\u00A0?\u00A0», puis «\u00A0Créer '
-        'le Wi-Fi KATCHI\u00A0».',
+        'autre Wi-Fi, il touche «\u00A0Créer un Wi-Fi\u00A0».',
     platform.isMobile
         ? 'Scannez ensuite le code affiché sur son écran.'
-        : 'Choisissez ensuite ce Wi-Fi sur cet ordinateur, avec le mot de '
-              'passe affiché dans «\u00A0Besoin d’aide\u00A0?\u00A0».',
+        : 'Son Wi-Fi apparaît ici, dans KATCHI. Touchez «\u00A0Se '
+              'connecter\u00A0».',
     switch (platform) {
       DevicePlatform.android =>
         'Sinon, allumez le partage de connexion dans les réglages de ce '

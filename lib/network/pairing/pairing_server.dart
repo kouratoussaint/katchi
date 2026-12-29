@@ -28,20 +28,23 @@ class PairingServer {
     InternetAddress? address,
     DateTime Function() now = DateTime.now,
     TransferHandler? onTransfer,
-    int preferredPort = 0,
+    List<int> preferredPorts = const [],
   }) async {
     Future<SecureServerSocket> bind(int port) => SecureServerSocket.bind(
       address ?? InternetAddress.anyIPv4,
       port,
       local.identity.serverContext(),
     );
-    SecureServerSocket socket;
-    try {
-      socket = await bind(preferredPort);
-    } on SocketException {
-      // Déjà pris, par exemple par une autre application.
-      socket = await bind(0);
+    SecureServerSocket? found;
+    for (final port in preferredPorts) {
+      try {
+        found = await bind(port);
+        break;
+      } on SocketException {
+        // Déjà pris, par exemple par une autre application.
+      }
     }
+    final socket = found ?? await bind(0);
     final server = PairingServer._(socket, local, now, onTransfer);
     server.renewInvitation();
     // Un échec TLS concerne une seule connexion : le service continue.

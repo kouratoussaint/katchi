@@ -150,6 +150,11 @@ jobs:
       - run: flutter test integration_test/reseau_test.dart -d ${{ matrix.appareil }} --reporter expanded
       - if: always() && matrix.cible == 'macOS'
         run: cat accepter.log
+      # Pour information : le bac à sable laisse-t-il atteindre le service Wi-Fi ?
+      - name: Wi-Fi et bac à sable
+        if: matrix.cible == 'macOS'
+        continue-on-error: true
+        run: grep -rn -B6 -A2 -i "airport\|corewlan\|corewifi" /System/Library/Sandbox/Profiles/application.sb /System/Library/Sandbox/Profiles/system.sb | head -80
       # Pour information : débit du moteur compilé, les deux côtés sur la machine.
       - name: Mesurer le débit
         if: ${{ !cancelled() }}

@@ -2,7 +2,9 @@ package com.fasosoft.katchi
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.ConnectivityManager
@@ -14,14 +16,16 @@ import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import androidx.annotation.RequiresApi
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * Point d'accès local, sans Internet, et connexion à celui d'un autre appareil.
- * Android choisit lui-même le nom et le mot de passe, nouveaux à chaque fois.
+ * Wi-Fi sans Internet créé pour KATCHI, et connexion à celui d'un autre
+ * appareil. Voir [WifiGroup] ; à défaut, un point d'accès local, dont Android
+ * choisit lui-même le nom et le mot de passe.
  */
 class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHandler {
     private val context: Context = activity.applicationContext
@@ -31,6 +35,8 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
     private lateinit var channel: MethodChannel
 
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
+    private var group: WifiGroup? = null
+    private var afterWifi: (() -> Unit)? = null
     private var joined: ConnectivityManager.NetworkCallback? = null
     private var afterPermission: ((Boolean) -> Unit)? = null
 
@@ -48,13 +54,15 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
             "canJoin" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             "host" ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    host(result)
+                    host(call.argument("ssid")!!, call.argument("passphrase")!!, result)
                 } else {
                     result.error("unsupported", null, null)
                 }
             "stopHosting" -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) reservation?.close()
                 reservation = null
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) group?.close()
+                group = null
                 result.success(null)
             }
             "join" ->
@@ -72,7 +80,7 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    private fun host(result: MethodChannel.Result) {
+    private fun host(ssid: String, passphrase: String, result: MethodChannel.Result) {
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.NEARBY_WIFI_DEVICES
         } else {
@@ -84,9 +92,53 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
                 !granted -> result.error("permission", null, null)
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && !locationIsOn() ->
                     result.error("location", null, null)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                    startGroup(ssid, passphrase, result)
                 else -> startHotspot(result)
             }
         }
+    }
+
+    /** Le Wi-Fi doit être allumé, même sans être connecté à rien. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun startGroup(ssid: String, passphrase: String, result: MethodChannel.Result) {
+        val create = {
+            val wanted = WifiGroup(context) { channel.invokeMethod("hostingStopped", null) }
+            wanted.open(ssid, passphrase) { access ->
+                if (access == null) {
+                    startHotspot(result)
+                } else {
+                    group = wanted
+                    result.success(access)
+                }
+            }
+        }
+        if (wifi.isWifiEnabled) return create()
+        afterWifi?.invoke()
+        afterWifi = {
+            val main = Handler(Looper.getMainLooper())
+            // La carte met un instant à s'allumer après le choix.
+            fun check(left: Int) {
+                when {
+                    wifi.isWifiEnabled -> create()
+                    left > 0 -> main.postDelayed({ check(left - 1) }, 500)
+                    else -> startHotspot(result)
+                }
+            }
+            check(6)
+        }
+        try {
+            activity.startActivityForResult(Intent(Settings.Panel.ACTION_WIFI), WIFI_REQUEST)
+        } catch (_: ActivityNotFoundException) {
+            onActivityResult(WIFI_REQUEST)
+        }
+    }
+
+    fun onActivityResult(requestCode: Int) {
+        if (requestCode != WIFI_REQUEST) return
+        val next = afterWifi
+        afterWifi = null
+        next?.invoke()
     }
 
     private fun locationIsOn(): Boolean {
@@ -249,12 +301,15 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
     fun close() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) reservation?.close()
         reservation = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) group?.close()
+        group = null
         leave()
     }
 
     private companion object {
         const val PATIENCE = 25_000L
         const val PERMISSION_REQUEST = 4102
+        const val WIFI_REQUEST = 4103
         const val JOIN_TIMEOUT = 60_000
     }
 }

@@ -19,6 +19,7 @@ import 'package:katchi/features/devices/local_device.dart';
 import 'package:katchi/network/discovery/bluetooth_discovery.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
 import 'package:katchi/network/local_network.dart';
+import 'package:katchi/network/katchi_wifi.dart';
 import 'package:katchi/network/local_wifi.dart';
 import 'package:katchi/network/pairing/pairing_client.dart';
 import 'package:katchi/network/pairing/pairing_models.dart';
@@ -383,18 +384,24 @@ void main() {
   });
 
   test('point d’accès : créé, ou refus expliqué', () async {
-    final wifi = SystemLocalWifi();
+    final wifi = ProviderContainer().read(localWifiProvider);
     final android = defaultTargetPlatform == TargetPlatform.android;
+    final wanted = KatchiWifi.of(
+      fingerprint: List.filled(32, 9),
+      name: 'Galaxy de Essai',
+    ).access;
     expect(await wifi.canHost(), android);
     if (!android) {
-      await expectLater(wifi.host(), throwsA(isA<WifiException>()));
+      await expectLater(wifi.host(wanted), throwsA(isA<WifiException>()));
       return;
     }
     // Un émulateur n'a pas toujours de puce capable de créer un réseau.
     try {
-      final access = await wifi.host().timeout(const Duration(seconds: 40));
+      final access = await wifi
+          .host(wanted)
+          .timeout(const Duration(seconds: 60));
       debugPrint(
-        'point d’accès créé : ${access.ssid}, valide : ${access.isValid}, '
+        'point d’accès créé : ${access.ssid}, ${access.passphrase}, '
         'adresses : ${await const SystemLocalNetwork().addresses()}',
       );
       expect(access.isValid, isTrue);
@@ -405,6 +412,32 @@ void main() {
       );
       expect(error.failure, isNot(WifiFailure.permission));
     }
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  // Les machines de GitHub n'ont pas de carte Wi-Fi : la réponse doit rester
+  // claire. Avec une carte, on lit les vrais réseaux.
+  test('Wi-Fi proches : vus, ou refus expliqué', () async {
+    final wifi = ProviderContainer().read(localWifiProvider);
+    final sight = await wifi.sight();
+    debugPrint('Wi-Fi proches : ${sight.name}, ${await wifi.canJoin()}');
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      expect(sight, WifiSight.unsupported);
+      return;
+    }
+    try {
+      debugPrint('Wi-Fi lus : ${(await wifi.scan()).length}');
+    } on WifiException catch (error) {
+      debugPrint('Wi-Fi non lus : ${error.failure.name}');
+    }
+    await expectLater(
+      wifi.join(
+        const WifiAccess(
+          ssid: 'DIRECT-KA-KATCHI-0000',
+          passphrase: 'katchi0000',
+        ),
+      ),
+      sight == WifiSight.unsupported ? throwsA(isA<WifiException>()) : anything,
+    );
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('Bluetooth : réponse claire, avec ou sans matériel', () async {
@@ -667,7 +700,7 @@ void main() {
     }
     expect(outcome, isNotNull);
     if (outcome == 'prêt') {
-      expect(find.textContaining('Wi-Fi créé'), findsOneWidget);
+      expect(find.textContaining('Un téléphone scanne'), findsOneWidget);
       final created = {...await const SystemLocalNetwork().addresses()}
           .difference({...before});
       expect(created, isNotEmpty);

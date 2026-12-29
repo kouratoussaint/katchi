@@ -25,6 +25,8 @@ Hors de portée : un appareil déjà piraté, ou une personne qui tient en main 
 - Bluetooth, si la personne l'active : mêmes informations que l'annonce mDNS, avec la même méfiance.
 - Si le réseau filtre mDNS : QR Code, ou code de secours. Ce code contient l'adresse et le port, sans secret : le code à six chiffres est ensuite tapé comme d'habitude.
 
+- Wi-Fi créé par KATCHI : son nom contient un numéro tiré de l'empreinte et le début du nom de l'appareil, et son mot de passe se déduit du numéro. Tout le monde peut donc le rejoindre, comme le Wi-Fi d'un café. Il ne donne pas accès à Internet, n'existe que pendant l'usage, et ne protège rien à lui seul : les garanties ci-dessus viennent de la connexion chiffrée et de l'accord du destinataire. Le numéro, stable, permettrait de reconnaître un téléphone d'un lieu à l'autre pendant que ce Wi-Fi est allumé.
+
 ## 3. Connexion chiffrée
 
 - TCP avec TLS 1.3 obligatoire ; les versions antérieures sont refusées.

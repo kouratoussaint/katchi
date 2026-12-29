@@ -8,6 +8,10 @@
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Le Bluetooth aide à trouver les appareils proches. Aucun fichier ne passe par lui.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>macOS demande cet accord pour montrer les Wi-Fi proches. KATCHI y cherche celui de votre proche, et ne lit jamais votre position.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>macOS demande cet accord pour montrer les Wi-Fi proches. KATCHI y cherche celui de votre proche, et ne lit jamais votre position.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>KATCHI cherche les appareils proches sur votre réseau local. Rien ne passe par Internet.</string>
 	<key>CFBundleDevelopmentRegion</key>

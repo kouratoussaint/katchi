@@ -36,7 +36,7 @@ void main() {
       expect(device.top + 64, lessThan(bar(tester)));
     });
 
-    for (final id in ['reception-prete', 'reception-point']) {
+    for (final id in ['reception-prete', 'reception-point', 'reception-wifi']) {
       testWidgets('$id, $name : Arrêter est toujours sous la main', (
         tester,
       ) async {

@@ -8,14 +8,18 @@
 | QR Code : afficher / scanner | Oui / Oui | Oui / Oui | Oui / Non | Oui / Non |
 | Code de secours | Oui | Oui | Oui | Oui |
 | Bluetooth, facultatif | Oui | Oui | Oui | Oui |
-| Créer un point d'accès dans KATCHI | Android 8 et plus | Non | Non | Non |
-| Rejoindre un point d'accès par QR Code | Android 10 et plus | Non | Non | Non |
+| Créer un Wi-Fi dans KATCHI | Android 8 et plus, au nom KATCHI dès Android 10 | Non | Non | Non |
+| Rejoindre ce Wi-Fi par QR Code | Android 10 et plus | Non | Non | Non |
+| Voir ce Wi-Fi et le rejoindre d'un clic | Non | Non | Oui, avec l'accord « position » dès 11 24H2 | Oui, avec l'accord « position » |
 
-« Non » vient du système, pas d'un oubli : iOS réserve ces fonctions à des applications signées avec un droit particulier, Windows et macOS n'en donnent pas l'usage simple à une application. L'écran « Sans Wi-Fi commun » donne alors la marche à suivre dans les réglages.
+« Non » vient du système, pas d'un oubli : iOS réserve ces fonctions à des applications signées avec un droit particulier, un ordinateur ne laisse pas une application ordinaire créer un Wi-Fi. L'écran « Besoin d'aide ? » donne alors la marche à suivre dans les réglages.
 
 ## Point d'accès
 
-- `WifiManager.startLocalOnlyHotspot` : réseau sans Internet, dont Android choisit le nom et le mot de passe à chaque création. Il disparaît avec KATCHI.
+- Android 10 et plus : groupe Wi-Fi Direct (`WifiP2pManager.createGroup`, `WifiGroup.kt`), seul moyen public de choisir le nom et le mot de passe. Pour les autres appareils, c'est un Wi-Fi ordinaire. Il demande que le Wi-Fi soit allumé, et n'interrompt pas la connexion en cours.
+- Le nom commence par `DIRECT-KA-KATCHI-`, puis un numéro et le début du nom de l'appareil (`katchi_wifi.dart`). Android donne toujours l'adresse 192.168.49.1 au téléphone : les KATCHI de ce réseau s'essaient directement sur le port 47827, sans dépendre de mDNS, que certains téléphones ne font pas passer par ces réseaux.
+- Mac : `CoreWLAN` (`WifiChannel.swift`), dans le bac à sable. Windows : `wlanapi` par FFI (`windows_wifi.dart`). La recherche se répète toutes les douze secondes, jamais pendant un partage.
+- À défaut, ou avant Android 10 : `WifiManager.startLocalOnlyHotspot`, réseau sans Internet, dont Android choisit le nom et le mot de passe à chaque création. Il disparaît avec KATCHI.
 - Créé tout seul quand la personne touche Recevoir sans aucun réseau, ou à la main depuis « Besoin d'aide ? ». Pas lors d'un redémarrage automatique : sur certains téléphones, il couperait le Wi-Fi habituel, qui n'a peut-être disparu que quelques secondes.
 - « Arrêter » l'éteint. Un passage dans une autre application le garde, pour ceux qui l'ont rejoint.
 - Le QR Code de Recevoir contient alors ce nom et ce mot de passe. Qui voit l'écran peut rejoindre le réseau, comme il pouvait déjà s'associer. Les fichiers restent protégés par TLS et par l'accord.

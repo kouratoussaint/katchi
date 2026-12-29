@@ -140,12 +140,17 @@ class ReceiveController extends Notifier<ReceiveState> {
         return;
       }
       final local = await ref.read(localDeviceProvider.future);
+      final group = ref.read(groupNetworkProvider);
       if (generation != _generation) return;
       server = await PairingServer.start(
         local,
         now: ref.read(clockProvider),
         onTransfer: ref.read(transferControllerProvider.notifier).receive,
-        preferredPort: PairingServer.usualPort(local.identity.fingerprint),
+        preferredPorts: [
+          // Sur un Wi-Fi KATCHI, les autres savent où frapper.
+          if (addresses.any(group.contains)) group.port,
+          PairingServer.usualPort(local.identity.fingerprint),
+        ],
       );
       if (generation != _generation) return await server.close();
       _server = server;

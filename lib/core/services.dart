@@ -8,7 +8,9 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../network/discovery/service_discovery.dart';
 import '../network/discovery/bluetooth_discovery.dart';
 import '../network/local_network.dart';
+import '../network/katchi_wifi.dart';
 import '../network/local_wifi.dart';
+import '../network/windows_wifi.dart';
 import '../network/pairing/pairing_client.dart';
 import '../security/secret_store.dart';
 import '../storage/app_library.dart';
@@ -107,7 +109,15 @@ final transferBackgroundProvider = Provider<TransferBackground>(
   (ref) => const SystemTransferBackground(),
 );
 
-final localWifiProvider = Provider<LocalWifi>((ref) => SystemLocalWifi());
+final localWifiProvider = Provider<LocalWifi>(
+  (ref) => ref.watch(devicePlatformProvider) == DevicePlatform.windows
+      ? const WindowsWifi()
+      : SystemLocalWifi(),
+);
+
+final groupNetworkProvider = Provider<GroupNetwork>(
+  (ref) => const GroupNetwork(),
+);
 
 final bluetoothDiscoveryProvider = Provider<BluetoothDiscovery>(
   (ref) => const SystemBluetoothDiscovery(),

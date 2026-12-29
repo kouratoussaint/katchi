@@ -19,6 +19,8 @@ import 'package:katchi/features/receive/hotspot_state.dart';
 import 'package:katchi/features/receive/receive_state.dart';
 import 'package:katchi/features/settings/bluetooth_state.dart';
 import 'package:katchi/network/discovery/bluetooth_discovery.dart';
+import 'package:katchi/features/devices/nearby_wifi.dart';
+import 'package:katchi/network/katchi_wifi.dart';
 import 'package:katchi/network/local_wifi.dart';
 import 'package:katchi/features/send/send_state.dart';
 import 'package:katchi/features/transfers/transfers_state.dart';
@@ -501,6 +503,24 @@ const _longNames = DiscoveryResults(
   searching: false,
 );
 
+final _katchiWifi = KatchiWifi.parse('DIRECT-KA-KATCHI-4821-Awa')!;
+
+/// Ordinateur près d'un téléphone qui a créé son Wi-Fi.
+Scenario _nearbyWifi(
+  String id,
+  String title,
+  NearbyWifiState state, {
+  String path = '/',
+  List<Override> also = const [],
+}) => Scenario(id, title, path, [
+  nearbyWifiProvider.overrideWithValue(state),
+  nearbyWifiActionsProvider.overrideWithValue(
+    const NearbyWifiActions(look: _none, allow: _none, join: _ignore),
+  ),
+  if (also.isEmpty) discoveryProvider.overrideWithValue(_offline),
+  ...also,
+]);
+
 ReceiveReady _ready([
   Announcement announcement = Announcement.active,
   WifiAccess? wifi,
@@ -554,6 +574,10 @@ final scenarios = [
       'reception-prete',
       'reception-point',
       'reception-creation',
+      'reception-wifi',
+      'wifi-trouve',
+      'wifi-trouve-envoi',
+      'wifi-trouve-reception',
       'attente',
       'termine',
     }.contains(scenario.id))
@@ -723,6 +747,98 @@ final _light = [
     const ReceiveInactive(),
   ),
   _receiving('reception-prete', 'Recevoir, prêt', _ready()),
+  _nearbyWifi(
+    'wifi-trouve',
+    'Accueil, Wi-Fi d’un téléphone',
+    NearbyWifiState(sight: WifiSight.ready, networks: [_katchiWifi]),
+  ),
+  _nearbyWifi(
+    'wifi-trouve-envoi',
+    'Envoyer, Wi-Fi d’un téléphone',
+    NearbyWifiState(sight: WifiSight.ready, networks: [_katchiWifi]),
+    path: '/envoyer/sacoche/destinataire',
+    also: [
+      sendSelectionProvider.overrideWithValue(_selection),
+      discoveryProvider.overrideWithValue(_searching),
+    ],
+  ),
+  _nearbyWifi(
+    'wifi-trouve-reception',
+    'Recevoir, Wi-Fi d’un téléphone',
+    NearbyWifiState(sight: WifiSight.ready, networks: [_katchiWifi]),
+    path: '/recevoir',
+    also: [receiveStateProvider.overrideWithValue(const ReceiveNoNetwork())],
+  ),
+  _nearbyWifi(
+    'wifi-connexion',
+    'Accueil, connexion au Wi-Fi',
+    NearbyWifiState(sight: WifiSight.ready, joining: _katchiWifi),
+  ),
+  _nearbyWifi(
+    'wifi-accord',
+    'Accueil, accord pour voir les Wi-Fi',
+    const NearbyWifiState(sight: WifiSight.ask),
+  ),
+  _nearbyWifi(
+    'wifi-refuse',
+    'Recevoir, Wi-Fi cachés par le système',
+    const NearbyWifiState(sight: WifiSight.denied),
+    path: '/recevoir',
+    also: [receiveStateProvider.overrideWithValue(const ReceiveNoNetwork())],
+  ),
+  _nearbyWifi(
+    'wifi-echec',
+    'Envoyer, connexion au Wi-Fi manquée',
+    NearbyWifiState(
+      sight: WifiSight.ready,
+      failed: (_katchiWifi, WifiFailure.refused),
+    ),
+    path: '/envoyer/sacoche/destinataire',
+    also: [
+      sendSelectionProvider.overrideWithValue(_selection),
+      discoveryProvider.overrideWithValue(_offline),
+    ],
+  ),
+  for (final (id, title, hotspot) in [
+    ('envoi-wifi-creer', 'Envoyer, sans réseau', const HotspotOff()),
+    (
+      'envoi-wifi-cree',
+      'Envoyer, Wi-Fi créé d’ici',
+      HotspotOn(access: _katchiWifi.access, addresses: const ['192.168.49.1']),
+    ),
+  ])
+    Scenario(id, title, '/envoyer/sacoche/destinataire', [
+      sendSelectionProvider.overrideWithValue(_selection),
+      discoveryProvider.overrideWithValue(
+        hotspot is HotspotOff ? _offline : _searching,
+      ),
+      hotspotStateProvider.overrideWithValue(hotspot),
+      hotspotActionsProvider.overrideWithValue(
+        const HotspotActions(start: _none, stop: _none),
+      ),
+    ]),
+  Scenario('reception-wifi', 'Recevoir, Wi-Fi KATCHI créé', '/recevoir', [
+    receiveStateProvider.overrideWithValue(
+      _ready(Announcement.active, _katchiWifi.access),
+    ),
+    hotspotStateProvider.overrideWithValue(
+      HotspotOn(access: _katchiWifi.access, addresses: const ['192.168.49.1']),
+    ),
+    hotspotActionsProvider.overrideWithValue(
+      const HotspotActions(start: _none, stop: _none),
+    ),
+  ]),
+  Scenario(
+    'reception-prete-android',
+    'Recevoir, prêt sur Android',
+    '/recevoir',
+    [
+      receiveStateProvider.overrideWithValue(_ready()),
+      hotspotActionsProvider.overrideWithValue(
+        const HotspotActions(start: _none, stop: _none),
+      ),
+    ],
+  ),
   Scenario('accueil-noms-longs', 'Accueil, noms longs', '/', [
     discoveryProvider.overrideWithValue(_longNames),
   ], name: 'Samsung Galaxy A14 de Toussaint'),

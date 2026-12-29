@@ -13,6 +13,10 @@ import '../../design_system/design_system.dart';
 import '../devices/device_peer.dart';
 import '../devices/devices_state.dart';
 import '../devices/discovery_guide.dart';
+import '../devices/nearby_wifi.dart';
+import '../devices/nearby_wifi_card.dart';
+import '../receive/hotspot_button.dart';
+import '../receive/hotspot_state.dart';
 import '../pairing/pairing_state.dart';
 import '../transfers/transfers_state.dart';
 import 'file_thumb.dart';
@@ -59,7 +63,20 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
         ? discovery.devices
         : const <Device>[];
     final canScan = ref.watch(canScanQrProvider);
-    final guide = discoveryGuide(discovery, canScan: canScan);
+    final hotspot = ref.watch(hotspotStateProvider);
+    final canHost = ref.watch(hotspotActionsProvider) != null;
+    final guide = devices.isEmpty && canHost
+        ? hotspotGuide(hotspot, offline: discovery is DiscoveryNoNetwork) ??
+              discoveryGuide(discovery, canScan: canScan)
+        : devices.isEmpty && ref.watch(nearbyWifiProvider).found
+        ? (
+            pose: TchiPose.show,
+            text:
+                'Votre proche a créé un Wi-Fi. Rejoignez-le, et je le '
+                'trouverai.',
+            button: null,
+          )
+        : discoveryGuide(discovery, canScan: canScan);
     final ready = checked.isNotEmpty && !busy;
     // Sans réseau, le code de l'autre appareil contient souvent le sien.
     final scanFirst = canScan && discovery is DiscoveryNoNetwork;
@@ -93,6 +110,9 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
       title: 'À qui l’envoyer\u00A0?',
       flood: KatchiPalette.send,
       onBack: () => context.go(AppRoutes.bag),
+      action: canHost
+          ? HelpButton(onPressed: () => context.go(AppRoutes.sendHelp))
+          : null,
       body: WithFooter(
         footer: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -109,10 +129,12 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
               const SizedBox(height: 10),
             ],
             ButtonPair(
-              first: SoftButton(
-                label: 'Besoin d’aide\u00A0?',
-                onPressed: () => context.go(AppRoutes.sendHelp),
-              ),
+              first: canHost
+                  ? const HotspotButton()
+                  : SoftButton(
+                      label: 'Besoin d’aide\u00A0?',
+                      onPressed: () => context.go(AppRoutes.sendHelp),
+                    ),
               second: scanFirst
                   ? SoftButton(label: 'Réessayer', onPressed: search)
                   : canScan
@@ -151,6 +173,10 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
           const SizedBox(height: 8),
           BottomPanel(
             children: [
+              NearbyWifiCard(
+                padding: const EdgeInsets.only(bottom: 8),
+                quiet: devices.isNotEmpty,
+              ),
               TchiGuide(
                 pose: busy ? TchiPose.wait : guide.pose,
                 text: busy

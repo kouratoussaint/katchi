@@ -10,6 +10,10 @@ import '../../app/navigation.dart';
 import '../../app/router.dart';
 import '../../core/services.dart';
 import '../../design_system/design_system.dart';
+import '../../network/katchi_wifi.dart';
+import '../devices/nearby_wifi.dart';
+import '../devices/nearby_wifi_card.dart';
+import 'hotspot_button.dart';
 import 'hotspot_state.dart';
 import 'receive_state.dart';
 
@@ -73,6 +77,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     ReceiveState state,
     HotspotState hotspot, {
     required bool canHost,
+    required bool joinable,
   }) => switch (state) {
     ReceiveInactive() => (
       TchiPose.sleep,
@@ -82,13 +87,18 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     ReceiveStarting() when hotspot is HotspotStarting => (
       TchiPose.wait,
       'Je prépare le Wi-Fi…',
-      'Il n’y en a pas ici, j’en crée un pour vous deux. Si Android pose une '
-          'question, acceptez.',
+      'Il n’y en a pas ici, j’en crée un pour vous deux. Si Android vous '
+          'demande d’allumer le Wi-Fi, faites-le.',
     ),
     ReceiveFailed() => (
       TchiPose.sad,
       'Je n’arrive pas à écouter',
       'Vérifiez votre Wi-Fi, puis réessayez.',
+    ),
+    ReceiveNoNetwork() when joinable => (
+      TchiPose.show,
+      'Un Wi-Fi vous attend',
+      'Un téléphone l’a créé pour partager. Rejoignez-le d’un clic.',
     ),
     ReceiveNoNetwork() => (
       canHost && hotspot is! HotspotFailed ? TchiPose.show : TchiPose.sad,
@@ -110,6 +120,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final actions = ref.watch(receiveActionsProvider);
     final hotspot = ref.watch(hotspotStateProvider);
     final canHost = ref.watch(hotspotActionsProvider) != null;
+    final joinable = ref.watch(nearbyWifiProvider).found;
 
     void stop() {
       actions?.stop();
@@ -140,13 +151,23 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     return KatchiPage.fill(
       title: state is ReceiveReady ? 'Prêt à recevoir' : 'Recevoir',
       flood: KatchiPalette.receive,
+      action: canHost
+          ? HelpButton(onPressed: () => context.go(AppRoutes.receiveHelp))
+          : null,
       body: WithFooter(
         footer: ButtonPair(
-          first: SoftButton(
-            label: 'Besoin d’aide\u00A0?',
-            onPressed: () => context.go(AppRoutes.receiveHelp),
-          ),
-          second: button,
+          // Le Wi-Fi déjà créé s'éteint avec « Arrêter ».
+          first: !canHost
+              ? SoftButton(
+                  label: 'Besoin d’aide\u00A0?',
+                  onPressed: () => context.go(AppRoutes.receiveHelp),
+                )
+              : state is ReceiveReady && state.wifi == null
+              ? const HotspotButton()
+              : button,
+          second: canHost && !(state is ReceiveReady && state.wifi == null)
+              ? null
+              : button,
         ),
         children: [
           Expanded(
@@ -160,12 +181,14 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
                       state,
                       hotspot,
                       canHost: canHost,
+                      joinable: joinable,
                     );
                     return Moment(
                       pose: pose,
                       size: context.isShort ? 128 : 168,
                       title: title,
                       message: message,
+                      action: const NearbyWifiCard(),
                     );
                   },
                 ),
@@ -185,11 +208,19 @@ class _Ready extends StatelessWidget {
 
   final ReceiveReady ready;
 
+  KatchiWifi? get katchi => switch (ready.wifi) {
+    final access? => KatchiWifi.parse(access.ssid),
+    null => null,
+  };
+
   (TchiPose, String) get _guide => switch (ready) {
     ReceiveReady(wifi: _?) => (
       TchiPose.hear,
-      'Wi-Fi créé\u00A0! Votre proche scanne ce code. Avec un ordinateur\u00A0: '
-          '«\u00A0Besoin d’aide\u00A0?\u00A0».',
+      katchi == null
+          ? 'Un téléphone scanne ce code. Un ordinateur choisit ce Wi-Fi dans '
+                'sa liste.'
+          : 'Un téléphone scanne ce code. Un ordinateur touche «\u00A0Se '
+                'connecter\u00A0» dans KATCHI.',
     ),
     ReceiveReady(announcement: Announcement.active) => (
       TchiPose.hear,
@@ -216,8 +247,8 @@ class _Ready extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final (pose, text) = _guide;
     // Le code cède de la place avant que la consigne ne passe sous les boutons.
-    final tight =
-        context.isShort || MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final large = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final hosting = ready.wifi != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -225,29 +256,48 @@ class _Ready extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: context.pageMargin),
           child: Column(
             children: [
+              if (!hosting || !large)
+                Text(
+                  hosting
+                      ? 'Mon Wi-Fi :'
+                      : 'Vos proches vous voient sous ce nom :',
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodyMedium,
+                ),
               Text(
-                'Vos proches vous voient sous ce nom :',
-                textAlign: TextAlign.center,
-                style: textTheme.bodyMedium,
-              ),
-              Text(
-                ready.deviceName,
+                katchi?.title ?? ready.wifi?.ssid ?? ready.deviceName,
                 textAlign: TextAlign.center,
                 style: textTheme.titleLarge,
               ),
+              if (ready.wifi case final wifi?)
+                Text(
+                  'Mot de passe\u00A0: ${wifi.passphrase}',
+                  textAlign: TextAlign.center,
+                  style: textTheme.bodyMedium,
+                ),
             ],
           ),
         ),
         const SizedBox(height: 6),
         Expanded(
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: tight ? 180 : 236),
+            constraints: BoxConstraints(
+              minHeight: large && hosting
+                  ? 150
+                  : large || context.isShort
+                  ? 180
+                  : 236,
+            ),
             child: Radar(inward: true, center: _QrCode(ready.qrData)),
           ),
         ),
         const SizedBox(height: 8),
         BottomPanel(
           children: [
+            const NearbyWifiCard(
+              padding: EdgeInsets.only(bottom: 8),
+              quiet: true,
+            ),
             TchiGuide(pose: pose, text: text, size: context.isShort ? 76 : 96),
           ],
         ),

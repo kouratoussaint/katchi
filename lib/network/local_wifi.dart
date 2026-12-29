@@ -20,7 +20,8 @@ enum WifiFailure {
     'Le partage de connexion est déjà allumé. Utilisez-le, ou éteignez-le '
     'puis réessayez.',
   ),
-  refused('Ce téléphone n’a pas rejoint le Wi-Fi de votre proche.'),
+  refused('Je n’ai pas pu rejoindre ce Wi-Fi.'),
+  notFound('Ce Wi-Fi n’est plus là. Votre proche a gardé KATCHI ouvert\u00A0?'),
   unsupported('Cet appareil ne le permet pas.'),
   failed(
     'Le Wi-Fi KATCHI n’a pas démarré. Allumez plutôt le partage de connexion '
@@ -41,14 +42,38 @@ class WifiException implements Exception {
   String toString() => 'WifiException(${failure.name})';
 }
 
-/// Point d'accès créé ou rejoint par KATCHI. Seul Android le permet à une
-/// application ordinaire ; ailleurs, la personne passe par les réglages.
+/// Ce que le système laisse KATCHI voir des Wi-Fi proches.
+enum WifiSight {
+  /// Pas de carte Wi-Fi, ou système qui ne le permet pas.
+  unsupported,
+
+  /// Le système posera une question à la personne.
+  ask,
+  denied,
+
+  /// Wi-Fi éteint.
+  off,
+  ready,
+}
+
+/// Wi-Fi créé ou rejoint par KATCHI. Seul Android permet d'en créer un ; Mac,
+/// Windows et Android permettent d'en rejoindre un.
 abstract interface class LocalWifi {
   Future<bool> canHost();
   Future<bool> canJoin();
-  Future<WifiAccess> host();
+
+  /// Crée un Wi-Fi, nommé comme [wanted] si le système l'accepte.
+  Future<WifiAccess> host(WifiAccess wanted);
   Future<void> stopHosting();
   Future<void> join(WifiAccess access);
+
+  Future<WifiSight> sight();
+
+  /// Fait poser la question par le système, et attend la réponse.
+  Future<WifiSight> askSight();
+
+  /// Noms des Wi-Fi proches.
+  Future<List<String>> scan();
 
   /// Le système a arrêté le point d'accès créé ici.
   Stream<void> get hostingStopped;
@@ -82,8 +107,11 @@ class SystemLocalWifi implements LocalWifi {
   }
 
   @override
-  Future<WifiAccess> host() async {
-    final answer = await _call<Map<Object?, Object?>>('host');
+  Future<WifiAccess> host(WifiAccess wanted) async {
+    final answer = await _call<Map<Object?, Object?>>('host', {
+      'ssid': wanted.ssid,
+      'passphrase': wanted.passphrase,
+    });
     return WifiAccess(
       ssid: answer!['ssid']! as String,
       passphrase: answer['passphrase']! as String,
@@ -98,6 +126,26 @@ class SystemLocalWifi implements LocalWifi {
     'ssid': access.ssid,
     'passphrase': access.passphrase,
   });
+
+  @override
+  Future<WifiSight> sight() => _sight('sight');
+
+  @override
+  Future<WifiSight> askSight() => _sight('askSight');
+
+  static Future<WifiSight> _sight(String method) async {
+    try {
+      final answer = await _channel.invokeMethod<String>(method);
+      return WifiSight.values.asNameMap()[answer] ?? WifiSight.unsupported;
+    } on MissingPluginException {
+      return WifiSight.unsupported;
+    }
+  }
+
+  @override
+  Future<List<String>> scan() async =>
+      (await _call<List<Object?>>('scan'))?.whereType<String>().toList() ??
+      const [];
 
   static Future<T?> _call<T>(String method, [Object? arguments]) async {
     try {

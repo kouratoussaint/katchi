@@ -4,7 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/services.dart';
+import '../../network/katchi_wifi.dart';
 import '../../network/local_wifi.dart';
+import '../devices/devices_state.dart';
+import '../devices/local_device.dart';
 import 'receive_state.dart';
 
 sealed class HotspotState {
@@ -24,6 +27,10 @@ class HotspotOn extends HotspotState {
   const HotspotOn({required this.access, required this.addresses});
 
   final WifiAccess access;
+
+  /// Nul si le système a imposé un autre nom : un ordinateur ne pourra pas
+  /// le reconnaître seul.
+  KatchiWifi? get katchi => KatchiWifi.parse(access.ssid);
 
   /// Adresses de cet appareil apparues avec ce réseau.
   final List<String> addresses;
@@ -70,7 +77,13 @@ class HotspotController extends Notifier<HotspotState> {
     try {
       final before = {...await network.addresses()};
       final wifi = ref.read(localWifiProvider);
-      final access = await wifi.host();
+      final local = await ref.read(localDeviceProvider.future);
+      final access = await wifi.host(
+        KatchiWifi.of(
+          fingerprint: local.identity.fingerprint,
+          name: local.name,
+        ).access,
+      );
       var added = const <String>[];
       for (var i = 0; i < _attempts && added.isEmpty && !abandoned(); i++) {
         added = [
@@ -88,6 +101,9 @@ class HotspotController extends Notifier<HotspotState> {
       state = HotspotOn(access: access, addresses: added);
       // Le QR Code doit maintenant contenir l'accès à ce réseau.
       await ref.read(receiveControllerProvider.notifier).start();
+      // Et la recherche doit regarder aussi sur ce réseau.
+      final discovery = ref.read(discoveryControllerProvider.notifier);
+      if (!abandoned() && discovery.isActive) await discovery.start();
     } on WifiException catch (error) {
       if (!abandoned()) state = HotspotFailed(error.failure);
     } on Object {

@@ -15,6 +15,7 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
     registerBackground(flutterViewController.engine.binaryMessenger)
     AppDelegate.registerShare(flutterViewController.engine.binaryMessenger)
+    wifi = WifiChannel(messenger: flutterViewController.engine.binaryMessenger)
     menuBar = MenuBar(messenger: flutterViewController.engine.binaryMessenger, window: self)
     isReleasedWhenClosed = false
 
@@ -22,6 +23,7 @@ class MainFlutterWindow: NSWindow {
   }
 
   private(set) var menuBar: MenuBar?
+  private var wifi: WifiChannel?
   private var activity: NSObjectProtocol?
 
   /// Pendant un transfert, macOS ne doit ni ralentir KATCHI derriere une autre

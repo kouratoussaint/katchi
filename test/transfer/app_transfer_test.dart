@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +24,8 @@ import 'package:katchi/features/transfers/received_file_state.dart';
 import 'package:katchi/features/transfers/transfers_state.dart';
 import 'package:katchi/network/discovery/bluetooth_discovery.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
+import 'package:katchi/features/devices/nearby_wifi.dart';
+import 'package:katchi/network/katchi_wifi.dart';
 import 'package:katchi/network/local_wifi.dart';
 import 'package:katchi/storage/outgoing_files.dart';
 import 'package:katchi/storage/received_files.dart';
@@ -51,6 +54,7 @@ void main() {
     FakeNotifications? notifications,
     FakeNetwork? addresses,
     FakeWifi? wifi,
+    GroupNetwork? group,
     FakeBluetooth? bluetooth,
     FakeBackground? background,
     bool visible = true,
@@ -64,6 +68,7 @@ void main() {
           return store;
         }),
         localWifiProvider.overrideWithValue(wifi ?? FakeWifi()),
+        if (group != null) groupNetworkProvider.overrideWithValue(group),
         bluetoothDiscoveryProvider.overrideWithValue(
           bluetooth ?? FakeBluetooth(),
         ),
@@ -105,6 +110,7 @@ void main() {
       historyProvider,
       hotspotStateProvider,
       bluetoothStateProvider,
+      nearbyWifiProvider,
     ]) {
       container.listen(provider, (_, _) {});
     }
@@ -713,6 +719,125 @@ void main() {
       },
     );
 
+    group('Wi-Fi d’un téléphone, rejoint depuis un ordinateur', () {
+      late FakeNetwork phoneNetwork;
+      late FakeNetwork macNetwork;
+      late FakeWifi macWifi;
+      late GroupNetwork group;
+
+      setUp(() {
+        phoneNetwork = FakeNetwork(const []);
+        macNetwork = FakeNetwork(const []);
+        macWifi = FakeWifi(
+          view: WifiSight.ask,
+          joinable: true,
+          onJoin: () => macNetwork.current = const ['127.0.0.9'],
+        );
+        group = _Group();
+      });
+
+      ProviderContainer phone() => app(
+        'Galaxy de Awa',
+        network: FakeLan(),
+        addresses: phoneNetwork,
+        group: group,
+        wifi: FakeWifi(
+          hostable: true,
+          keepsName: true,
+          onHost: () => phoneNetwork.current = const ['127.0.0.1'],
+        ),
+      );
+      ProviderContainer mac() => app(
+        'Mac',
+        network: FakeLan(),
+        addresses: macNetwork,
+        group: group,
+        wifi: macWifi,
+      );
+
+      test(
+        'ordinateur vers téléphone, sans rien taper pour le Wi-Fi',
+        () async {
+          final host = phone();
+          await host.read(receiveControllerProvider.notifier).open();
+          final created =
+              (host.read(hotspotStateProvider) as HotspotOn).katchi!;
+          expect(created.owner, 'Awa');
+          expect(created.access.passphrase, 'katchi${created.code}');
+          expect(ready(host).port, group.port);
+
+          // La recherche habituelle ne passe pas : seul le Wi-Fi les relie.
+          macWifi.around = ['Voisin', created.ssid, 'DIRECT-xy-Imprimante'];
+          final guest = mac();
+          await guest.read(discoveryControllerProvider.notifier).start();
+          await until(
+            () => guest.read(nearbyWifiProvider).sight == WifiSight.ask,
+          );
+          await guest.read(nearbyWifiControllerProvider.notifier).allow();
+          expect(guest.read(nearbyWifiProvider).networks, [created]);
+          expect(guest.read(wifiOwnerProvider(created)), 'Awa');
+
+          await guest.read(nearbyWifiControllerProvider.notifier).join(created);
+          expect(macWifi.joined.single.ssid, created.ssid);
+          await until(
+            () => switch (guest.read(discoveryProvider)) {
+              DiscoveryResults(:final devices) => devices.any(
+                (device) => device.name == 'Galaxy de Awa',
+              ),
+              _ => false,
+            },
+          );
+          expect(guest.read(nearbyWifiProvider).networks, isEmpty);
+        },
+      );
+
+      test('téléphone vers ordinateur', () async {
+        final guest = mac();
+        await guest.read(receiveControllerProvider.notifier).open();
+        expect(guest.read(receiveStateProvider), isA<ReceiveNoNetwork>());
+
+        final host = phone();
+        await host.read(discoveryControllerProvider.notifier).start();
+        expect(host.read(discoveryProvider), isA<DiscoveryNoNetwork>());
+        macWifi.view = WifiSight.ready;
+        // L'ordinateur prend le port commun avant le téléphone, comme sur deux
+        // vraies machines.
+        final network = KatchiWifi.parse('DIRECT-KA-KATCHI-1234-Awa')!;
+        await guest.read(nearbyWifiControllerProvider.notifier).join(network);
+        await until(() => guest.read(receiveStateProvider) is ReceiveReady);
+        expect(ready(guest).port, group.port);
+
+        await host.read(hotspotControllerProvider.notifier).start();
+        await until(
+          () => switch (host.read(discoveryProvider)) {
+            DiscoveryResults(:final devices) => devices.any(
+              (device) => device.name == 'Mac',
+            ),
+            _ => false,
+          },
+        );
+      });
+
+      test('connexion refusée : la raison, puis un nouvel essai', () async {
+        final network = KatchiWifi.parse('DIRECT-KA-KATCHI-1234')!;
+        macWifi
+          ..view = WifiSight.ready
+          ..around = [network.ssid]
+          ..failure = WifiFailure.notFound;
+        final guest = mac();
+        await guest.read(discoveryControllerProvider.notifier).start();
+        final wifi = guest.read(nearbyWifiControllerProvider.notifier);
+        await wifi.join(network);
+        expect(guest.read(nearbyWifiProvider).failed, (
+          network,
+          WifiFailure.notFound,
+        ));
+        macWifi.failure = null;
+        await wifi.join(network);
+        expect(guest.read(nearbyWifiProvider).failed, isNull);
+      });
+    });
+
     test('création refusée : raison affichée, réception inchangée', () async {
       final host = app(
         'Téléphone',
@@ -796,4 +921,12 @@ void main() {
       expect(again.read(bluetoothStateProvider).enabled, isTrue);
     });
   });
+}
+
+/// Le réseau d'un Wi-Fi KATCHI, sur cette seule machine.
+class _Group extends GroupNetwork {
+  _Group() : super(prefix: '127.0.0.', port: 40000 + Random().nextInt(9000));
+
+  @override
+  Future<List<String>> neighbours() async => const ['127.0.0.9'];
 }

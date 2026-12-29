@@ -9,6 +9,7 @@ import '../../design_system/design_system.dart';
 import '../pairing/pairing_state.dart';
 import 'devices_state.dart';
 import 'discovery_guide.dart';
+import 'nearby_wifi_card.dart';
 import 'trusted_list.dart';
 
 /// Appareils proches et appareils retenus.
@@ -33,6 +34,7 @@ class DevicesPage extends ConsumerWidget {
         children: [
           TchiGuide(pose: guide.pose, text: guide.text, size: 100),
           const SizedBox(height: 8),
+          const NearbyWifiCard(padding: EdgeInsets.only(bottom: 10)),
           if (guide.button case final label?)
             FilledButton(onPressed: search, child: Text(label)),
           RowList(

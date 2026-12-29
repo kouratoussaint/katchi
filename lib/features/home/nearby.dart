@@ -10,6 +10,8 @@ import '../../core/sounds.dart';
 import '../../design_system/design_system.dart';
 import '../devices/device_peer.dart';
 import '../devices/devices_state.dart';
+import '../devices/nearby_wifi.dart';
+import '../devices/nearby_wifi_card.dart';
 import '../receive/hotspot_state.dart';
 import '../send/send_state.dart';
 
@@ -106,7 +108,11 @@ class _NearbyState extends ConsumerState<Nearby> {
           ],
         ),
         const SizedBox(height: 4),
-        if (devices.isEmpty)
+        NearbyWifiCard(
+          padding: const EdgeInsets.only(bottom: 10),
+          quiet: devices.isNotEmpty,
+        ),
+        if (devices.isEmpty && !ref.watch(nearbyWifiProvider).found)
           Row(
             children: [
               const IconTile(child: DrawnIcon(KatchiIcon.telephone, size: 24)),
@@ -122,7 +128,7 @@ class _NearbyState extends ConsumerState<Nearby> {
               ),
             ],
           )
-        else
+        else if (devices.isNotEmpty)
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(

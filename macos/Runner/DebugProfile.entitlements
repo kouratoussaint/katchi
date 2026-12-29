@@ -16,5 +16,8 @@
 	<true/>
 	<key>com.apple.security.network.server</key>
 	<true/>
+	<!-- macOS range la liste des Wi-Fi sous « position ». -->
+	<key>com.apple.security.personal-information.location</key>
+	<true/>
 </dict>
 </plist>
