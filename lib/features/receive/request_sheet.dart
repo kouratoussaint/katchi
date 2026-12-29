@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,8 @@ import '../../core/format.dart';
 import '../../core/models/file_item.dart';
 import '../../core/models/transfer.dart';
 import '../../design_system/design_system.dart';
+import '../devices/auto_receive.dart';
+import '../devices/trusted_state.dart';
 import '../transfers/transfers_state.dart';
 import 'receive_state.dart';
 
@@ -22,6 +26,9 @@ class _RequestSheetState extends ConsumerState<RequestSheet> {
 
   static const _previewCount = 3;
 
+  /// Demande pour laquelle « Ne plus me demander » est coché.
+  String? _always;
+
   @override
   Widget build(BuildContext context) {
     final request = _shown =
@@ -31,6 +38,10 @@ class _RequestSheetState extends ConsumerState<RequestSheet> {
     final IncomingRequest(:sender, :items, :alreadyHere) = request;
     final count = items.length;
     final hidden = count - _previewCount;
+    final canTrust = ref
+        .watch(trustedDevicesProvider)
+        .any((trusted) => trusted.device.id == sender.id && !trusted.auto);
+    final always = canTrust && _always == request.id;
     final refuse = switch (actions?.refuse) {
       null => null,
       final refuse => () => refuse(request),
@@ -70,14 +81,31 @@ class _RequestSheetState extends ConsumerState<RequestSheet> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-          const SizedBox(height: 16),
+          if (canTrust)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(
+                'Appareil de confiance\u00A0: ne plus me demander',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              value: always,
+              onChanged: (checked) =>
+                  setState(() => _always = checked == true ? request.id : null),
+            ),
+          SizedBox(height: canTrust ? 4 : 16),
           ButtonPair(
             first: SoftButton(label: 'Refuser', onPressed: refuse),
             second: ReceiveButton(
               label: 'Accepter',
               onPressed: switch (actions?.accept) {
                 null => null,
-                final accept => () => accept(request),
+                final accept => () {
+                  if (always) {
+                    unawaited(ref.read(setAutoReceiveProvider)(sender, true));
+                  }
+                  accept(request);
+                },
               },
             ),
           ),

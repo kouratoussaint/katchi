@@ -99,6 +99,8 @@ class NearbyWifiController extends Notifier<NearbyWifiState> {
 
   Future<void> look() async {
     if (_looking || state.joining != null) return;
+    // Fenêtre fermée ou cachée : personne pour toucher « Se connecter ».
+    if (!ref.read(windowShownProvider)()) return;
     // Chercher ralentirait un partage en cours.
     if (ref.read(transferControllerProvider.notifier).isBusy) return;
     _looking = true;

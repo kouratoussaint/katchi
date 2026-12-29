@@ -58,11 +58,14 @@ L'appareil qui reçoit s'engage toujours sur son nombre aléatoire avant de voir
 
 ### Durée
 
-L'association dure jusqu'à la fermeture de l'application, sauf si la personne choisit de retenir l'appareil. L'empreinte vérifiée est alors conservée sur l'appareil, avec son nom et sa dernière adresse. Chaque appareil décide pour lui-même : il faut faire ce choix des deux côtés. La confiance se retire dans Réglages, avec effet immédiat. Elle évite l'association, jamais l'accord.
+L'association dure jusqu'à la fermeture de l'application, sauf si la personne choisit de retenir l'appareil. L'empreinte vérifiée est alors conservée sur l'appareil, avec son nom et sa dernière adresse. Chaque appareil décide pour lui-même : il faut faire ce choix des deux côtés. La confiance se retire dans Réglages, avec effet immédiat. Retenir un appareil évite l'association, pas l'accord.
 
 ## 5. Accord et transfert (Lot 04)
 
-- Chaque envoi demande un accord, même depuis un appareil de confiance.
+- Chaque envoi demande un accord, même depuis un appareil retenu, sauf si la personne l'a déclaré « de confiance » sur l'appareil qui reçoit.
+- Appareil de confiance : choix fait appareil par appareil, éteint au départ, confirmé, et retiré à tout moment. Il s'appuie sur l'empreinte vérifiée par le code, pas sur le nom. L'expéditeur ne peut ni le demander ni savoir qu'il existe. Une application reçue ainsi n'est jamais installée seule, et la réception peut être arrêtée en route.
+- Avec au moins un appareil de confiance, KATCHI se rend visible et prêt à recevoir dès son ouverture. Il ne crée jamais de Wi-Fi de lui-même.
+- Risque accepté : une personne qui tient l'appareil de confiance déverrouillé peut remplir le disque de l'autre.
 - Après l'accord, le destinataire crée un jeton aléatoire de 256 bits, valable pour ce transfert et cet appareil seulement, et qui expire après 10 minutes d'inactivité.
 - Chaque fichier est vérifié par SHA-256 avant d'être déclaré reçu.
 

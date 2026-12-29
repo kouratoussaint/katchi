@@ -21,8 +21,15 @@ class Device {
 }
 
 class TrustedDevice {
-  const TrustedDevice({required this.device, required this.since});
+  const TrustedDevice({
+    required this.device,
+    required this.since,
+    this.auto = false,
+  });
 
   final Device device;
   final DateTime since;
+
+  /// Vrai si ses envois arrivent sans demander.
+  final bool auto;
 }

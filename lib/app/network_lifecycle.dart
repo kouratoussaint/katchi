@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/models/device.dart';
 import '../core/services.dart';
 import '../features/devices/devices_state.dart';
+import '../features/devices/trusted_state.dart';
 import '../features/receive/receive_state.dart';
 import '../features/transfers/transfers_state.dart';
 
@@ -35,6 +38,24 @@ class _NetworkLifecycleState extends ConsumerState<NetworkLifecycle> {
       onHide: _hide,
       onShow: _show,
     );
+    unawaited(_openToTrusted());
+  }
+
+  /// Un appareil de confiance envoie sans demander : KATCHI l'attend dès
+  /// l'ouverture. Jamais de Wi-Fi créé ainsi, sans geste de la personne.
+  Future<void> _openToTrusted() async {
+    try {
+      await ref.read(localStoreProvider.future);
+      if (!mounted) return;
+      final receive = ref.read(receiveControllerProvider.notifier);
+      if (receive.isActive ||
+          !ref.read(trustedPeersProvider).any((trusted) => trusted.auto)) {
+        return;
+      }
+      await receive.start();
+    } on Object {
+      // La personne pourra toujours toucher Recevoir.
+    }
   }
 
   @override

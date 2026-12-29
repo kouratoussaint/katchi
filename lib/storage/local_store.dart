@@ -10,10 +10,17 @@ import '../network/pairing/pairing_models.dart';
 
 /// Appareil dont l'association survit à la fermeture de KATCHI.
 class TrustedPeer {
-  const TrustedPeer({required this.paired, required this.since});
+  const TrustedPeer({
+    required this.paired,
+    required this.since,
+    this.auto = false,
+  });
 
   final PairedDevice paired;
   final DateTime since;
+
+  /// Vrai si ses envois sont acceptés d'avance.
+  final bool auto;
 }
 
 /// Historique et appareils de confiance, dans une base SQLite locale. Les noms
@@ -102,6 +109,14 @@ class LocalStore {
         ALTER TABLE history_items ADD COLUMN kept INTEGER;
         ALTER TABLE history_items ADD COLUMN place TEXT;
         PRAGMA user_version = 4;
+        COMMIT;
+      ''');
+    }
+    if (_db.userVersion < 5) {
+      _db.execute('''
+        BEGIN;
+        ALTER TABLE trusted ADD COLUMN auto INTEGER NOT NULL DEFAULT 0;
+        PRAGMA user_version = 5;
         COMMIT;
       ''');
     }
@@ -240,6 +255,7 @@ class LocalStore {
             },
           ),
           since: DateTime.fromMillisecondsSinceEpoch(row['since_ms'] as int),
+          auto: row['auto'] == 1,
         ),
   ];
 
@@ -258,6 +274,11 @@ class LocalStore {
       paired.route?.$1,
       paired.route?.$2,
     ],
+  );
+
+  void setAuto(String id, bool auto) => _db.execute(
+    'UPDATE trusted SET auto = ? WHERE id = ?',
+    [auto ? 1 : 0, id],
   );
 
   void forget(String id) =>

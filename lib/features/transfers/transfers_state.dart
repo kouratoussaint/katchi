@@ -235,17 +235,22 @@ class TransferController extends Notifier<TransfersState> {
       );
       _lastSender = sender.id;
       final accepted = Completer<void>();
+      final freely = trusted.sendsFreely(peer);
+      var items = const <FileItem>[];
       final done = current.run(
         channel,
         offer,
         onRequest: () {
           if (!ref.mounted) return;
+          items = summarizeManifest(current.entries);
+          // Accord donné d'avance à cet appareil, dans Réglages.
+          if (freely) return current.accept();
           state = TransfersState(
             last: state.last,
             request: IncomingRequest(
               id: '${identityHashCode(current)}',
               sender: sender,
-              items: summarizeManifest(current.entries),
+              items: items,
               alreadyHere: _sizeOf(current.entries.take(current.alreadyKept)),
             ),
           );
@@ -271,7 +276,7 @@ class TransferController extends Notifier<TransfersState> {
         current,
         direction: TransferDirection.receive,
         peer: sender,
-        items: state.request!.items,
+        items: items,
         entries: current.entries,
         totalBytes: current.totalBytes,
         savedIn: storage.label,

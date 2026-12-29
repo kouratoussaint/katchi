@@ -1,5 +1,11 @@
 # Livraisons et état des plateformes
 
+## 0.12.0 : appareils de confiance, en validation
+
+- Un appareil retenu peut devenir « de confiance » : ses fichiers arrivent sans demander. Réglage dans Réglages et Appareils, ou case à cocher sur la demande.
+- KATCHI est alors prêt à recevoir dès son ouverture. Sur téléphone, il doit rester ouvert ; sur ordinateur, la fenêtre peut être fermée.
+- La recherche de Wi-Fi proches s'arrête quand la fenêtre est cachée.
+
 ## 0.11.1 : application Android plus légère, en validation
 
 - Un seul fichier pour les téléphones récents et anciens, sans la version pour émulateurs, avec le code compressé.

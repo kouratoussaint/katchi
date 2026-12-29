@@ -140,7 +140,16 @@ void main() {
     expect(trusted.paired.route, ('192.168.1.4', 50000));
     expect(trusted.paired.fingerprint, [1, 2, 3]);
     expect(trusted.since, DateTime(2026));
+    // Toujours éteint au départ, et gardé quand le nom ou l'adresse change.
+    expect(trusted.auto, isFalse);
+    store
+      ..setAuto('aa', true)
+      ..trust(paired('PC'), DateTime(2028));
+    expect(store.trusted().single.auto, isTrue);
+    // Oublié puis retenu de nouveau : il faut refaire ce choix.
     store.forget('aa');
     expect(store.trusted(), isEmpty);
+    store.trust(paired('PC'), DateTime(2028));
+    expect(store.trusted().single.auto, isFalse);
   });
 }

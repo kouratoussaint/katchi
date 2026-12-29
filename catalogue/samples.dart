@@ -442,7 +442,7 @@ Scenario _share(String id, String title, int record) =>
     ]);
 
 final _trusted = [
-  TrustedDevice(device: _pc, since: DateTime(2026, 12, 23)),
+  TrustedDevice(device: _pc, since: DateTime(2026, 12, 23), auto: true),
   TrustedDevice(device: _iphone, since: DateTime(2026, 12, 1)),
 ];
 
@@ -561,6 +561,8 @@ final scenarios = [
       'applications',
       'applications-recues',
       'demande',
+      'demande-retenu',
+      'reglages-bluetooth',
       'assoc-code',
       'assoc-saisie',
       'transfert',
@@ -957,6 +959,12 @@ final _light = [
       )),
     ],
   ),
+  Scenario('demande-retenu', 'Demande d’un appareil retenu', '/recevoir', [
+    receiveStateProvider.overrideWithValue(_ready()),
+    incomingRequestsProvider.overrideWithValue([
+      IncomingRequest(id: 'r3', sender: _iphone, items: _files),
+    ]),
+  ]),
   Scenario('demande', 'Demande entrante', '/recevoir', [
     receiveStateProvider.overrideWithValue(_ready()),
     incomingRequestsProvider.overrideWithValue([

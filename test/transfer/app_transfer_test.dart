@@ -24,6 +24,7 @@ import 'package:katchi/features/transfers/received_file_state.dart';
 import 'package:katchi/features/transfers/transfers_state.dart';
 import 'package:katchi/network/discovery/bluetooth_discovery.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
+import 'package:katchi/features/devices/auto_receive.dart';
 import 'package:katchi/features/devices/nearby_wifi.dart';
 import 'package:katchi/network/katchi_wifi.dart';
 import 'package:katchi/network/local_wifi.dart';
@@ -79,6 +80,7 @@ void main() {
           notifications ?? FakeNotifications(),
         ),
         appVisibleProvider.overrideWithValue(() => visible),
+        windowShownProvider.overrideWithValue(() => true),
         localNetworkProvider.overrideWithValue(addresses ?? FakeNetwork()),
         serviceDiscoveryProvider.overrideWithValue(
           FakeDiscovery(network ?? lan),
@@ -533,6 +535,34 @@ void main() {
       expect(File('${base.path}/Mac/a.txt').existsSync(), isFalse);
       receive(mac).refuse!(requests(mac).single);
       await until(() => last(phone) != null);
+
+      // Dit de confiance sur le Mac : l'envoi arrive sans rien demander.
+      final asked = <IncomingRequest>[];
+      mac.listen(incomingRequestsProvider, (_, now) => asked.addAll(now));
+      await mac.read(setAutoReceiveProvider)(
+        mac.read(trustedDevicesProvider).single.device,
+        true,
+      );
+      final refused = last(phone);
+      sendTo(phone, device);
+      await until(() => !identical(last(phone), refused));
+      expect(last(phone)!.outcome, TransferOutcome.completed);
+      expect(asked, isEmpty);
+      expect(File('${base.path}/Mac/a.txt').lengthSync(), 5);
+      await until(() => last(mac)?.outcome == TransferOutcome.completed);
+      expect(last(mac)!.items.single.name, 'a.txt');
+
+      // Choix retiré : la demande revient.
+      await mac.read(setAutoReceiveProvider)(
+        mac.read(trustedDevicesProvider).single.device,
+        false,
+      );
+      final accepted = last(phone);
+      await choose(phone, 'b.txt', 5);
+      sendTo(phone, device);
+      await until(() => requests(mac).isNotEmpty);
+      receive(mac).refuse!(requests(mac).single);
+      await until(() => !identical(last(phone), accepted));
 
       // Confiance retirée sur le Mac : l'envoi suivant est refusé.
       mac.read(forgetDeviceProvider)(mac.read(trustedDevicesProvider).single);

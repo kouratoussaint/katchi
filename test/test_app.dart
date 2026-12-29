@@ -39,6 +39,7 @@ Future<void> pumpKatchi(
   MenuBar? menuBar,
   FakeNetwork? network,
   IncomingShare? share,
+  LocalStore? store,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -55,7 +56,7 @@ Future<void> pumpKatchi(
         ),
         serviceDiscoveryProvider.overrideWithValue(FakeDiscovery(FakeLan())),
         devicePlatformProvider.overrideWithValue(platform),
-        localStoreProvider.overrideWith((_) => LocalStore.temporary()),
+        localStoreProvider.overrideWith((_) => store ?? LocalStore.temporary()),
         localWifiProvider.overrideWithValue(FakeWifi()),
         bluetoothDiscoveryProvider.overrideWithValue(FakeBluetooth()),
         transferBackgroundProvider.overrideWithValue(FakeBackground()),

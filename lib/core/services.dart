@@ -105,6 +105,17 @@ final appVisibleProvider = Provider<bool Function()>(
   },
 );
 
+/// Vrai si la fenêtre se voit, même derrière une autre application active.
+final windowShownProvider = Provider<bool Function()>(
+  (ref) =>
+      () => switch (WidgetsBinding.instance.lifecycleState) {
+        AppLifecycleState.hidden ||
+        AppLifecycleState.paused ||
+        AppLifecycleState.detached => false,
+        _ => true,
+      },
+);
+
 final transferBackgroundProvider = Provider<TransferBackground>(
   (ref) => const SystemTransferBackground(),
 );
