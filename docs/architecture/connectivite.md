@@ -18,7 +18,7 @@
 
 - Android 10 et plus : groupe Wi-Fi Direct (`WifiP2pManager.createGroup`, `WifiGroup.kt`), seul moyen public de choisir le nom et le mot de passe. Pour les autres appareils, c'est un Wi-Fi ordinaire. Il demande que le Wi-Fi soit allumé, et n'interrompt pas la connexion en cours.
 - Le nom commence par `DIRECT-KA-KATCHI-`, puis un numéro et le début du nom de l'appareil (`katchi_wifi.dart`). Android donne toujours l'adresse 192.168.49.1 au téléphone : les KATCHI de ce réseau s'essaient directement sur le port 47827, sans dépendre de mDNS, que certains téléphones ne font pas passer par ces réseaux.
-- Mac : `CoreWLAN` (`WifiChannel.swift`), dans le bac à sable. Windows : `wlanapi` par FFI (`windows_wifi.dart`). La recherche se répète toutes les douze secondes, jamais pendant un partage.
+- Mac : `CoreWLAN` (`WifiChannel.swift`), dans le bac à sable : le droit réseau suffit pour joindre `airportd`, vérifié sur macOS 15. Windows : `wlanapi` par FFI (`windows_wifi.dart`). La recherche se répète toutes les douze secondes, jamais pendant un partage.
 - À défaut, ou avant Android 10 : `WifiManager.startLocalOnlyHotspot`, réseau sans Internet, dont Android choisit le nom et le mot de passe à chaque création. Il disparaît avec KATCHI.
 - Créé tout seul quand la personne touche Recevoir sans aucun réseau, ou à la main depuis « Besoin d'aide ? ». Pas lors d'un redémarrage automatique : sur certains téléphones, il couperait le Wi-Fi habituel, qui n'a peut-être disparu que quelques secondes.
 - « Arrêter » l'éteint. Un passage dans une autre application le garde, pour ceux qui l'ont rejoint.

@@ -150,15 +150,6 @@ jobs:
       - run: flutter test integration_test/reseau_test.dart -d ${{ matrix.appareil }} --reporter expanded
       - if: always() && matrix.cible == 'macOS'
         run: cat accepter.log
-      # Pour information : le bac à sable laisse-t-il atteindre le service Wi-Fi ?
-      - name: Wi-Fi et bac à sable
-        if: matrix.cible == 'macOS'
-        continue-on-error: true
-        run: |
-          grep -rl -i "airport\|corewifi" /System/Library/Sandbox/Profiles /usr/share/sandbox || true
-          grep -rn -i "airport\|corewifi" /System/Library/Sandbox/Profiles | head -40 || true
-          log show --last 20m --style compact --predicate 'eventMessage CONTAINS "deny" AND eventMessage CONTAINS "KATCHI"' | cut -c1-300 | sort -u -k 5 | tail -60 || true
-          log show --last 20m --style compact --predicate 'process == "KATCHI" AND (subsystem CONTAINS "wifi" OR subsystem CONTAINS "corewlan" OR eventMessage CONTAINS[c] "airport")' | cut -c1-300 | tail -40 || true
       # Pour information : débit du moteur compilé, les deux côtés sur la machine.
       - name: Mesurer le débit
         if: ${{ !cancelled() }}

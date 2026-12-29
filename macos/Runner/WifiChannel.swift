@@ -28,7 +28,7 @@ final class WifiChannel: NSObject, CLLocationManagerDelegate {
       case "askSight":
         self.ask(result)
       case "scan":
-        self.reply(result) { try Self.scan(nil).compactMap { $0.ssid } }
+        self.reply(result) { try Self.names() }
       case "join":
         let arguments = call.arguments as? [String: String] ?? [:]
         let ssid = arguments["ssid"] ?? ""
@@ -108,6 +108,17 @@ final class WifiChannel: NSObject, CLLocationManagerDelegate {
       throw Problem(code: "unsupported", detail: nil)
     }
     return try card.scanForNetworks(withName: name)
+  }
+
+  /// Juste apres l'accord, macOS cache parfois encore tous les noms.
+  private static func names() throws -> [String] {
+    for _ in 0..<3 {
+      let networks = try scan(nil)
+      let names = networks.compactMap { $0.ssid }
+      if !names.isEmpty || networks.isEmpty { return names }
+      Thread.sleep(forTimeInterval: 1)
+    }
+    throw Problem(code: "permission", detail: "noms caches")
   }
 
   private static func join(_ ssid: String, _ passphrase: String) throws {
