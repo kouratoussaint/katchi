@@ -68,43 +68,128 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     super.dispose();
   }
 
-  (TchiPose, String) _guide(
+  /// Rien à scanner pour l'instant : Tchi dit où il en est.
+  (TchiPose, String, String) _moment(
     ReceiveState state,
     HotspotState hotspot, {
     required bool canHost,
   }) => switch (state) {
     ReceiveInactive() => (
       TchiPose.sleep,
-      'Je me repose. Réveillez-moi quand vous attendez des fichiers.',
+      'Je me repose',
+      'Réveillez-moi quand vous attendez des fichiers.',
     ),
     ReceiveStarting() when hotspot is HotspotStarting => (
       TchiPose.wait,
-      'Pas de Wi-Fi ici\u00A0? J’en crée un pour vous deux. Si Android pose une '
+      'Je prépare le Wi-Fi…',
+      'Il n’y en a pas ici, j’en crée un pour vous deux. Si Android pose une '
           'question, acceptez.',
     ),
-    ReceiveStarting() => (TchiPose.wait, 'Une seconde, je m’installe…'),
     ReceiveFailed() => (
       TchiPose.sad,
-      'Je n’arrive pas à écouter. Vérifiez votre Wi-Fi, puis réessayez.',
-    ),
-    ReceiveNoNetwork() when hotspot is HotspotFailed => (
-      TchiPose.sad,
-      hotspot.failure.message,
-    ),
-    ReceiveNoNetwork() when canHost => (
-      TchiPose.show,
-      'Pas de Wi-Fi ici. Je peux en créer un pour vous deux, sans Internet et '
-          'sans toucher à votre forfait.',
+      'Je n’arrive pas à écouter',
+      'Vérifiez votre Wi-Fi, puis réessayez.',
     ),
     ReceiveNoNetwork() => (
-      TchiPose.sad,
-      'Pas de Wi-Fi ici. Mettez les deux appareils sur le même Wi-Fi, même '
-          'sans Internet.',
+      canHost && hotspot is! HotspotFailed ? TchiPose.show : TchiPose.sad,
+      'Pas de Wi-Fi ici',
+      hotspot is HotspotFailed
+          ? hotspot.failure.message
+          : canHost
+          ? 'Je peux en créer un pour vous deux, sans Internet et sans toucher '
+                'à votre forfait.'
+          : 'Mettez les deux appareils sur le même Wi-Fi, même sans Internet.',
     ),
+    ReceiveStarting() ||
+    ReceiveReady() => (TchiPose.wait, 'Une seconde…', 'Je m’installe.'),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(receiveStateProvider);
+    final actions = ref.watch(receiveActionsProvider);
+    final hotspot = ref.watch(hotspotStateProvider);
+    final canHost = ref.watch(hotspotActionsProvider) != null;
+
+    void stop() {
+      actions?.stop();
+      openSection(context, ref, AppDestination.home);
+    }
+
+    final button = switch (state) {
+      // Discret : ici, on attend.
+      ReceiveReady() || ReceiveStarting() => SoftButton(
+        label: 'Arrêter',
+        onPressed: actions == null ? null : stop,
+      ),
+      ReceiveInactive() => FilledButton(
+        onPressed: actions?.start,
+        child: const Text('Recevoir'),
+      ),
+      ReceiveNoNetwork() when canHost && hotspot is! HotspotFailed =>
+        FilledButton(
+          onPressed: actions?.start,
+          child: const Text('Créer un Wi-Fi'),
+        ),
+      _ => FilledButton(
+        onPressed: actions?.start,
+        child: const Text('Réessayer'),
+      ),
+    };
+
+    return KatchiPage.fill(
+      title: state is ReceiveReady ? 'Prêt à recevoir' : 'Recevoir',
+      flood: KatchiPalette.receive,
+      body: WithFooter(
+        footer: ButtonPair(
+          first: SoftButton(
+            label: 'Besoin d’aide\u00A0?',
+            onPressed: () => context.go(AppRoutes.receiveHelp),
+          ),
+          second: button,
+        ),
+        children: [
+          Expanded(
+            child: switch (state) {
+              final ReceiveReady ready => _Ready(ready),
+              _ => Padding(
+                padding: EdgeInsets.symmetric(horizontal: context.pageMargin),
+                child: Builder(
+                  builder: (context) {
+                    final (pose, title, message) = _moment(
+                      state,
+                      hotspot,
+                      canHost: canHost,
+                    );
+                    return Moment(
+                      pose: pose,
+                      size: context.isShort ? 128 : 168,
+                      title: title,
+                      message: message,
+                    );
+                  },
+                ),
+              ),
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Le code à scanner, sous le nom que les autres voient. À part de la page,
+/// pour prendre les couleurs du fond orange et non celles de l'écran sombre.
+class _Ready extends StatelessWidget {
+  const _Ready(this.ready);
+
+  final ReceiveReady ready;
+
+  (TchiPose, String) get _guide => switch (ready) {
     ReceiveReady(wifi: _?) => (
       TchiPose.hear,
-      'J’ai créé un Wi-Fi pour vous deux\u00A0! Votre proche scanne ce code. Sur '
-          'ordinateur, touchez «\u00A0Besoin d’aide\u00A0?\u00A0».',
+      'Wi-Fi créé\u00A0! Votre proche scanne ce code. Avec un ordinateur\u00A0: '
+          '«\u00A0Besoin d’aide\u00A0?\u00A0».',
     ),
     ReceiveReady(announcement: Announcement.active) => (
       TchiPose.hear,
@@ -128,90 +213,45 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(receiveStateProvider);
-    final actions = ref.watch(receiveActionsProvider);
     final textTheme = Theme.of(context).textTheme;
-    final hotspot = ref.watch(hotspotStateProvider);
-    final canHost = ref.watch(hotspotActionsProvider) != null;
-    final (pose, text) = _guide(state, hotspot, canHost: canHost);
-    final ready = state is ReceiveReady ? state : null;
-
-    void stop() {
-      actions?.stop();
-      openSection(context, ref, AppDestination.home);
-    }
-
-    final button = switch (state) {
-      ReceiveReady() || ReceiveStarting() => FilledButton(
-        onPressed: actions == null ? null : stop,
-        child: const Text('Arrêter'),
-      ),
-      ReceiveInactive() => FilledButton(
-        onPressed: actions?.start,
-        child: const Text('Recevoir'),
-      ),
-      ReceiveNoNetwork() when canHost && hotspot is! HotspotFailed =>
-        FilledButton(
-          onPressed: actions?.start,
-          child: const Text('Créer un Wi-Fi'),
-        ),
-      _ => FilledButton(
-        onPressed: actions?.start,
-        child: const Text('Réessayer'),
-      ),
-    };
-
-    return KatchiPage.fill(
-      title: ready == null ? 'Recevoir' : 'Prêt à recevoir',
-      flood: KatchiPalette.receive,
-      body: WithFooter(
-        footer: ButtonPair(
-          first: SoftButton(
-            label: 'Besoin d’aide\u00A0?',
-            onPressed: () => context.go(AppRoutes.receiveHelp),
-          ),
-          second: button,
-        ),
-        children: [
-          if (ready != null) ...[
-            Text(
-              'Vos proches vous voient sous ce nom :',
-              textAlign: TextAlign.center,
-              style: textTheme.bodyMedium,
-            ),
-            Text(
-              ready.deviceName,
-              textAlign: TextAlign.center,
-              style: textTheme.titleLarge,
-            ),
-            const SizedBox(height: 6),
-          ],
-          Expanded(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: context.isShort ? 190 : 236,
-              ),
-              child: Radar(
-                inward: true,
-                active: ready != null,
-                center: ready == null
-                    ? const SizedBox.shrink()
-                    : _QrCode(ready.qrData),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          BottomPanel(
+    final (pose, text) = _guide;
+    // Le code cède de la place avant que la consigne ne passe sous les boutons.
+    final tight =
+        context.isShort || MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: context.pageMargin),
+          child: Column(
             children: [
-              TchiGuide(
-                pose: pose,
-                text: text,
-                size: context.isShort ? 76 : 96,
+              Text(
+                'Vos proches vous voient sous ce nom :',
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium,
+              ),
+              Text(
+                ready.deviceName,
+                textAlign: TextAlign.center,
+                style: textTheme.titleLarge,
               ),
             ],
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: tight ? 180 : 236),
+            child: Radar(inward: true, center: _QrCode(ready.qrData)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        BottomPanel(
+          children: [
+            TchiGuide(pose: pose, text: text, size: context.isShort ? 76 : 96),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -86,7 +86,8 @@ class _RadarState extends State<Radar> with SingleTickerProviderStateMixin {
             ),
           ),
         ),
-        Center(child: widget.center),
+        // Positionné, donc sans hauteur imposée : le centre rétrécit au besoin.
+        Positioned.fill(child: Center(child: widget.center)),
         for (final (place, child) in widget.children)
           Align(
             alignment: place,

@@ -50,7 +50,7 @@ void main() {
     expect(find.text('Rien ici pour l’instant'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Réglages'));
-    expect(find.text('Personnes retenues'), findsOneWidget);
+    expect(find.text('Appareils retenus'), findsOneWidget);
     await tapAndCheck(tester, find.text('Appareils autour de vous'));
     expect(find.text('Autour de vous'), findsOneWidget);
     await tapAndCheck(tester, find.byTooltip('Retour'));

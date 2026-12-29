@@ -135,7 +135,7 @@ class SettingsPage extends ConsumerWidget {
         ],
       ),
     );
-    const trusted = Section(title: 'Personnes retenues', child: TrustedList());
+    const trusted = Section(title: 'Appareils retenus', child: TrustedList());
     final about = Section(
       title: 'À propos',
       child: KatchiCard(

@@ -575,6 +575,20 @@ void main() {
     final root = platform == DevicePlatform.android
         ? '/storage/emulated/0/Download/KATCHI'
         : File(source).parent.path;
+    if (platform == DevicePlatform.android) {
+      // La fin d'une réception montre la vignette de ce qui vient d'arriver.
+      final icon = await rootBundle.load('assets/icones/photo_clair.webp');
+      final batch = await files.begin(icon.lengthInBytes);
+      final name = 'vignette $mark.webp';
+      await put(batch, name, icon.buffer.asUint8List());
+      await batch.close();
+      final received = (await files.source(batch.places[name]!))!;
+      expect(
+        await const AndroidMediaLibrary().thumbnail(received, 256),
+        isNotEmpty,
+      );
+      await File('$root/$name').delete();
+    }
     expect(
       [
         await for (final file in Directory('$root/$folder').list())
@@ -653,7 +667,7 @@ void main() {
     }
     expect(outcome, isNotNull);
     if (outcome == 'prêt') {
-      expect(find.textContaining('J’ai créé un Wi-Fi'), findsOneWidget);
+      expect(find.textContaining('Wi-Fi créé'), findsOneWidget);
       final created = {...await const SystemLocalNetwork().addresses()}
           .difference({...before});
       expect(created, isNotEmpty);

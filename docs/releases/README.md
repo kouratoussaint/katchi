@@ -1,5 +1,14 @@
 # Livraisons et état des plateformes
 
+## 0.10.1 : corrections de la revue d'interface, en validation
+
+- Recevoir : nom lisible en écran sombre, marge autour des noms longs, « Arrêter » plus discret, et Tchi au lieu de cercles vides quand le code n'est pas encore là.
+- Appareils : la personne d'abord, le modèle en dessous. Deux téléphones du même modèle se distinguent.
+- Très grands caractères et petits téléphones : plus de mot coupé ni de consigne cachée sous les boutons ; le code à scanner cède de la place.
+- Fin d'une réception : aperçu de ce qui est arrivé, à toucher pour l'ouvrir.
+- « Personnes retenues » devient « Appareils retenus ».
+- Protocole inchangé : compatible avec la 0.10.0.
+
 ## 0.10.0 : rien de perdu, et le menu « Partager », en validation
 
 - Un partage arrêté garde les fichiers complets. « Réessayer » n'envoie que le reste. Il faut la 0.10 des deux côtés ; avec une version plus ancienne, le partage marche comme avant.

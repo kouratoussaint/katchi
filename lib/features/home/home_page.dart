@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/destinations.dart';
 import '../../app/navigation.dart';
+import '../../core/name_parts.dart';
 import '../../core/services.dart';
 import '../../design_system/design_system.dart';
 import '../devices/local_device.dart';
@@ -130,6 +131,12 @@ class _NameChip extends ConsumerWidget {
     final name = ref.watch(deviceNameProvider);
     if (name == null) return const SizedBox(height: 48);
     final platform = ref.watch(devicePlatformProvider);
+    final (:title, :model) = splitDeviceName(name);
+    // À l'étroit, le nom de la personne suffit.
+    final tight =
+        MediaQuery.sizeOf(context).width < 350 ||
+        MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final textTheme = Theme.of(context).textTheme;
     return Semantics(
       button: true,
       label: 'Mon nom pour les autres : $name',
@@ -144,19 +151,40 @@ class _NameChip extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  DrawnIcon(deviceIcon(platform), size: 17),
-                  const SizedBox(width: 4),
+                  if (!tight) ...[
+                    DrawnIcon(deviceIcon(platform), size: 17),
+                    const SizedBox(width: 6),
+                  ],
                   Flexible(
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelMedium
-                          ?.copyWith(fontSize: 13),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: model == null ? 2 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelMedium?.copyWith(
+                            fontSize: 13,
+                            height: 1.2,
+                          ),
+                        ),
+                        if (model != null && !tight)
+                          Text(
+                            model,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                              height: 1.2,
+                              color: context.palette.soft,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ],

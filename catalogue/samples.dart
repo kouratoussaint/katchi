@@ -34,11 +34,15 @@ class Scenario {
     this.overrides, {
     this.dark = false,
     this.empty = false,
+    this.name = 'Téléphone d’Awa',
     this.media,
     this.apps,
   });
 
   final bool dark;
+
+  /// Nom de cet appareil.
+  final String name;
 
   /// Vrai au tout premier lancement : ni partage ni personne retenue.
   final bool empty;
@@ -56,6 +60,7 @@ class Scenario {
     path,
     overrides,
     dark: true,
+    name: name,
     apps: apps,
     media: media,
   );
@@ -79,7 +84,7 @@ class Scenario {
     deviceActionsProvider.overrideWithValue(_devices),
     receiveActionsProvider.overrideWithValue(_receive),
     canScanQrProvider.overrideWithValue(true),
-    deviceNameProvider.overrideWithValue('Téléphone d’Awa'),
+    deviceNameProvider.overrideWithValue(name),
     transferActionsProvider.overrideWithValue(transfer),
     historyProvider.overrideWithValue(empty ? const [] : _history),
     clearHistoryProvider.overrideWithValue(_none),
@@ -474,6 +479,28 @@ const _offline = DiscoveryNoNetwork();
 Scenario _home(String id, String title, DiscoveryState state) =>
     Scenario(id, title, '/', [discoveryProvider.overrideWithValue(state)]);
 
+/// Deux téléphones du même modèle, et un nom sans personne.
+const _longNames = DiscoveryResults(
+  devices: [
+    Device(
+      id: 'l1',
+      name: 'Samsung Galaxy A14 de Aminata',
+      platform: DevicePlatform.android,
+    ),
+    Device(
+      id: 'l2',
+      name: 'Samsung Galaxy A14 de Issouf',
+      platform: DevicePlatform.android,
+    ),
+    Device(
+      id: 'l3',
+      name: 'Ordinateur HP de la comptabilité',
+      platform: DevicePlatform.windows,
+    ),
+  ],
+  searching: false,
+);
+
 ReceiveReady _ready([
   Announcement announcement = Announcement.active,
   WifiAccess? wifi,
@@ -522,6 +549,13 @@ final scenarios = [
       'appareils',
       'point-actif',
       'reglages-bluetooth-refuse',
+      // Fonds de couleur : ils gardent leurs propres teintes.
+      'destinataire',
+      'reception-prete',
+      'reception-point',
+      'reception-creation',
+      'attente',
+      'termine',
     }.contains(scenario.id))
       scenario.inDark,
 ];
@@ -689,6 +723,18 @@ final _light = [
     const ReceiveInactive(),
   ),
   _receiving('reception-prete', 'Recevoir, prêt', _ready()),
+  Scenario('accueil-noms-longs', 'Accueil, noms longs', '/', [
+    discoveryProvider.overrideWithValue(_longNames),
+  ], name: 'Samsung Galaxy A14 de Toussaint'),
+  Scenario(
+    'destinataire-noms-longs',
+    'Choix du destinataire, noms longs',
+    '/envoyer/sacoche/destinataire',
+    [
+      sendSelectionProvider.overrideWithValue(_selection),
+      discoveryProvider.overrideWithValue(_longNames),
+    ],
+  ),
   _receiving(
     'reception-qr-seul',
     'Recevoir, joignable par QR Code seulement',

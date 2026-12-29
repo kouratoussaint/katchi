@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/name_parts.dart';
 import '../../core/models/device.dart';
 import '../../design_system/design_system.dart';
 
@@ -21,6 +22,8 @@ class DevicePeer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final (:title, :model) = splitDeviceName(device.name);
+    final detail = model ?? device.platform.label;
     final badge = DeviceBadge(
       name: device.name,
       platform: device.platform,
@@ -36,11 +39,7 @@ class DevicePeer extends StatelessWidget {
         onTap: onTap,
         borderRadius: KatchiRadius.medium,
         child: asRow
-            ? KatchiRow(
-                leading: badge,
-                title: device.name,
-                subtitle: device.platform.label,
-              )
+            ? KatchiRow(leading: badge, title: title, subtitle: detail)
             : SizedBox(
                 width: width,
                 child: Padding(
@@ -51,13 +50,21 @@ class DevicePeer extends StatelessWidget {
                       badge,
                       const SizedBox(height: 4),
                       Text(
-                        device.name,
-                        maxLines: 2,
+                        title,
+                        maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: textTheme.titleSmall?.copyWith(height: 1.2),
                       ),
-                      Text(device.platform.label, style: textTheme.bodySmall),
+                      Text(
+                        detail,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: context.palette.soft,
+                        ),
+                      ),
                     ],
                   ),
                 ),

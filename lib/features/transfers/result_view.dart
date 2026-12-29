@@ -12,6 +12,7 @@ import '../../core/models/transfer.dart';
 import '../../core/services.dart';
 import '../../design_system/design_system.dart';
 import 'open_received.dart';
+import 'received_thumbs.dart';
 import 'transfers_state.dart';
 
 /// Fin d'un partage : la fête s'il est complet, sinon ce qui s'est passé.
@@ -106,6 +107,13 @@ class ResultView extends ConsumerWidget {
         if (label != 'Ouvrir le dossier')
           SoftButton(label: 'Ouvrir le dossier', onPressed: openFolder),
     ];
+    final shown = sent || !completed
+        ? const <SharedItem>[]
+        : [
+            for (final item in result.items)
+              if (item.place != null) item,
+          ];
+    final homeButton = SoftButton(label: 'Retour à l’accueil', onPressed: home);
     final flood = !completed
         ? null
         : sent
@@ -125,11 +133,21 @@ class ResultView extends ConsumerWidget {
           Expanded(
             child: Moment(
               pose: pose,
-              size: completed ? 196 : 150,
+              size: !completed
+                  ? 150
+                  : shown.isEmpty
+                  ? 196
+                  : context.isShort
+                  ? 116
+                  : 146,
               title: title,
               message: kept == null ? message : '$message $kept',
             ),
           ),
+          if (shown.isNotEmpty) ...[
+            ReceivedThumbs(shown),
+            const SizedBox(height: 16),
+          ],
           Center(
             child: MaxWidth(
               420,
@@ -143,14 +161,15 @@ class ResultView extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
                   ],
-                  if (extras.isNotEmpty) ...[
-                    ButtonPair(
-                      first: extras.first,
-                      second: extras.length > 1 ? extras[1] : null,
-                    ),
-                    const SizedBox(height: 10),
+                  if (extras.length == 1)
+                    ButtonPair(first: extras.first, second: homeButton)
+                  else ...[
+                    if (extras.isNotEmpty) ...[
+                      ButtonPair(first: extras[0], second: extras[1]),
+                      const SizedBox(height: 10),
+                    ],
+                    homeButton,
                   ],
-                  SoftButton(label: 'Retour à l’accueil', onPressed: home),
                 ],
               ),
             ),

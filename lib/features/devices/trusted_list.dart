@@ -35,7 +35,7 @@ class TrustedList extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     if (devices.isEmpty) {
       return Text(
-        'Personne pour le moment. Après un premier partage, je peux retenir '
+        'Aucun pour le moment. Après un premier partage, je peux retenir '
         'votre proche.',
         style: Theme.of(context).textTheme.bodyMedium
             ?.copyWith(color: context.palette.soft),

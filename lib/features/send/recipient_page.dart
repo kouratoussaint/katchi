@@ -68,7 +68,7 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
         : null;
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final asList =
-        devices.length > Radar.spots.length ||
+        devices.length > (context.isShort ? 2 : Radar.spots.length) ||
         scale > 1.15 ||
         MediaQuery.sizeOf(context).height < 560;
 

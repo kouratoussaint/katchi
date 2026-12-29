@@ -92,12 +92,17 @@ class _ActionCardState extends State<ActionCard> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          widget.title,
-                          textAlign: TextAlign.center,
-                          style: textTheme.titleLarge?.copyWith(
-                            fontSize: 17,
-                            color: widget.foreground,
+                        // Jamais coupé en deux, même en très grands caractères.
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            widget.title,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: textTheme.titleLarge?.copyWith(
+                              fontSize: 17,
+                              color: widget.foreground,
+                            ),
                           ),
                         ),
                         Text(

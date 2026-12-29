@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/name_parts.dart';
 import '../../core/format.dart';
 import '../../core/models/device.dart';
 import '../../core/models/file_item.dart';
@@ -85,7 +86,7 @@ String fileDetail(FileItem item) {
 KatchiIcon deviceIcon(DevicePlatform platform) =>
     platform.isMobile ? KatchiIcon.telephone : KatchiIcon.ordinateur;
 
-/// Pastille d'une personne : l'initiale de son appareil, et son type.
+/// Pastille d'un appareil : l'initiale de sa personne, et son type.
 class DeviceBadge extends StatelessWidget {
   const DeviceBadge({
     super.key,
@@ -126,7 +127,7 @@ class DeviceBadge extends StatelessWidget {
                 border: Border.all(color: Colors.white, width: size * 0.06),
               ),
               child: Text(
-                name.characters.first.toUpperCase(),
+                splitDeviceName(name).title.characters.first.toUpperCase(),
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
                   fontFamily: 'Poppins',

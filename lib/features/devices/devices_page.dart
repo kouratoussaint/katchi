@@ -87,7 +87,7 @@ class DevicesPage extends ConsumerWidget {
         ],
       ),
     );
-    const known = Section(title: 'Personnes retenues', child: TrustedList());
+    const known = Section(title: 'Appareils retenus', child: TrustedList());
     return KatchiPage(
       title: AppDestination.devices.label,
       onBack: context.isWide
