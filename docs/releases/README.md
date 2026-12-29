@@ -1,18 +1,18 @@
 # Livraisons et état des plateformes
 
-## 0.12.0 : appareils de confiance, en validation
+## 0.12.0 : appareils de confiance, validé le 29/12/2026
 
 - Un appareil retenu peut devenir « de confiance » : ses fichiers arrivent sans demander. Réglage dans Réglages et Appareils, ou case à cocher sur la demande.
 - KATCHI est alors prêt à recevoir dès son ouverture. Sur téléphone, il doit rester ouvert ; sur ordinateur, la fenêtre peut être fermée.
 - La recherche de Wi-Fi proches s'arrête quand la fenêtre est cachée.
 
-## 0.11.1 : application Android plus légère, en validation
+## 0.11.1 : application Android plus légère, validé le 29/12/2026
 
 - Un seul fichier pour les téléphones récents et anciens, sans la version pour émulateurs, avec le code compressé.
 - Logos embarqués dans un format plus léger, points identiques ; logo complet inutilisé retiré.
 - La compilation échoue si le fichier dépasse 40 Mo ou contient un autre processeur (`tool/verifier_apk.py`).
 
-## 0.11.0 : le Wi-Fi du téléphone, visible sur l'ordinateur, en validation
+## 0.11.0 : le Wi-Fi du téléphone, visible sur l'ordinateur, validé le 29/12/2026
 
 - Android 10 et plus : le Wi-Fi créé par KATCHI s'appelle `DIRECT-KA-KATCHI-4821-Prénom`, avec un mot de passe court déduit de son numéro (`katchi4821`). Ce numéro reste le même pour un téléphone. Si le Wi-Fi est éteint, Android propose de l'allumer.
 - Mac et Windows : KATCHI voit ce Wi-Fi dans Accueil, Envoyer, Recevoir et Appareils, et le rejoint d'un clic. Le système demande l'accord « position » la première fois (Mac, Windows 11 24H2). Refusé, KATCHI donne le nom et le mot de passe à choisir à la main.
@@ -20,7 +20,7 @@
 - Du téléphone vers l'ordinateur aussi : créer le Wi-Fi depuis Envoyer, puis « Se connecter » sur l'ordinateur.
 - À confirmer sur de vrais appareils : la connexion du Mac et du PC. Les machines d'essai n'ont pas de carte Wi-Fi.
 
-## 0.10.1 : corrections de la revue d'interface, en validation
+## 0.10.1 : corrections de la revue d'interface, validé le 29/12/2026
 
 - Recevoir : nom lisible en écran sombre, marge autour des noms longs, « Arrêter » plus discret, et Tchi au lieu de cercles vides quand le code n'est pas encore là.
 - Appareils : la personne d'abord, le modèle en dessous. Deux téléphones du même modèle se distinguent.
@@ -29,7 +29,7 @@
 - « Personnes retenues » devient « Appareils retenus ».
 - Protocole inchangé : compatible avec la 0.10.0.
 
-## 0.10.0 : rien de perdu, et le menu « Partager », en validation
+## 0.10.0 : rien de perdu, et le menu « Partager », validé le 29/12/2026
 
 - Un partage arrêté garde les fichiers complets. « Réessayer » n'envoie que le reste. Il faut la 0.10 des deux côtés ; avec une version plus ancienne, le partage marche comme avant.
 - Android : KATCHI dans le menu « Partager » des autres applications (photos, vidéos, musiques, documents, un ou plusieurs). Les textes seuls attendront.
@@ -40,7 +40,7 @@
 
 iPhone et Windows n'ont pas encore de menu « Partager » : iPhone demande un compte développeur Apple.
 
-## 0.9.0 : Wi-Fi créé tout seul et appareils à proximité, en validation
+## 0.9.0 : Wi-Fi créé tout seul et appareils à proximité, validé le 29/12/2026
 
 - Sur Android 8 et plus, toucher Recevoir sans aucun réseau crée le Wi-Fi KATCHI et montre le code à scanner. « Arrêter » l'éteint. Un simple redémarrage ou une coupure passagère n'en crée pas.
 - Côté envoi, sans réseau, KATCHI propose tout de suite de scanner le code.
@@ -49,7 +49,7 @@ iPhone et Windows n'ont pas encore de menu « Partager » : iPhone demande un co
 - Corrigé : sur les téléphones à puce Unisoc, le réseau mobile pouvait passer pour un Wi-Fi.
 - Compatible avec la 0.8.0.
 
-## 0.8.0 : sacoche, détail des partages, code à taper et barre du Mac, en validation
+## 0.8.0 : sacoche, détail des partages, code à taper et barre du Mac, validé le 29/12/2026
 
 - Envoyer s'ouvre sur « Tout » : photos, vidéos, musiques et documents se choisissent ensemble. « Votre sacoche » les range ensuite par type, avant de choisir à qui les envoyer.
 - Détail de chaque partage, dès la fin ou depuis la liste : avec qui, quand, durée, vitesse, et pour chaque fichier son nom, sa taille et son heure d'arrivée. Les partages d'avant la 0.8.0 n'ont pas cette liste.
@@ -57,14 +57,14 @@ iPhone et Windows n'ont pas encore de menu « Partager » : iPhone demande un co
 - Mac : icône dans la barre du haut, avec Envoyer, Recevoir, Transferts, dossier et Réglages. Fermer la fenêtre laisse KATCHI ouverte ; « Quitter KATCHI » la ferme. Réglable.
 - Une première connexion demande la 0.8.0 des deux côtés. Les appareils déjà retenus et le scan du code continuent avec la 0.4.0 et plus.
 
-## 0.7.1 : bouton retour, en validation
+## 0.7.1 : bouton retour, validé le 29/12/2026
 
 - Le bouton ou le geste retour d'Android rouvre l'écran précédent : la sous-page se ferme, puis la section d'avant revient telle qu'elle était.
 - Sur l'accueil, un premier appui affiche « Appuyez encore sur Retour pour quitter », un second quitte.
 - Pendant un partage, KATCHI demande avant de quitter.
 - Corrigé : sur Android 16, le système pouvait fermer l'application sans la prévenir.
 
-## 0.7.0 : envoi d'applications, en validation
+## 0.7.0 : envoi d'applications, validé le 29/12/2026
 
 - Sur Android, onglet « Applis » : les applications installées par la personne, avec leur icône. Celles du système n'y sont pas.
 - Une application faite de plusieurs morceaux part entière, et arrive dans son propre dossier.
@@ -76,7 +76,7 @@ iPhone et Windows n'ont pas encore de menu « Partager » : iPhone demande un co
 - Protocole inchangé depuis la 0.4.0.
 - À prévoir pour le Play Store : déclarer `REQUEST_INSTALL_PACKAGES`. Le partage de fichiers fait partie des usages admis, à condition que la fiche le présente comme une fonction principale.
 
-## 0.6.0 : refonte de l'interface, en validation
+## 0.6.0 : refonte de l'interface, validé le 29/12/2026
 
 - Nouveaux écrans, textes simples, animations, sons et écran sombre, avec Tchi pour guide.
 - Photos, vidéos et musique du téléphone à choisir directement dans KATCHI sur Android.
@@ -87,7 +87,7 @@ iPhone et Windows n'ont pas encore de menu « Partager » : iPhone demande un co
 - Protocole inchangé depuis la 0.4.0.
 - À prévoir pour le Play Store : déclarer l'accès aux photos, aux vidéos et à la musique, et le justifier.
 
-## 0.5.0 : Lot 06, en validation
+## 0.5.0 : Lot 06, validé le 29/12/2026
 
 - Point d'accès créé par un téléphone Android, et rejoint par QR Code depuis un autre.
 - Guide « Sans Wi-Fi commun » pour chaque système.
@@ -96,7 +96,7 @@ iPhone et Windows n'ont pas encore de menu « Partager » : iPhone demande un co
 - Confirmation avant de quitter pendant un transfert, sur ordinateur.
 - Compatible avec la 0.4.0.
 
-## 0.4.0 : Lot 05, en validation
+## 0.4.0 : Lot 05, validé le 29/12/2026
 
 - Pause et reprise depuis les deux appareils.
 - Après une coupure, le transfert reprend seul là où il s'était arrêté, pendant 10 minutes.
