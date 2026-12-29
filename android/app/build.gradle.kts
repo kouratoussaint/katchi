@@ -31,6 +31,28 @@ android {
         versionName = flutter.versionName
     }
 
+    // Fichier à partager le plus léger possible : le code y est compressé, et
+    // seuls les processeurs demandés y figurent. Le Play Store trie lui-même.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = gradle.startParameter.taskNames.none {
+                it.contains("bundle", ignoreCase = true)
+            }
+            val wanted = (project.findProperty("target-platform") as String?)?.split(",")
+            if (wanted != null) {
+                mapOf(
+                    "android-arm" to "armeabi-v7a",
+                    "android-arm64" to "arm64-v8a",
+                    "android-x64" to "x86_64",
+                ).forEach { (platform, folder) ->
+                    if (platform !in wanted) excludes += "lib/$folder/**"
+                }
+                // Que des composants, sans KATCHI : il ne démarrerait pas.
+                excludes += "lib/x86/**"
+            }
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

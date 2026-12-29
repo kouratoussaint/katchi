@@ -18,6 +18,12 @@ logo = Image.open(BRANDING / "katchi_logo_officiel.png").convert("RGBA")
 symbol = logo.crop((196, 64, 1300, 565))
 symbol.save(BRANDING / "katchi_symbole.png")
 logo.crop((196, 566, 1340, 786)).save(BRANDING / "katchi_nom.png")
+# Copies embarquées dans l'application : mêmes points exactement, moins lourdes.
+for name in ("symbole", "nom"):
+    Image.open(BRANDING / f"katchi_{name}.png").save(
+        BRANDING / f"katchi_{name}.webp",
+        lossless=True, quality=100, method=6, exact=True,
+    )
 logo.crop((140, 64, 1382, 857)).save(BRANDING / "katchi_logo_signature.png")
 
 

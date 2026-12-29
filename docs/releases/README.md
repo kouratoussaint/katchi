@@ -1,5 +1,11 @@
 # Livraisons et état des plateformes
 
+## 0.11.1 : application Android plus légère, en validation
+
+- Un seul fichier pour les téléphones récents et anciens, sans la version pour émulateurs, avec le code compressé.
+- Logos embarqués dans un format plus léger, points identiques ; logo complet inutilisé retiré.
+- La compilation échoue si le fichier dépasse 40 Mo ou contient un autre processeur (`tool/verifier_apk.py`).
+
 ## 0.11.0 : le Wi-Fi du téléphone, visible sur l'ordinateur, en validation
 
 - Android 10 et plus : le Wi-Fi créé par KATCHI s'appelle `DIRECT-KA-KATCHI-4821-Prénom`, avec un mot de passe court déduit de son numéro (`katchi4821`). Ce numéro reste le même pour un téléphone. Si le Wi-Fi est éteint, Android propose de l'allumer.

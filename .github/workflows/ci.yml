@@ -49,7 +49,8 @@ jobs:
         include:
           - cible: Android
             machine: ubuntu-latest
-            commande: flutter build apk --release
+            # Une version pour l'émulateur, puis celle des vrais téléphones.
+            commande: flutter build apk --release --target-platform android-x64 && mv build/app/outputs/flutter-apk/app-release.apk essai-release.apk && flutter build apk --release --target-platform android-arm,android-arm64 && python3 tool/verifier_apk.py build/app/outputs/flutter-apk/app-release.apk
             resultat: build/app/outputs/flutter-apk/app-release.apk
           - cible: Windows
             machine: windows-latest
@@ -98,6 +99,15 @@ jobs:
           path: ${{ matrix.resultat }}
           if-no-files-found: error
           retention-days: 14
+
+      - name: Conserver la version pour émulateur
+        if: matrix.cible == 'Android'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: essai-android
+          path: essai-release.apk
+          if-no-files-found: error
+          retention-days: 3
 
   fenetre-macos:
     name: Redimensionnement macOS
@@ -215,7 +225,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
+          name: essai-android
+      # Certains émulateurs savent traduire la version des vrais téléphones.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
           name: KATCHI-Android
+          path: livree
       - name: Autoriser l'accélération de l'émulateur
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -225,7 +240,7 @@ jobs:
           api-level: ${{ matrix.version }}
           arch: x86_64
           target: google_apis
-          script: bash tool/essai_retour_android.sh && bash tool/essai_partage_android.sh
+          script: bash tool/essai_retour_android.sh && bash tool/essai_partage_android.sh && bash tool/essai_version_livree.sh
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

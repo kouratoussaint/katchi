@@ -4,7 +4,7 @@
 set -uo pipefail
 mkdir -p retour
 paquet=com.fasosoft.katchi
-adb install -r "$(find . -name '*release.apk' | head -1)" || exit 1
+adb install -r "essai-release.apk" || exit 1
 
 lecture=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
 largeur=${lecture%x*}

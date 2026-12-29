@@ -12,7 +12,7 @@ class KatchiHorizontalLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = Image.asset(
-      'assets/branding/katchi_nom.png',
+      'assets/branding/katchi_nom.webp',
       height: height * 0.58,
       filterQuality: FilterQuality.medium,
     );
@@ -24,7 +24,7 @@ class KatchiHorizontalLogo extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Image.asset(
-            'assets/branding/katchi_symbole.png',
+            'assets/branding/katchi_symbole.webp',
             height: height,
             filterQuality: FilterQuality.medium,
           ),
