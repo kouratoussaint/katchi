@@ -614,7 +614,7 @@ void main() {
         : File(source).parent.path;
     if (platform == DevicePlatform.android) {
       // La fin d'une réception montre la vignette de ce qui vient d'arriver.
-      final icon = await rootBundle.load('assets/icones/photo_clair.webp');
+      final icon = await rootBundle.load('assets/tchi/show_fixe.webp');
       final batch = await files.begin(icon.lengthInBytes);
       final name = 'vignette $mark.webp';
       await put(batch, name, icon.buffer.asUint8List());
