@@ -9,6 +9,7 @@ import '../../design_system/design_system.dart';
 import '../send/send_page.dart';
 import '../send/send_state.dart';
 import '../transfers/open_received.dart';
+import '../transfers/received_thumbs.dart';
 import '../transfers/transfers_state.dart';
 import 'history_state.dart';
 
@@ -191,7 +192,11 @@ class SharePage extends ConsumerWidget {
                     onTap: here ? () => openReceived(context, ref, item) : null,
                     leading: IconTile(
                       bare: true,
-                      child: DrawnIcon(fileIcon(file.kind), size: 31),
+                      child: here && at != null
+                          ? SizedBox.expand(
+                              child: ReceivedPreviewImage(item, iconSize: 31),
+                            )
+                          : DrawnIcon(fileIcon(file.kind), size: 31),
                     ),
                     title: file.name,
                     subtitle: part != null

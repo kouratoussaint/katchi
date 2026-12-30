@@ -46,23 +46,44 @@ class FileThumb extends ConsumerWidget {
         ),
       );
     }
-    final visual = item.kind == FileKind.image || item.kind == FileKind.video;
-    if (!visual) return icon;
-    if (item.id.startsWith('content://')) {
+    final previews = ref.watch(previewCacheProvider);
+    final preview = previews == null || !item.kind.hasPreview
+        ? icon
+        : _Thumbnail(
+            load: () => previews.of((item.id, item.name, item.bytes)),
+            id: item.id,
+            icon: icon,
+            // Un document se reconnaît à son titre.
+            alignment:
+                item.kind.isDocument && item.kind != FileKind.presentation
+                ? Alignment.topCenter
+                : Alignment.center,
+            film: item.kind == FileKind.video,
+            iconSize: iconSize,
+          );
+    if (item.kind == FileKind.image || item.kind == FileKind.video) {
       final cache = ref.watch(thumbnailCacheProvider);
-      if (cache == null) return icon;
-      return _Thumbnail(load: () => cache.of(item.id), id: item.id, icon: icon);
+      if (item.id.startsWith('content://') && cache != null) {
+        return _Thumbnail(
+          load: () => cache.of(item.id),
+          id: item.id,
+          icon: preview,
+          film: item.kind == FileKind.video,
+          iconSize: iconSize,
+        );
+      }
+      if (item.kind == FileKind.image && !kIsWeb) {
+        return Image.file(
+          File(item.id),
+          fit: BoxFit.cover,
+          cacheWidth: 256,
+          excludeFromSemantics: true,
+          // Un format que Flutter ne lit pas, le système le connaît peut-être.
+          errorBuilder: (_, _, _) => preview,
+        );
+      }
     }
-    if (item.kind == FileKind.image && !kIsWeb) {
-      return Image.file(
-        File(item.id),
-        fit: BoxFit.cover,
-        cacheWidth: 256,
-        excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => icon,
-      );
-    }
-    return icon;
+    return preview;
   }
 }
 
@@ -72,7 +93,16 @@ class _Thumbnail extends StatefulWidget {
     required this.id,
     required this.icon,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
+    this.film = false,
+    this.iconSize = 25,
   });
+
+  final Alignment alignment;
+
+  /// Vrai pour une vidéo, reconnaissable à son bouton de lecture.
+  final bool film;
+  final double iconSize;
 
   final BoxFit fit;
 
@@ -98,13 +128,41 @@ class _ThumbnailState extends State<_Thumbnail> {
     future: _bytes,
     builder: (context, snapshot) => switch (snapshot.data) {
       null => widget.icon,
-      final bytes => Image.memory(
-        bytes,
-        fit: widget.fit,
-        gaplessPlayback: true,
-        excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => widget.icon,
+      final bytes => Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.memory(
+            bytes,
+            fit: widget.fit,
+            alignment: widget.alignment,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => widget.icon,
+          ),
+          if (widget.film) Center(child: _Play(size: widget.iconSize)),
+        ],
       ),
     },
+  );
+}
+
+class _Play extends StatelessWidget {
+  const _Play({required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: const BoxDecoration(
+      color: Color(0xB3071B49),
+      shape: BoxShape.circle,
+    ),
+    child: Icon(
+      Icons.play_arrow_rounded,
+      size: size * 0.72,
+      color: KatchiColors.white,
+    ),
   );
 }

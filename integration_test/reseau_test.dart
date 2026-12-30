@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show SizedBox, Text;
+import 'package:flutter/widgets.dart' show SizedBox, Text, decodeImageFromList;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:katchi/app/app.dart';
 import 'package:katchi/core/background.dart';
 import 'package:katchi/core/models/device.dart';
+import 'package:katchi/core/models/file_item.dart';
 import 'package:katchi/core/models/transfer.dart';
 import 'package:katchi/core/notifications.dart';
 import 'package:katchi/core/services.dart';
@@ -32,6 +33,7 @@ import 'package:katchi/storage/app_library.dart';
 import 'package:katchi/storage/local_store.dart';
 import 'package:katchi/storage/media_library.dart';
 import 'package:katchi/storage/outgoing_files.dart';
+import 'package:katchi/storage/previews.dart';
 import 'package:katchi/storage/received_files.dart';
 import 'package:katchi/storage/system_storage.dart';
 import 'package:katchi/transfer/protocol/manifest.dart';
@@ -43,6 +45,7 @@ import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../test/transfer/relay.dart';
+import 'apercus.dart';
 
 /// Vrais services du système : trousseau, mDNS et connexions TLS sur la carte
 /// réseau. Les deux rôles tournent sur la même machine ; l'essai entre deux
@@ -638,6 +641,52 @@ void main() {
       await expectLater(files.open(place), throwsA(isA<MissingFile>()));
     }
     await Directory('$root/$folder').delete(recursive: true);
+  });
+
+  test('aperçus : page, image de vidéo, pochette', () async {
+    final platform = ProviderContainer().read(devicePlatformProvider);
+    final files = await systemReceivedFiles(platform);
+    final previews = SystemPreviews(platform);
+    final folder = 'Aperçus ${DateTime.now().millisecondsSinceEpoch}';
+    final made = <String, String>{};
+    for (final MapEntry(key: name, value: text) in previewFiles.entries) {
+      final bytes = base64Decode(text);
+      final batch = await files.begin(bytes.length);
+      final path = '$folder $name';
+      final output = await batch.createFile(path);
+      await output.write(bytes);
+      await output.keep();
+      await batch.close();
+      final source = (await files.source(batch.places[path]!))!;
+      final preview = await previews.of(
+        FileItem.file(id: source, name: name, bytes: bytes.length),
+      );
+      if (preview != null) {
+        // Flutter doit savoir l'afficher.
+        final image = await decodeImageFromList(preview);
+        made[name] = '${image.width} x ${image.height}';
+      }
+      final real = platform == DevicePlatform.android
+          ? '/storage/emulated/0/Download/KATCHI/$path'
+          : source;
+      await File(real).delete();
+    }
+    debugPrint('aperçus : $made');
+    // Windows ne sait lire un PDF, une vidéo ou une pochette que si une
+    // application l'y aide : la machine d'essai n'en a pas toujours.
+    expect(
+      made.keys,
+      containsAll(switch (platform) {
+        DevicePlatform.android => [
+          'page.pdf',
+          'film.mp4',
+          'pochette.mp3',
+          'diapo.pptx',
+        ],
+        DevicePlatform.windows => ['diapo.pptx', 'photo.jpg'],
+        _ => ['page.pdf', 'film.mp4', 'diapo.pptx'],
+      }),
+    );
   });
 
   test('la mise en veille est suspendue puis rétablie', () async {

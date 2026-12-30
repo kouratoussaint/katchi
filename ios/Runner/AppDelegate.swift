@@ -44,6 +44,7 @@ import UserNotifications
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     registerBackground(engineBridge.applicationRegistrar.messenger())
+    PreviewChannel.register(engineBridge.applicationRegistrar.messenger())
     registerFiles(engineBridge.applicationRegistrar.messenger())
   }
 

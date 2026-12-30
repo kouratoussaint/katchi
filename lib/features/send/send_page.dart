@@ -723,6 +723,9 @@ class _MediaPaneState extends ConsumerState<_MediaPane> {
                 itemBuilder: (_, i) => FileTile(
                   item: items[i].file,
                   duration: items[i].duration,
+                  named:
+                      items[i].file.kind != FileKind.image &&
+                      items[i].file.kind != FileKind.video,
                   selected: widget.selection.checkedIds.contains(
                     items[i].file.id,
                   ),
@@ -1113,7 +1116,11 @@ class FileTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.duration,
+    this.named = true,
   });
+
+  /// Faux pour les photos et vidéos de la galerie : l'image suffit.
+  final bool named;
 
   final FileItem item;
   final bool selected;
@@ -1152,57 +1159,30 @@ class FileTile extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Padding(
-                  // Une durée et un nom dessous : l'icône leur laisse la place.
-                  padding: EdgeInsets.only(
-                    bottom: duration != null && item.kind == FileKind.audio
-                        ? 34
-                        : 0,
-                  ),
-                  child: FileThumb(
-                    item: item,
-                    iconSize: 36,
-                    background: context.palette.card,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          FileThumb(
+                            item: item,
+                            iconSize: 34,
+                            background: context.palette.card,
+                          ),
+                          if (duration case final duration?)
+                            Positioned(
+                              left: 7,
+                              bottom: 6,
+                              child: _Length(duration),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (named) _TileName(item),
+                  ],
                 ),
-                // Sans image à voir, il faut au moins un nom. Une vidéo venue
-                // d'un ordinateur n'a pas toujours d'image.
-                if (item.kind != FileKind.image &&
-                    (item.kind != FileKind.video || duration == null))
-                  Positioned(
-                    left: 6,
-                    right: 6,
-                    bottom: duration == null ? 6 : 26,
-                    child: Text(
-                      item.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                if (duration case final duration?)
-                  Positioned(
-                    left: 7,
-                    bottom: 7,
-                    child: DecoratedBox(
-                      decoration: const BoxDecoration(
-                        color: Color(0xD9071B49),
-                        borderRadius: BorderRadius.all(Radius.circular(7)),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        child: Text(
-                          formatDuration(duration),
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: KatchiColors.white),
-                        ),
-                      ),
-                    ),
-                  ),
                 Positioned(
                   right: 7,
                   top: 7,
@@ -1336,6 +1316,7 @@ class FileLine extends StatelessWidget {
               _Check(selected: selected, time: time, outlined: true),
               const SizedBox(width: 14),
               IconTile(
+                size: 46,
                 bare: true,
                 child: SizedBox.expand(
                   child: FileThumb(
@@ -1357,6 +1338,59 @@ class FileLine extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Sous l'aperçu, l'icône dit encore le type.
+class _TileName extends StatelessWidget {
+  const _TileName(this.item);
+
+  final FileItem item;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: context.palette.line)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 6, 7),
+      child: Row(
+        children: [
+          DrawnIcon(fileIcon(item.kind), size: 13),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              item.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Length extends StatelessWidget {
+  const _Length(this.duration);
+
+  final Duration duration;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      color: Color(0xD9071B49),
+      borderRadius: BorderRadius.all(Radius.circular(7)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      child: Text(
+        formatDuration(duration),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: KatchiColors.white),
+      ),
+    ),
+  );
 }
 
 class _Check extends StatelessWidget {
@@ -1385,6 +1419,10 @@ class _Check extends StatelessWidget {
         decoration: const BoxDecoration(
           color: KatchiColors.blue,
           borderRadius: BorderRadius.all(Radius.circular(8)),
+          // Se détache d'une image de la même couleur.
+          border: Border.fromBorderSide(
+            BorderSide(color: KatchiColors.white, width: 1.5),
+          ),
         ),
         child: const Icon(
           KatchiIcons.coche,

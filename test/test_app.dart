@@ -12,6 +12,7 @@ import 'package:katchi/core/stand_by.dart';
 import 'package:katchi/storage/app_library.dart';
 import 'package:katchi/storage/local_store.dart';
 import 'package:katchi/storage/media_library.dart';
+import 'package:katchi/storage/previews.dart';
 
 import 'network/fakes.dart';
 
@@ -35,6 +36,7 @@ Future<void> pumpKatchi(
   DevicePlatform platform = DevicePlatform.android,
   List<Override> overrides = const [],
   MediaLibrary? media,
+  Previews? previews,
   AppLibrary? apps,
   FakeSounds? sounds,
   MenuBar? menuBar,
@@ -71,6 +73,7 @@ Future<void> pumpKatchi(
         notificationsProvider.overrideWithValue(FakeNotifications()),
         soundPlayerProvider.overrideWithValue(sounds ?? FakeSounds()),
         mediaLibraryProvider.overrideWithValue(media),
+        previewsProvider.overrideWithValue(previews),
         appLibraryProvider.overrideWithValue(apps),
         menuBarProvider.overrideWithValue(menuBar),
         incomingShareProvider.overrideWithValue(share),

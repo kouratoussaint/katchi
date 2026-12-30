@@ -17,6 +17,7 @@ import '../storage/app_library.dart';
 import '../storage/local_store.dart';
 import '../storage/media_library.dart';
 import '../storage/outgoing_files.dart';
+import '../storage/previews.dart';
 import '../storage/received_files.dart';
 import '../storage/system_storage.dart';
 import 'activity.dart';
@@ -157,6 +158,11 @@ final mediaLibraryProvider = Provider<MediaLibrary?>(
   (ref) => ref.watch(devicePlatformProvider) == DevicePlatform.android
       ? const AndroidMediaLibrary()
       : null,
+);
+
+/// Première page, image de vidéo, pochette.
+final previewsProvider = Provider<Previews?>(
+  (ref) => SystemPreviews(ref.watch(devicePlatformProvider)),
 );
 
 /// Nulle hors d'Android.

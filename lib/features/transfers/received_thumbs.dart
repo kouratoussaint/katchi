@@ -21,15 +21,13 @@ typedef ReceivedPreview = ({String place, FileKind kind, int bytes});
 /// là, ou s'il serait trop lourd à dessiner : son icône le remplace.
 final receivedSourceProvider = FutureProvider.autoDispose
     .family<String?, ReceivedPreview>((ref, item) async {
-      if (item.kind != FileKind.image && item.kind != FileKind.video) {
-        return null;
-      }
+      if (!item.kind.hasPreview) return null;
       try {
         final files = await ref.watch(receivedFilesProvider.future);
         final source = await files.source(item.place);
         // Sur Android, c'est le système qui prépare la vignette.
         if (source == null || source.startsWith('content://')) return source;
-        return item.kind == FileKind.image &&
+        return item.kind != FileKind.image ||
                 await isLightImage(File(source), item.bytes)
             ? source
             : null;
@@ -85,7 +83,7 @@ class ReceivedThumbs extends ConsumerWidget {
           _Tile(
             label: 'Ouvrir ${item.name}',
             onTap: () => openReceived(context, ref, item),
-            child: _Preview(item),
+            child: ReceivedPreviewImage(item),
           ),
         if (!all)
           _Tile(
@@ -104,10 +102,12 @@ class ReceivedThumbs extends ConsumerWidget {
   }
 }
 
-class _Preview extends ConsumerWidget {
-  const _Preview(this.item);
+/// Aperçu d'un élément reçu et rangé, sinon l'icône de son type.
+class ReceivedPreviewImage extends ConsumerWidget {
+  const ReceivedPreviewImage(this.item, {super.key, this.iconSize = 30});
 
   final SharedItem item;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -121,8 +121,12 @@ class _Preview extends ConsumerWidget {
         )
         .value;
     return source == null
-        ? Center(child: DrawnIcon(fileIcon(item.kind), size: 30))
-        : FileThumb(item: item.file(source), iconSize: 30);
+        ? Center(child: DrawnIcon(fileIcon(item.kind), size: iconSize))
+        : FileThumb(
+            item: item.file(source),
+            iconSize: iconSize,
+            background: Colors.transparent,
+          );
   }
 }
 

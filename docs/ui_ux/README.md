@@ -25,7 +25,7 @@ Maquette « KATCHI avec Tchi », validée le 25/12/2026. Logo, nom, signature, c
 - **Écran sombre** et **sons**, réglables. Les sons sont courts, se taisent en mode silencieux et ne coupent pas la musique.
 - **Sacoche** : tous les types se choisissent ensemble, puis sont rangés par type avant de choisir à qui les envoyer.
 - **Fichiers** : sur Android, photos, vidéos et musique s'affichent dans KATCHI, après accord, catégorie par catégorie. Un refus laisse le sélecteur du système. Ailleurs, le sélecteur du système.
-- Un fichier annoncé par l'autre appareil n'est jamais ouvert : les vignettes viennent de fichiers choisis ici ou, à la fin d'une réception, de fichiers acceptés, vérifiés et rangés. Une image de plus de 40 Mo ou de 120 millions de points garde son icône.
+- Un fichier annoncé par l'autre appareil n'est jamais ouvert : les vignettes viennent de fichiers choisis ici ou, à la fin d'une réception, de fichiers acceptés, vérifiés et rangés. Les autres aperçus (PDF, vidéo, pochette, document) sont préparés par le système, deux à la fois, dans `lib/storage/previews.dart`. Une image de plus de 40 Mo ou de 120 millions de points garde son icône.
 - **Nom des appareils** : la personne d'abord, le modèle en dessous (« Marie », « iPhone »). Un nom écrit autrement reste entier.
 
 ## Concept A, 0.14.0

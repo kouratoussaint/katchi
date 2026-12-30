@@ -1,5 +1,13 @@
 # Livraisons et état des plateformes
 
+## 0.15.0 : aperçu des fichiers, en validation
+
+- Un fichier montre son contenu à la place d'une icône : première page d'un PDF, image d'une vidéo, pochette d'une musique, première page ou diapositive d'un document. L'icône du type reste à côté du nom, et remplace l'aperçu quand il n'existe pas.
+- Dans Envoyer, la sacoche, le suivi d'un envoi, la fin d'une réception et le détail d'un partage reçu. Un fichier seulement **proposé** garde son icône : rien n'est ouvert avant l'accord.
+- C'est le système qui prépare l'aperçu, sur l'appareil. Android : PDF, vidéo, pochette. Mac et iPhone : tout ce que le système sait montrer. Windows : ce que l'Explorateur sait montrer, donc variable d'un PC à l'autre.
+- Word, Excel et PowerPoint sur Android et Windows : seulement si le document contient son propre aperçu.
+- Rien ne change dans les échanges entre appareils : compatible avec la 0.13.0 et la 0.14.0.
+
 ## 0.14.0 : nouvelle présentation, en validation
 
 - Tous les écrans suivent le « Concept A » : cartes blanches, dégradés, étiquettes d'état, vagues orange ; clair et sombre, ordinateur et téléphone. Le détail est dans `docs/ui_ux/README.md`.

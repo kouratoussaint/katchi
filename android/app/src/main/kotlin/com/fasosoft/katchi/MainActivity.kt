@@ -8,6 +8,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var wifi: WifiChannel? = null
     private var media: MediaChannel? = null
+    private var previews: PreviewChannel? = null
     private var apps: AppsChannel? = null
     private var share: ShareChannel? = null
 
@@ -17,6 +18,7 @@ class MainActivity : FlutterActivity() {
         FilesChannel(applicationContext).register(messenger)
         wifi = WifiChannel(this).also { it.register(messenger) }
         media = MediaChannel(this).also { it.register(messenger) }
+        previews = PreviewChannel(applicationContext).also { it.register(messenger) }
         apps = AppsChannel(this).also { it.register(messenger) }
         share = ShareChannel(this).also {
             it.register(messenger)
@@ -66,6 +68,8 @@ class MainActivity : FlutterActivity() {
         wifi = null
         media?.close()
         media = null
+        previews?.close()
+        previews = null
         apps?.close()
         apps = null
         share?.close()

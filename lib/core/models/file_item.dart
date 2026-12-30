@@ -33,6 +33,15 @@ enum FileKind {
     return other;
   }
 
+  /// Ce qui peut se reconnaître à l'image.
+  bool get hasPreview => switch (this) {
+    image || video || audio => true,
+    _ => isDocument,
+  };
+
+  /// Document fait d'une archive, qui contient parfois son propre aperçu.
+  bool get isOffice => isDocument && this != pdf;
+
   bool get isDocument => switch (this) {
     pdf || presentation || spreadsheet || document => true,
     _ => false,

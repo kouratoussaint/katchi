@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/models/file_item.dart';
 import '../../core/services.dart';
 import '../../storage/app_library.dart';
 import '../../storage/media_library.dart';
@@ -132,15 +133,14 @@ final mediaProvider =
     );
 
 /// Vignettes déjà vues, gardées en petit nombre.
-class ThumbnailCache {
-  ThumbnailCache(this._load);
+class ThumbnailCache<K extends Object> {
+  ThumbnailCache(this._load, {this._limit = 400});
 
-  final Future<Uint8List?> Function(String id) _load;
-  final _kept = <String, Future<Uint8List?>>{};
+  final Future<Uint8List?> Function(K id) _load;
+  final int _limit;
+  final _kept = <K, Future<Uint8List?>>{};
 
-  static const _limit = 400;
-
-  Future<Uint8List?> of(String uri) {
+  Future<Uint8List?> of(K uri) {
     final known = _kept.remove(uri);
     if (known != null) return _kept[uri] = known;
     if (_kept.length >= _limit) _kept.remove(_kept.keys.first);
@@ -149,14 +149,30 @@ class ThumbnailCache {
   }
 }
 
-final thumbnailCacheProvider = Provider<ThumbnailCache?>((ref) {
+final thumbnailCacheProvider = Provider<ThumbnailCache<String>?>((ref) {
   final library = ref.watch(mediaLibraryProvider);
   return library == null
       ? null
       : ThumbnailCache((uri) => library.thumbnail(uri, 256));
 });
 
-final appIconCacheProvider = Provider<ThumbnailCache?>((ref) {
+/// Aperçus des fichiers choisis ou reçus. Un fichier modifié change de taille,
+/// donc d'aperçu.
+final previewCacheProvider = Provider<ThumbnailCache<(String, String, int)>?>((
+  ref,
+) {
+  final previews = ref.watch(previewsProvider);
+  return previews == null
+      ? null
+      : ThumbnailCache(
+          (file) => previews.of(
+            FileItem.file(id: file.$1, name: file.$2, bytes: file.$3),
+          ),
+          limit: 100,
+        );
+});
+
+final appIconCacheProvider = Provider<ThumbnailCache<String>?>((ref) {
   final library = ref.watch(appLibraryProvider);
   return library == null ? null : ThumbnailCache(library.icon);
 });
