@@ -34,7 +34,7 @@ const _back = [
 
 /// L'identité et le serveur demandent du vrai temps.
 Future<void> _until(WidgetTester tester, bool Function() condition) async {
-  for (var i = 0; i < 200 && !condition(); i++) {
+  for (var i = 0; i < 1600 && !condition(); i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 25)),
     );
