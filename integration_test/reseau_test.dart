@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -34,6 +35,10 @@ import 'package:katchi/storage/local_store.dart';
 import 'package:katchi/storage/media_library.dart';
 import 'package:katchi/storage/outgoing_files.dart';
 import 'package:katchi/storage/previews.dart';
+import 'package:crypto/crypto.dart';
+import 'package:katchi/transfer/engine/system_digest.dart';
+import 'package:katchi/transfer/engine/hash_worker.dart';
+import 'package:katchi/storage/android_hash.dart';
 import 'package:katchi/storage/received_files.dart';
 import 'package:katchi/storage/system_storage.dart';
 import 'package:katchi/transfer/protocol/manifest.dart';
@@ -408,7 +413,7 @@ void main() {
           .host(wanted)
           .timeout(const Duration(seconds: 60));
       debugPrint(
-        'point d’accès créé : ${access.ssid}, ${access.passphrase}, '
+        'point d’accès créé : ${access.ssid}, 5 GHz : ${access.fast}, '
         'adresses : ${await const SystemLocalNetwork().addresses()}',
       );
       expect(access.isValid, isTrue);
@@ -691,6 +696,38 @@ void main() {
         _ => ['page.pdf', 'film.mp4', 'pochette.mp3', 'diapo.pptx'],
       }),
     );
+  });
+
+  test('empreintes : le système et Dart disent la même chose', () async {
+    final platform = ProviderContainer().read(devicePlatformProvider);
+    final native = await (platform == DevicePlatform.android
+        ? AndroidHash.start()
+        : HashWorker.start());
+    addTearDown(native.stop);
+    if (platform == DevicePlatform.android) {
+      expect(native, isA<AndroidHash>());
+    } else {
+      expect(RunningDigest(), isNot(isA<DartDigest>()));
+    }
+    final block = Uint8List.fromList(
+      List.generate(1 << 20, (i) => (i * 31) & 0xFF),
+    );
+    final whole = BytesBuilder();
+    // Plusieurs fichiers à la suite, dont un vide.
+    for (final count in [0, 1, 3]) {
+      whole.clear();
+      for (var i = 0; i < count; i++) {
+        await native.add(block);
+        whole.add(block);
+      }
+      expect(await native.finish(), sha256.convert(whole.toBytes()).bytes);
+    }
+    final clock = Stopwatch()..start();
+    for (var i = 0; i < 200; i++) {
+      await native.add(block);
+    }
+    await native.finish();
+    debugPrint('empreintes : ${209715 ~/ clock.elapsedMilliseconds} Mo/s');
   });
 
   test('la mise en veille est suspendue puis rétablie', () async {

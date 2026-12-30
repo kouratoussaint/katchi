@@ -637,6 +637,28 @@ void main() {
       },
     );
 
+    test('un appareil ne voit pas le 5 GHz : le Wi-Fi est recréé', () async {
+      final network = FakeNetwork(const ['127.0.0.1']);
+      late final FakeWifi wifi;
+      wifi = FakeWifi(
+        hostable: true,
+        onHost: () =>
+            network.current = ['10.1.2.${wifi.asked.length}', '127.0.0.1'],
+      );
+      final host = app('Téléphone', addresses: network, wifi: wifi);
+      final hotspot = host.read(hotspotControllerProvider.notifier);
+      WifiAccess access() =>
+          (host.read(hotspotStateProvider) as HotspotOn).access;
+      await hotspot.start();
+      expect(access().fast, isTrue);
+      await hotspot.widen();
+      expect(access().fast, isFalse);
+      // Le choix reste pour la suite.
+      await hotspot.stop();
+      await hotspot.start();
+      expect(wifi.asked, [true, false, false]);
+    });
+
     test('sans aucun réseau, Recevoir crée le Wi-Fi, puis l’éteint', () async {
       final network = FakeNetwork(const []);
       final wifi = FakeWifi(

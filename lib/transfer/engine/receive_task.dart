@@ -36,9 +36,14 @@ class KeptPart {
 
 /// Reçoit des fichiers d'un appareil déjà authentifié et associé.
 class ReceiveTask extends TransferTask {
-  ReceiveTask({required this.storage, this.previous});
+  ReceiveTask({
+    required this.storage,
+    this.previous,
+    this.newHash = HashWorker.start,
+  });
 
   final ReceivedFiles storage;
+  final FileHashFactory newHash;
 
   /// Dernier transfert arrêté avant la fin, venu du même appareil.
   final KeptPart? previous;
@@ -175,7 +180,7 @@ class ReceiveTask extends TransferTask {
 
     final batch = await storage.begin(totalBytes - _done, places: places);
     places = batch.places;
-    final hash = await HashWorker.start();
+    final hash = await newHash();
     Timer? timer;
     try {
       token = base64.encode(secureRandomBytes(32));
@@ -340,7 +345,7 @@ class ReceiveTask extends TransferTask {
     }
   }
 
-  Future<void> _receiveRest(ReceivedBatch batch, HashWorker hash) async {
+  Future<void> _receiveRest(ReceivedBatch batch, FileHash hash) async {
     while (_index < entries.length) {
       final entry = entries[_index];
       if (entry.isFolder) {

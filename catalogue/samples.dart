@@ -557,7 +557,7 @@ const _hotspotOn = HotspotOn(access: _wifi, addresses: ['192.168.49.1']);
 Scenario _hotspot(String id, String title, HotspotState state) =>
     Scenario(id, title, '/recevoir/aide', [
       hotspotActionsProvider.overrideWithValue(
-        const HotspotActions(start: _none, stop: _none),
+        const HotspotActions(start: _none, stop: _none, widen: _none),
       ),
       hotspotStateProvider.overrideWithValue(state),
     ]);
@@ -571,7 +571,7 @@ Scenario _creating(
   receiveStateProvider.overrideWithValue(receive),
   hotspotStateProvider.overrideWithValue(hotspot),
   hotspotActionsProvider.overrideWithValue(
-    const HotspotActions(start: _none, stop: _none),
+    const HotspotActions(start: _none, stop: _none, widen: _none),
   ),
 ]);
 
@@ -1047,7 +1047,7 @@ final _light = [
       ),
       hotspotStateProvider.overrideWithValue(hotspot),
       hotspotActionsProvider.overrideWithValue(
-        const HotspotActions(start: _none, stop: _none),
+        const HotspotActions(start: _none, stop: _none, widen: _none),
       ),
     ]),
   Scenario('reception-wifi', 'Recevoir, Wi-Fi KATCHI créé', '/recevoir', [
@@ -1058,7 +1058,7 @@ final _light = [
       HotspotOn(access: _katchiWifi.access, addresses: const ['192.168.49.1']),
     ),
     hotspotActionsProvider.overrideWithValue(
-      const HotspotActions(start: _none, stop: _none),
+      const HotspotActions(start: _none, stop: _none, widen: _none),
     ),
   ]),
   Scenario(
@@ -1068,7 +1068,7 @@ final _light = [
     [
       receiveStateProvider.overrideWithValue(_ready()),
       hotspotActionsProvider.overrideWithValue(
-        const HotspotActions(start: _none, stop: _none),
+        const HotspotActions(start: _none, stop: _none, widen: _none),
       ),
     ],
   ),

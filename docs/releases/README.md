@@ -1,5 +1,15 @@
 # Livraisons et état des plateformes
 
+## 0.16.0 : envoi plus rapide, en validation
+
+- **Chiffrement à l'écart de l'écran.** Dart chiffre par paquets de 8 Kio, avec un aller-retour par paquet dans la boucle de l'isolat. Sur celui de l'affichage, un émulateur Android plafonnait à 5 Mo/s. Chaque connexion a maintenant son isolat, et seules des trames entières en sortent (`lib/network/transport/secure_worker.dart`). Le chiffrement lui-même ne change pas : TLS 1.3, mêmes contrôles d'identité.
+- **Blocs préparés d'avance** : deux à l'envoi, trois à la réception.
+- **Contrôle des fichiers par le système** (SHA-256) sur Android, Mac, iPhone et Windows.
+- **Wi-Fi de KATCHI en 5 GHz** quand le téléphone le permet. Si l'autre appareil ne le voit pas, un bouton de « Besoin d'aide ? » le recrée en 2,4 GHz.
+- Compatible avec les versions précédentes, qui restent plus lentes : le gain complet demande la 0.16.0 des deux côtés.
+
+Mesure du 30/12/2026, vraie application en version finale sur émulateur Android, moyenne de deux passages (`tool/mesure_app.dart`, branches `essai/vitesse` et `essai/vitesse-2`) : envoi complet 8,9 puis 17 Mo/s, réception complète 6,9 puis 19 Mo/s. Premier point de comparaison réel, avant correction : 7,5 Mo/s d'un Galaxy S22 Ultra vers un Mac, en 5 GHz.
+
 ## 0.15.0 : aperçu des fichiers, validé le 30/12/2026
 
 - Un fichier montre son contenu à la place d'une icône : première page d'un PDF, image d'une vidéo, pochette d'une musique, première page ou diapositive d'un document. L'icône du type reste à côté du nom, et remplace l'aperçu quand il n'existe pas.

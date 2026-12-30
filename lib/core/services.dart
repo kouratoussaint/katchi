@@ -17,7 +17,9 @@ import '../storage/app_library.dart';
 import '../storage/local_store.dart';
 import '../storage/media_library.dart';
 import '../storage/outgoing_files.dart';
+import '../storage/android_hash.dart';
 import '../storage/previews.dart';
+import '../transfer/engine/hash_worker.dart';
 import '../storage/received_files.dart';
 import '../storage/system_storage.dart';
 import 'activity.dart';
@@ -158,6 +160,13 @@ final mediaLibraryProvider = Provider<MediaLibrary?>(
   (ref) => ref.watch(devicePlatformProvider) == DevicePlatform.android
       ? const AndroidMediaLibrary()
       : null,
+);
+
+/// Contrôle des fichiers par le système, plus rapide.
+final fileHashProvider = Provider<FileHashFactory>(
+  (ref) => ref.watch(devicePlatformProvider) == DevicePlatform.android
+      ? AndroidHash.start
+      : HashWorker.start,
 );
 
 /// Première page, image de vidéo, pochette.

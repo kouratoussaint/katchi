@@ -223,6 +223,7 @@ class GroupShareController extends Notifier<GroupShare?> {
       files: _sources,
       again: _again[id],
       group: group.id,
+      newHash: ref.read(fileHashProvider),
     );
     final activity = ref.read(activityProvider);
     final asked = Stopwatch();

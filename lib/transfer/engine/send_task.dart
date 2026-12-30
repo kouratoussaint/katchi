@@ -28,6 +28,7 @@ class SendTask extends TransferTask {
     this.again,
     this.group,
     this.blockSize = 1024 * 1024,
+    this.newHash = HashWorker.start,
   }) : assert(blockSize <= MessageChannel.maxData),
        totalBytes = files.fold(
          0,
@@ -42,6 +43,7 @@ class SendTask extends TransferTask {
 
   /// Taille des trames de données.
   final int blockSize;
+  final FileHashFactory newHash;
   final int totalBytes;
 
   @override
@@ -177,7 +179,7 @@ class SendTask extends TransferTask {
         channel.send({'t': 'wait'});
       }
     });
-    final hash = await HashWorker.start();
+    final hash = await newHash();
     try {
       for (var i = start.$1; i < files.length; i++) {
         if (files[i].entry.isFolder) continue;
@@ -257,7 +259,7 @@ class SendTask extends TransferTask {
 
   Future<void> _sendFile(
     MessageChannel channel,
-    HashWorker hash,
+    FileHash hash,
     int index,
     int from,
   ) async {
@@ -289,7 +291,7 @@ class SendTask extends TransferTask {
     });
   }
 
-  Future<Uint8List> _hashWhole(HashWorker hash, SourceFile file) async {
+  Future<Uint8List> _hashWhole(FileHash hash, SourceFile file) async {
     await _read(file, 0, (block) => online(hash.add(block)));
     return hash.finish();
   }

@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
         FilesChannel(applicationContext).register(messenger)
         wifi = WifiChannel(this).also { it.register(messenger) }
         media = MediaChannel(this).also { it.register(messenger) }
+        HashChannel().register(messenger)
         previews = PreviewChannel(applicationContext).also { it.register(messenger) }
         apps = AppsChannel(this).also { it.register(messenger) }
         share = ShareChannel(this).also {

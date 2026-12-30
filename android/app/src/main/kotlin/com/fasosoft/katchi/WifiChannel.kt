@@ -54,7 +54,12 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
             "canJoin" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             "host" ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    host(call.argument("ssid")!!, call.argument("passphrase")!!, result)
+                    host(
+                        call.argument("ssid")!!,
+                        call.argument("passphrase")!!,
+                        call.argument("fast")!!,
+                        result,
+                    )
                 } else {
                     result.error("unsupported", null, null)
                 }
@@ -80,7 +85,12 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    private fun host(ssid: String, passphrase: String, result: MethodChannel.Result) {
+    private fun host(
+        ssid: String,
+        passphrase: String,
+        fast: Boolean,
+        result: MethodChannel.Result,
+    ) {
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.NEARBY_WIFI_DEVICES
         } else {
@@ -93,7 +103,7 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
                 Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && !locationIsOn() ->
                     result.error("location", null, null)
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
-                    startGroup(ssid, passphrase, result)
+                    startGroup(ssid, passphrase, fast, result)
                 else -> startHotspot(result)
             }
         }
@@ -101,10 +111,15 @@ class WifiChannel(private val activity: Activity) : MethodChannel.MethodCallHand
 
     /** Le Wi-Fi doit être allumé, même sans être connecté à rien. */
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun startGroup(ssid: String, passphrase: String, result: MethodChannel.Result) {
+    private fun startGroup(
+        ssid: String,
+        passphrase: String,
+        fast: Boolean,
+        result: MethodChannel.Result,
+    ) {
         val create = {
             val wanted = WifiGroup(context) { channel.invokeMethod("hostingStopped", null) }
-            wanted.open(ssid, passphrase) { access ->
+            wanted.open(ssid, passphrase, fast && wifi.is5GHzBandSupported) { access ->
                 if (access == null) {
                     startHotspot(result)
                 } else {
