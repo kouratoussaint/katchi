@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import ImageIO
 import QuickLookThumbnailing
@@ -15,18 +16,53 @@ enum PreviewChannel {
     let channel = FlutterMethodChannel(name: "katchi/previews", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
       guard call.method == "preview", let arguments = call.arguments as? [String: Any],
-        let path = arguments["source"] as? String, let size = arguments["size"] as? Int
+        let path = arguments["source"] as? String, let kind = arguments["kind"] as? String,
+        let size = arguments["size"] as? Int
       else { return result(FlutterMethodNotImplemented) }
+      let url = URL(fileURLWithPath: path)
       let request = QLThumbnailGenerator.Request(
-        fileAt: URL(fileURLWithPath: path), size: CGSize(width: size, height: size), scale: 1,
+        fileAt: url, size: CGSize(width: size, height: size), scale: 1,
         // Jamais l'icone du type : KATCHI a la sienne.
         representationTypes: .thumbnail)
       QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { preview, _ in
-        let bytes = preview.flatMap { jpeg($0.cgImage) }
-        DispatchQueue.main.async {
-          result(bytes.map { FlutterStandardTypedData(bytes: $0) })
+        // Pas toujours prepare pour une video ou une musique : les lire directement.
+        DispatchQueue.global(qos: .userInitiated).async {
+          let image = preview?.cgImage ?? media(url, kind, size)
+          let bytes = image.flatMap(jpeg)
+          DispatchQueue.main.async {
+            result(bytes.map { FlutterStandardTypedData(bytes: $0) })
+          }
         }
       }
+    }
+  }
+
+  private static func media(_ url: URL, _ kind: String, _ size: Int) -> CGImage? {
+    let asset = AVURLAsset(url: url)
+    switch kind {
+    case "video":
+      let generator = AVAssetImageGenerator(asset: asset)
+      generator.appliesPreferredTrackTransform = true
+      generator.maximumSize = CGSize(width: size, height: size)
+      // Un peu apres le debut, qui est souvent noir.
+      let time = CMTime(seconds: 1, preferredTimescale: 600)
+      return (try? generator.copyCGImage(at: time, actualTime: nil))
+        ?? (try? generator.copyCGImage(at: .zero, actualTime: nil))
+    case "audio":
+      let cover = AVMetadataItem.metadataItems(
+        from: asset.commonMetadata, filteredByIdentifier: .commonIdentifierArtwork
+      ).first?.dataValue
+      guard let cover, let source = CGImageSourceCreateWithData(cover as CFData, nil) else {
+        return nil
+      }
+      let options =
+        [
+          kCGImageSourceCreateThumbnailFromImageAlways: true,
+          kCGImageSourceThumbnailMaxPixelSize: size,
+        ] as [CFString: Any]
+      return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    default:
+      return nil
     }
   }
 

@@ -672,8 +672,7 @@ void main() {
       await File(real).delete();
     }
     debugPrint('aperçus : $made');
-    // Windows ne sait lire un PDF, une vidéo ou une pochette que si une
-    // application l'y aide : la machine d'essai n'en a pas toujours.
+    // Windows ne montre un PDF que si une application l'y aide.
     expect(
       made.keys,
       containsAll(switch (platform) {
@@ -683,8 +682,13 @@ void main() {
           'pochette.mp3',
           'diapo.pptx',
         ],
-        DevicePlatform.windows => ['diapo.pptx', 'photo.jpg'],
-        _ => ['page.pdf', 'film.mp4', 'diapo.pptx'],
+        DevicePlatform.windows => [
+          'film.mp4',
+          'pochette.mp3',
+          'diapo.pptx',
+          'photo.jpg',
+        ],
+        _ => ['page.pdf', 'film.mp4', 'pochette.mp3', 'diapo.pptx'],
       }),
     );
   });
