@@ -6,6 +6,7 @@
 - **Blocs préparés d'avance** : deux à l'envoi, trois à la réception.
 - **Contrôle des fichiers par le système** (SHA-256) sur Android, Mac, iPhone et Windows.
 - **Wi-Fi de KATCHI en 5 GHz** quand le téléphone le permet. Si l'autre appareil ne le voit pas, un bouton de « Besoin d'aide ? » le recrée en 2,4 GHz.
+- Groupes : un départ fait pendant une mise à jour, ou un second départ du même groupe, est maintenant toujours annoncé aux autres.
 - **Windows : un installateur** (`KATCHI-Windows.exe`), en français ou en anglais, sans droits d'administrateur. Il met à jour par-dessus et se désinstalle depuis les réglages de Windows. Les composants Visual C++ de Microsoft sont fournis avec KATCHI, qui ne s'ouvrait pas sur un PC sans eux. Non signé : Windows affiche un avertissement au premier lancement.
 - Compatible avec les versions précédentes, qui restent plus lentes : le gain complet demande la 0.16.0 des deux côtés.
 

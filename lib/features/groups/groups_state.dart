@@ -127,6 +127,10 @@ class GroupsController extends Notifier<List<ShareGroup>> {
     final others = _isMine(roster)
         ? roster.group.members.skip(1)
         : roster.group.members.take(1);
+    for (final member in others) {
+      // Un départ précédent du même groupe, déjà dit, ne compte plus.
+      _synced.remove(member.device.id);
+    }
     await Future.wait([for (final member in others) sync(member.device)]);
   }
 
@@ -583,6 +587,7 @@ class GroupsController extends Notifier<List<ShareGroup>> {
     // Retiré pendant l'échange, il faudra le lui redire.
     _dismissed.remove(id);
     _refreshMyName();
+    final told = _signature(id);
     channel.send({
       't': 'point',
       'port': ?_port,
@@ -595,6 +600,8 @@ class GroupsController extends Notifier<List<ShareGroup>> {
     });
     final theirs = first ?? await channel.receive();
     _checkOpen();
+    // Un groupe quitté pendant l'attente n'est pas dans ce qui vient d'être dit.
+    final upToDate = _signature(id) == told;
     if (theirs['t'] != 'point') throw const ChannelException('groupe');
     // Un inconnu peut se présenter, mais rien de lui n'est retenu.
     if (_peer(id) != null) _remember(peer, peer.route!.$1, theirs['port']);
@@ -653,7 +660,9 @@ class GroupsController extends Notifier<List<ShareGroup>> {
         case 'fin':
           _finish(peer, message);
           // Autre chose a changé entre-temps : un nouvel échange le dira.
-          if (_signature(id) == signature) _synced[id] = signature;
+          if (upToDate && _signature(id) == signature) {
+            _synced[id] = signature;
+          }
           return;
         default:
           throw const ChannelException('groupe');

@@ -370,6 +370,24 @@ void main() {
     await until(() => groupsOf(awa).isEmpty);
   });
 
+  test('quitter pendant une mise à jour se voit quand même', () async {
+    final toussaint = app('Toussaint');
+    final awa = app('Awa');
+    final owner = await create(toussaint, 'Famille');
+    await awa.read(discoveryControllerProvider.notifier).start();
+    final groups = awa.read(groupsControllerProvider.notifier);
+    // Le départ tombe à chaque fois à un autre moment de l'échange.
+    for (var wait = 0; wait < 200; wait += 20) {
+      await scan(awa, codeOf(toussaint, groupsOf(toussaint).single));
+      await until(() => namesIn(toussaint).contains('Awa'));
+      final update = groups.sync(owner.members.first.device);
+      await Future<void>.delayed(Duration(milliseconds: wait));
+      await groups.leave(owner.id);
+      await update;
+      await until(() => !namesIn(toussaint).contains('Awa'));
+    }
+  });
+
   test(
     'un appareil sans caméra est ajouté depuis la liste, avec son accord',
     () async {
