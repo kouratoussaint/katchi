@@ -9,6 +9,7 @@ import '../../network/discovery/service_discovery.dart';
 import '../../network/local_wifi.dart';
 import '../../network/pairing/pairing_server.dart';
 import '../devices/local_device.dart';
+import '../groups/groups_state.dart';
 import '../pairing/pairing_state.dart';
 import '../settings/bluetooth_state.dart';
 import '../transfers/transfers_state.dart';
@@ -146,6 +147,7 @@ class ReceiveController extends Notifier<ReceiveState> {
         local,
         now: ref.read(clockProvider),
         onTransfer: ref.read(transferControllerProvider.notifier).receive,
+        onGroup: ref.read(groupsControllerProvider.notifier).serve,
         preferredPorts: [
           // Sur un Wi-Fi KATCHI, les autres savent où frapper.
           if (addresses.any(group.contains)) group.port,

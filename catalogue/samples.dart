@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:katchi/app/router.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/models/file_item.dart';
+import 'package:katchi/core/models/share_group.dart';
 import 'package:katchi/core/models/transfer.dart';
 import 'package:katchi/core/preferences.dart';
 import 'package:katchi/core/services.dart';
@@ -14,6 +15,8 @@ import 'package:katchi/features/pairing/pairing_state.dart';
 import 'package:katchi/features/devices/local_device.dart';
 import 'package:katchi/features/devices/devices_state.dart';
 import 'package:katchi/features/devices/trusted_state.dart';
+import 'package:katchi/features/groups/group_share_state.dart';
+import 'package:katchi/features/groups/groups_state.dart';
 import 'package:katchi/features/history/history_state.dart';
 import 'package:katchi/features/receive/hotspot_state.dart';
 import 'package:katchi/features/receive/receive_state.dart';
@@ -102,7 +105,7 @@ void _ignore(Object? _) {}
 
 class _Dark extends PreferencesController {
   @override
-  Preferences build() => const Preferences(dark: true);
+  Preferences build() => const Preferences(dark: DarkMode.on);
 }
 
 /// Médias d'exemple, sans vignette.
@@ -155,7 +158,9 @@ const _send = SendActions(
   dropPaths: _ignore,
   toggle: _ignore,
   sendTo: _ignore,
+  sendToGroup: _shared,
 );
+Future<bool> _shared(Object? _) async => true;
 const _devices = DeviceActions(search: _none, requestPermission: _none);
 const _receive = ReceiveActions(
   start: _none,
@@ -205,6 +210,69 @@ final _selection = SendSelection(
   items: _files,
   checkedIds: const {'2', '3', '4'},
 );
+
+GroupMember _member(String id, String name, DevicePlatform platform) =>
+    GroupMember(
+      device: Device(id: id, name: name, platform: platform),
+      fingerprint: Uint8List(32),
+    );
+
+final _family = ShareGroup(
+  id: 'famille',
+  name: 'Famille',
+  members: [
+    _member('moi', 'Téléphone d’Awa', DevicePlatform.android),
+    _member('pc', 'Mon PC', DevicePlatform.windows),
+    _member('iphone', 'iPhone de Jo', DevicePlatform.ios),
+    _member('ama', 'Android de Ama', DevicePlatform.android),
+    _member('issouf', 'Samsung Galaxy A14 de Issouf', DevicePlatform.android),
+  ],
+);
+final _office = ShareGroup(
+  id: 'bureau',
+  name: 'Bureau de la comptabilité',
+  members: [
+    _member('ama', 'Android de Ama', DevicePlatform.android),
+    _member('moi', 'Téléphone d’Awa', DevicePlatform.android),
+  ],
+);
+final _inGroups = [
+  myIdProvider.overrideWithValue('moi'),
+  groupsProvider.overrideWithValue([_family, _office]),
+];
+
+GroupShare _groupShare(List<(MemberStage, double)> stages) {
+  final total = totalBytes(_selection.checked);
+  return GroupShare(
+    group: _family,
+    items: _selection.checked,
+    totalBytes: total,
+    startedAt: DateTime(2026, 12, 24, 14, 58),
+    members: [
+      for (final (i, (stage, part)) in stages.indexed)
+        MemberProgress(
+          device: _family.members[i + 1].device,
+          stage: stage,
+          bytes: (total * part).round(),
+        ),
+    ],
+  );
+}
+
+Scenario _sharing(
+  String id,
+  String title,
+  List<(MemberStage, double)> stages,
+) => Scenario(id, title, '/transferts', [
+  ..._inGroups,
+  groupShareProvider.overrideWithValue(_groupShare(stages)),
+]);
+
+class _Invited extends GroupInviteController {
+  @override
+  GroupInvite? build() =>
+      const GroupInvite(from: _android, name: 'Famille', members: 4);
+}
 
 ActiveTransfer _active(TransferStatus status) {
   final waiting = status == TransferStatus.waitingForApproval;
@@ -551,6 +619,12 @@ final scenarios = [
   for (final scenario in _light)
     if (const {
       'accueil',
+      'accueil-groupes',
+      'groupes',
+      'groupe',
+      'groupe-partage',
+      'groupe-termine',
+      'destinataire-groupes',
       'accueil-recherche',
       'envoi',
       'envoi-pour',
@@ -587,6 +661,111 @@ final scenarios = [
 ];
 
 final _light = [
+  Scenario('accueil-groupes', 'Accueil, avec des groupes', '/', [
+    ..._inGroups,
+    discoveryProvider.overrideWithValue(_found),
+  ]),
+  Scenario('groupes', 'Mes groupes', '/groupes', _inGroups),
+  Scenario('groupes-aucun', 'Mes groupes, au départ', '/groupes', const []),
+  Scenario('groupe', 'Groupe créé ici', '/groupes/groupe/famille', [
+    ..._inGroups,
+    receiveStateProvider.overrideWithValue(_ready()),
+    discoveryProvider.overrideWithValue(_longNames),
+  ]),
+  Scenario(
+    'groupe-wifi',
+    'Groupe créé ici, sur le Wi-Fi du téléphone',
+    '/groupes/groupe/famille',
+    [
+      ..._inGroups,
+      receiveStateProvider.overrideWithValue(
+        _ready(Announcement.active, _katchiWifi.access),
+      ),
+      discoveryProvider.overrideWithValue(_searching),
+    ],
+  ),
+  Scenario(
+    'groupe-sans-reseau',
+    'Groupe créé ici, aucun réseau',
+    '/groupes/groupe/famille',
+    [
+      ..._inGroups,
+      receiveStateProvider.overrideWithValue(const ReceiveNoNetwork()),
+      discoveryProvider.overrideWithValue(_offline),
+    ],
+  ),
+  Scenario(
+    'groupe-rejoint',
+    'Groupe créé par un autre',
+    '/groupes/groupe/bureau',
+    _inGroups,
+  ),
+  Scenario('groupe-disparu', 'Groupe supprimé', '/groupes/groupe/x', _inGroups),
+  Scenario('groupe-invitation', 'Invitation dans un groupe', '/recevoir', [
+    receiveStateProvider.overrideWithValue(_ready()),
+    groupInviteProvider.overrideWith(_Invited.new),
+  ]),
+  _pairing(
+    'assoc-groupe',
+    'Groupe rejoint',
+    PairingSucceeded(_android, trusted: true, group: _family),
+  ),
+  Scenario(
+    'destinataire-groupes',
+    'Choix du destinataire, avec des groupes',
+    '/envoyer/sacoche/destinataire',
+    [
+      ..._inGroups,
+      sendSelectionProvider.overrideWithValue(_selection),
+      discoveryProvider.overrideWithValue(_found),
+    ],
+  ),
+  Scenario('sacoche-groupe', 'Sacoche, pour un groupe', '/envoyer/sacoche', [
+    ..._inGroups,
+    sendSelectionProvider.overrideWithValue(_selection),
+    sendGroupTargetProvider.overrideWithValue(_family),
+  ]),
+  Scenario('demande-groupe', 'Demande, partage de groupe', '/recevoir', [
+    receiveStateProvider.overrideWithValue(_ready()),
+    incomingRequestsProvider.overrideWithValue([
+      IncomingRequest(
+        id: 'r4',
+        sender: _android,
+        items: _files,
+        group: 'Famille',
+      ),
+    ]),
+  ]),
+  _sharing('groupe-demande', 'Partage de groupe, demandes envoyées', const [
+    (MemberStage.asked, 0),
+    (MemberStage.asked, 0),
+    (MemberStage.absent, 0),
+    (MemberStage.asked, 0),
+  ]),
+  _sharing('groupe-partage', 'Partage de groupe en cours', const [
+    (MemberStage.done, 1),
+    (MemberStage.receiving, 0.46),
+    (MemberStage.interrupted, 0.2),
+    (MemberStage.absent, 0),
+  ]),
+  _sharing('groupe-absent', 'Partage de groupe, un absent', const [
+    (MemberStage.done, 1),
+    (MemberStage.done, 1),
+    (MemberStage.done, 1),
+    (MemberStage.absent, 0),
+  ]),
+  _sharing('groupe-partiel', 'Partage de groupe, refus et échec', const [
+    (MemberStage.done, 1),
+    (MemberStage.refused, 0),
+    (MemberStage.silent, 0),
+    (MemberStage.failed, 0.3),
+  ]),
+  _sharing('groupe-termine', 'Partage de groupe terminé', const [
+    (MemberStage.done, 1),
+    (MemberStage.done, 1),
+    (MemberStage.done, 1),
+    (MemberStage.done, 1),
+  ]),
   Scenario('accueil', 'Accueil, appareils trouvés', '/', [
     discoveryProvider.overrideWithValue(_found),
   ]),

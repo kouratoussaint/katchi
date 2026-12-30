@@ -89,6 +89,7 @@ void main() {
         systemDeviceNameProvider.overrideWith((_) => name),
         outgoingFilesProvider.overrideWithValue(const SystemOutgoingFiles()),
         keepAwakeProvider.overrideWithValue((_) async {}),
+        standByProvider.overrideWithValue(null),
         receivedFilesProvider.overrideWith(
           (ref) => DirectoryReceivedFiles(
             label: 'Téléchargements/KATCHI',

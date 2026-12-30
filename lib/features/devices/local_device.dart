@@ -15,6 +15,9 @@ class LocalDeviceController extends AsyncNotifier<LocalDevice> {
   /// prochaine ouverture.
   bool persisted = true;
 
+  /// Vrai si la personne a déjà choisi son nom.
+  bool isNamed = false;
+
   SecretStore get _store => ref.read(secretStoreProvider);
 
   @override
@@ -25,6 +28,7 @@ class LocalDeviceController extends AsyncNotifier<LocalDevice> {
     String? savedName;
     try {
       savedName = await _store.read(_nameKey);
+      isNamed = savedName != null;
     } on Object {
       persisted = false;
     }
@@ -56,6 +60,7 @@ class LocalDeviceController extends AsyncNotifier<LocalDevice> {
   Future<void> rename(String raw) async {
     final name = cleanDeviceName(raw);
     if (name == null) return;
+    isNamed = true;
     final current = await future;
     state = AsyncData(
       LocalDevice(

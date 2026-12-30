@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design_system/design_system.dart';
 import '../features/devices/devices_page.dart';
+import '../features/groups/group_page.dart';
+import '../features/groups/groups_page.dart';
 import '../features/history/share_page.dart';
 import '../features/home/home_page.dart';
 import '../features/pairing/scan_page.dart';
@@ -26,6 +28,9 @@ abstract final class AppRoutes {
   static const receiveHelp = '/recevoir/aide';
   static const scanner = '/appareils/scanner';
   static const devicesHelp = '/appareils/aide';
+  static const groups = '/groupes';
+  static const groupScanner = '/groupes/scanner';
+  static String group(String id) => '/groupes/groupe/$id';
   static const receivedApps = '/transferts/applications';
 
   /// Détail du dernier partage, puis d'un partage de la liste.
@@ -103,6 +108,16 @@ GoRoute _routeFor(AppDestination destination) => switch (destination) {
   AppDestination.home => GoRoute(
     path: destination.path,
     builder: (context, state) => const HomePage(),
+    routes: [
+      _sub('groupes', const GroupsPage(), [
+        _sub('scanner', const ScanPage(use: ScanUse.group)),
+        GoRoute(
+          path: 'groupe/:id',
+          pageBuilder: (context, state) =>
+              _sweep(state, GroupPage(id: state.pathParameters['id']!)),
+        ),
+      ]),
+    ],
   ),
   AppDestination.send => GoRoute(
     path: destination.path,
@@ -111,7 +126,7 @@ GoRoute _routeFor(AppDestination destination) => switch (destination) {
       // Le retour du téléphone doit suivre la flèche de l'écran.
       _sub('sacoche', const BagPage(), [
         _sub('destinataire', const RecipientPage(), [
-          _sub('scanner', const ScanPage(toSend: true)),
+          _sub('scanner', const ScanPage(use: ScanUse.send)),
           _sub('aide', const HelpPage(from: AppRoutes.recipient)),
         ]),
       ]),

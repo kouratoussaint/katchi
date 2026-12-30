@@ -35,6 +35,22 @@ attendre() { # ouverte ou fermée, puis ce qu'on vérifie
 
 adb shell am start -W -n "$paquet/.MainActivity"
 sleep 12
+# Première ouverture : KATCHI demande le prénom. Retour ferme le clavier, puis
+# la question.
+prenom() {
+  adb shell uiautomator dump /sdcard/ecran.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ecran.xml | grep -q 'Plus tard'
+}
+photo 0-prenom
+vu=non
+for _ in 1 2 3; do
+  prenom || break
+  vu=oui
+  retour
+  sleep 2
+done
+echo "question du prénom : $vu"
+sleep 3
 photo 0-accueil
 attendre ouverte 'démarrage'
 section 1 && photo 1-envoyer

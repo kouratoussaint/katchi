@@ -93,12 +93,20 @@ void main() {
     await tester.tap(find.text('Réglages'));
     await settle(tester);
     expect(sounds.played, [KatchiSound.tap]);
-    await tester.tap(find.text('Écran sombre'));
+    KatchiPalette palette() =>
+        tester.element(find.text('Écran sombre')).palette;
+    // Au départ, comme le reste de l'appareil.
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await settle(tester);
-    expect(
-      tester.element(find.text('Écran sombre')).palette.page,
-      KatchiPalette.night.page,
-    );
+    expect(palette().page, KatchiPalette.night.page);
+    await tester.tap(find.text('Non'));
+    await settle(tester);
+    expect(palette().page, KatchiPalette.light.page);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.tap(find.text('Oui'));
+    await settle(tester);
+    expect(palette().page, KatchiPalette.night.page);
     await tester.tap(find.text('Sons'));
     await settle(tester);
     sounds.played.clear();

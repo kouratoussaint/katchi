@@ -19,12 +19,14 @@ import '../storage/media_library.dart';
 import '../storage/outgoing_files.dart';
 import '../storage/received_files.dart';
 import '../storage/system_storage.dart';
+import 'activity.dart';
 import 'background.dart';
 import 'device_name.dart';
 import 'incoming_share.dart';
 import 'menu_bar.dart';
 import 'models/device.dart';
 import 'notifications.dart';
+import 'stand_by.dart';
 
 /// Accès au système et au réseau, remplaçables dans les tests.
 final secretStoreProvider = Provider<SecretStore>(
@@ -118,6 +120,21 @@ final windowShownProvider = Provider<bool Function()>(
 
 final transferBackgroundProvider = Provider<TransferBackground>(
   (ref) => const SystemTransferBackground(),
+);
+
+final activityProvider = Provider<Activity>(
+  (ref) => Activity(
+    ref.watch(transferBackgroundProvider),
+    ref.watch(keepAwakeProvider),
+  ),
+);
+
+/// Nul là où le système coupe KATCHI dès que son écran disparaît, et sur
+/// ordinateur, où il reste ouvert.
+final standByProvider = Provider<StandBy?>(
+  (ref) => ref.watch(devicePlatformProvider) == DevicePlatform.android
+      ? AndroidStandBy()
+      : null,
 );
 
 final localWifiProvider = Provider<LocalWifi>(

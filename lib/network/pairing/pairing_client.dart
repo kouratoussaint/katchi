@@ -88,10 +88,42 @@ class PairingClient {
     required String address,
     required int port,
     required List<int> expected,
+  }) => _open(
+    local,
+    ConnectionMode.transfer,
+    address: address,
+    port: port,
+    expected: expected,
+  );
+
+  /// Ouvre une session de groupe. [secret] vient du code affiché par son
+  /// créateur, pour y entrer.
+  Future<MessageChannel> openGroup(
+    LocalDevice local, {
+    required String address,
+    required int port,
+    required List<int> expected,
+    List<int>? secret,
+  }) => _open(
+    local,
+    ConnectionMode.groupe,
+    address: address,
+    port: port,
+    expected: expected,
+    secret: secret,
+  );
+
+  Future<MessageChannel> _open(
+    LocalDevice local,
+    ConnectionMode mode, {
+    required String address,
+    required int port,
+    required List<int> expected,
+    List<int>? secret,
   }) async {
     final connection = await _connect(address, port, expected: expected);
     try {
-      await _prove(local, connection, ConnectionMode.transfer);
+      await _prove(local, connection, mode, secret: secret);
       return connection.channel..trustPeer();
     } on Object catch (error) {
       await connection.channel.close();

@@ -30,6 +30,14 @@
 
 Elle démarre avec l'accueil et vérifie les appareils toutes les 10 secondes tant que KATCHI est à l'écran. Chez Apple, elle attend un premier appui sur « Chercher », car le système pose alors sa question sur le réseau local. Seuls les appareils ouverts sur Recevoir apparaissent.
 
+## Hors de l'écran (0.13.0)
+
+- **Android** : si la réception était ouverte, ou un partage de groupe, un service visible garde KATCHI joignable. Il n'existe que hors de l'écran, garde le Wi-Fi éveillé, et s'arrête au retour, d'un appui sur « Arrêter », ou si la personne balaie KATCHI. Certaines marques arrêtent quand même les applications en arrière-plan pour économiser la batterie.
+- **iPhone** : le système ferme les connexions. KATCHI doit rester ouvert.
+- **Mac et Windows** : KATCHI écoute tant qu'il est ouvert ; sur Mac, même fenêtre fermée.
+
+KATCHI ouvre la réception dès son lancement si un appareil de confiance ou un groupe peut l'appeler, sans jamais créer de Wi-Fi.
+
 ## Bluetooth
 
 Éteint par défaut, à activer dans Réglages. L'appareil qui reçoit publie une fiche lisible : nom, type, adresses locales, port. Rien de plus que l'annonce Wi-Fi. Un appareil lu par Bluetooth n'est proposé qu'après une connexion TLS réussie. Sinon, Tchi signale qu'il est proche mais sur un autre Wi-Fi. Aucun fichier ne passe par Bluetooth.

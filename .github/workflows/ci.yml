@@ -240,7 +240,7 @@ jobs:
           api-level: ${{ matrix.version }}
           arch: x86_64
           target: google_apis
-          script: bash tool/essai_retour_android.sh && bash tool/essai_partage_android.sh && bash tool/essai_version_livree.sh
+          script: bash tool/essai_retour_android.sh && bash tool/essai_partage_android.sh && bash tool/essai_arriere_plan_android.sh && bash tool/essai_version_livree.sh
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

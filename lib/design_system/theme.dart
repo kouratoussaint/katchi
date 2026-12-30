@@ -114,8 +114,8 @@ ThemeData buildKatchiTheme([KatchiPalette palette = KatchiPalette.light]) {
         (states) => states.contains(WidgetState.selected)
             ? KatchiColors.blue
             : p.dark
-            ? const Color(0xFF5A6DA3)
-            : const Color(0xFF7D8DB5),
+            ? const Color(0xFF8497C9)
+            : const Color(0xFF62729C),
       ),
       thumbColor: const WidgetStatePropertyAll(KatchiColors.white),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),

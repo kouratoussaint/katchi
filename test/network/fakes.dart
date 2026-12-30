@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:katchi/core/background.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/notifications.dart';
+import 'package:katchi/core/stand_by.dart';
 import 'package:katchi/network/discovery/bluetooth_discovery.dart';
 import 'package:katchi/network/discovery/service_discovery.dart';
 import 'package:katchi/network/local_network.dart';
@@ -118,8 +119,20 @@ class FakeNotifications implements SystemNotifications {
   @override
   Future<void> prepare() async {}
   @override
-  Future<void> show(KatchiNotification kind, String title, String body) async =>
-      shown.add((kind, title));
+  Future<void> show(
+    KatchiNotification kind,
+    String title,
+    String body, {
+    String? request,
+  }) async {
+    shown.add((kind, title));
+    if (request != null) requests.add(request);
+  }
+
+  final requests = <String>[];
+  final answers = StreamController<String>.broadcast();
+  @override
+  Stream<String> get accepted => answers.stream;
   @override
   Future<void> dismiss(KatchiNotification kind) async {}
 }
@@ -133,6 +146,31 @@ class FakeBackground implements TransferBackground {
   Future<void> progress(int percent, String text) async => calls.add(text);
   @override
   Future<void> end() async => calls.add('fin');
+}
+
+/// Écoute hors de l'écran, telle qu'Android la permet.
+class FakeStandBy implements StandBy {
+  FakeStandBy({this.allowed = true});
+
+  final bool allowed;
+  final calls = <String>[];
+  final stops = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get stopped => stops.stream;
+  @override
+  Future<bool> begin(String title, String text) async {
+    calls.add(title);
+    return allowed;
+  }
+
+  @override
+  Future<void> end() async => calls.add('fin');
+  @override
+  Future<bool> leave() async {
+    calls.add('derrière');
+    return allowed;
+  }
 }
 
 /// Point d'accès simulé. [onHost] et [onJoin] changent l'état du réseau.

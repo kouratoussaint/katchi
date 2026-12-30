@@ -4,7 +4,7 @@
 
 Application gratuite de transfert local de fichiers entre appareils proches, pour Android, iOS, Windows et macOS. Sans Internet, sans compte et sans publicité.
 
-> **État : Lot 06.** Les appareils s'associent et s'échangent fichiers et dossiers sur le réseau local, par une connexion chiffrée, avec pause, reprise après coupure, historique local, appareils de confiance et notifications. Sans Wi-Fi commun, un téléphone Android peut créer un point d'accès ; le Bluetooth aide à se trouver, sans jamais transporter de fichier.
+> **État : lots 01 à 06 terminés, 0.13.0 en validation.** Les appareils s'associent et s'échangent fichiers, dossiers et applications sur le réseau local, par une connexion chiffrée, avec pause, reprise après coupure, historique local, appareils de confiance, groupes et notifications. Sans Wi-Fi commun, un téléphone Android en crée un. Restent les tests croisés (lot 07) et la distribution (lot 08).
 
 ## Lancer le projet
 

@@ -63,6 +63,8 @@ class MessageChannel {
   /// À appeler une fois l'autre appareil authentifié.
   void trustPeer() => _trusted = true;
 
+  String get remoteAddress => _socket.remoteAddress.address;
+
   int get maxJson => _trusted ? _maxTrustedJson : _maxJson;
 
   /// Met le message en file ; un échec d'envoi apparaît à la lecture suivante.

@@ -78,6 +78,14 @@ Limites : D garde cela en mémoire. S'il ferme KATCHI entre-temps, tout repart, 
 | iOS | Fichiers, Sur mon iPhone, KATCHI |
 | macOS, Windows | Téléchargements/KATCHI |
 
+## Groupes (0.13.0)
+
+Un partage de groupe est une suite d'envois ordinaires, un par membre, chacun avec son accord et sa reprise. La proposition porte en plus `group`, l'identifiant du groupe : le destinataire en affiche le nom s'il le connaît et si l'expéditeur en fait partie. L'attente de la réponse passe de 2 à 10 minutes.
+
+Un membre absent, occupé ou perdu de vue est retenté toutes les 10 secondes, tant que le partage est ouvert. Avant chaque envoi, l'expéditeur lui transmet la dernière liste du groupe.
+
+Les sessions de groupe utilisent la même poignée de main, en mode `groupe` : `entrer`, `inviter`, ou `point` pour comparer les listes.
+
 ## Délais
 
 - Accord : 2 minutes.

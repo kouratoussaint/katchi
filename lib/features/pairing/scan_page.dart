@@ -10,12 +10,15 @@ import '../../design_system/design_system.dart';
 import '../send/send_state.dart';
 import 'pairing_state.dart';
 
+/// Ce que l'on fait du code lu.
+enum ScanUse { pair, send, group }
+
 /// Lecture du code affiché par l'autre appareil. L'image reste ici.
 class ScanPage extends ConsumerStatefulWidget {
-  const ScanPage({super.key, this.toSend = false});
+  const ScanPage({super.key, this.use = ScanUse.pair});
 
-  /// Envoie la sélection dès que l'appareil est reconnu.
-  final bool toSend;
+  /// Pour envoyer, la sélection part dès que l'appareil est reconnu.
+  final ScanUse use;
 
   @override
   ConsumerState<ScanPage> createState() => _ScanPageState();
@@ -24,16 +27,20 @@ class ScanPage extends ConsumerStatefulWidget {
 class _ScanPageState extends ConsumerState<ScanPage> {
   bool _done = false;
 
-  void _leave() => context.go(
-    widget.toSend ? AppRoutes.recipient : AppDestination.devices.path,
-  );
+  void _leave() => context.go(switch (widget.use) {
+    ScanUse.pair => AppDestination.devices.path,
+    ScanUse.send => AppRoutes.recipient,
+    ScanUse.group => AppRoutes.groups,
+  });
 
   void _onDetect(zxing.BarcodeCapture capture) {
     if (_done || !mounted) return;
     _done = true;
     final text = capture.barcodes.first.text;
     ref.read(playSoundProvider)(KatchiSound.found);
-    final send = widget.toSend ? ref.read(sendActionsProvider)?.scan : null;
+    final send = widget.use == ScanUse.send
+        ? ref.read(sendActionsProvider)?.scan
+        : null;
     _leave();
     if (send != null) {
       send(text);
@@ -47,7 +54,7 @@ class _ScanPageState extends ConsumerState<ScanPage> {
     final side = context.pageMargin;
     return KatchiPage.fill(
       title: 'Visez le code',
-      flood: widget.toSend ? KatchiPalette.send : null,
+      flood: widget.use == ScanUse.send ? KatchiPalette.send : null,
       onBack: _leave,
       body: Padding(
         padding: EdgeInsets.fromLTRB(side, 4, side, 20),
@@ -86,7 +93,11 @@ class _ScanPageState extends ConsumerState<ScanPage> {
             ),
             const SizedBox(height: 14),
             Text(
-              'Votre proche touche Recevoir : le code s’affiche sur son écran.',
+              widget.use == ScanUse.group
+                  ? 'Le créateur du groupe l’ouvre dans Groupes\u00A0: le code '
+                        's’affiche sur son écran.'
+                  : 'Votre proche touche Recevoir\u00A0: le code s’affiche sur '
+                        'son écran.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyLarge,
             ),

@@ -198,6 +198,7 @@ class IncomingRequest {
     required this.sender,
     required this.items,
     this.alreadyHere = 0,
+    this.group,
   });
 
   final String id;
@@ -206,4 +207,7 @@ class IncomingRequest {
 
   /// Octets déjà arrivés, quand l'expéditeur termine un envoi arrêté.
   final int alreadyHere;
+
+  /// Nom du groupe avec qui l'expéditeur partage, s'il y en a un.
+  final String? group;
 }

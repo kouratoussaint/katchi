@@ -51,6 +51,7 @@ enum PairingFailure {
   ),
   refused('La demande a été refusée, ou est restée sans réponse.'),
   wrongCode('Le code a été mal tapé trois fois. Recommencez au calme.'),
+  groupFull('Ce groupe est complet : 20 appareils au plus.'),
   busy('Votre proche répond déjà à quelqu’un. Essayez dans un instant.'),
   incompatible('Mettez KATCHI à jour sur les deux appareils, puis réessayez.'),
   interrupted('La liaison s’est coupée. Essayez encore.');
@@ -131,6 +132,7 @@ class QrPayload {
     required this.fingerprint,
     required this.secret,
     this.wifi,
+    this.group,
   });
 
   final List<String> addresses;
@@ -141,15 +143,26 @@ class QrPayload {
   /// Point d'accès créé par l'appareil qui reçoit, à rejoindre d'abord.
   final WifiAccess? wifi;
 
+  /// Groupe à rejoindre, et son nom. Nul pour relier deux appareils.
+  final (String id, String name)? group;
+
+  /// Un KATCHI d'avant les groupes demande alors une mise à jour, au lieu de
+  /// prendre ce code pour celui d'un appareil.
+  static const _groupVersion = 'g1';
+
+  static bool isGroup(String text) =>
+      Uri.tryParse(text.trim())?.queryParameters['v'] == _groupVersion;
+
   String encode() => Uri(
     scheme: 'katchi',
     host: 'pair',
     queryParameters: {
-      'v': '$protocolVersion',
+      'v': group == null ? '$protocolVersion' : _groupVersion,
       'a': addresses.join(','),
       'p': '$port',
       'f': base64Url.encode(fingerprint),
       's': base64Url.encode(secret),
+      if (group case (final id, final name)?) ...{'g': id, 'n': name},
       if (wifi case final wifi?) ...{'w': wifi.ssid, 'k': wifi.passphrase},
     },
   ).toString();
@@ -161,7 +174,8 @@ class QrPayload {
       throw invalid;
     }
     final query = uri.queryParameters;
-    if (query['v'] != '$protocolVersion') {
+    final forGroup = query['v'] == _groupVersion;
+    if (query['v'] != '$protocolVersion' && !forGroup) {
       throw const PairingException(PairingFailure.incompatible);
     }
     try {
@@ -170,6 +184,9 @@ class QrPayload {
         port: int.parse(query['p']!),
         fingerprint: base64Url.decode(query['f']!),
         secret: base64Url.decode(query['s']!),
+        group: forGroup
+            ? (query['g']!, cleanDeviceName(query['n']!) ?? 'Groupe')
+            : null,
         wifi: switch ((query['w'], query['k'])) {
           (final ssid?, final passphrase?) => WifiAccess(
             ssid: ssid,

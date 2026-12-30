@@ -8,6 +8,8 @@ import '../features/receive/receive_state.dart';
 import 'back_button.dart';
 import 'destinations.dart';
 import 'exit_guard.dart';
+import 'first_name_host.dart';
+import 'group_host.dart';
 import 'menu_bar_host.dart';
 import 'navigation.dart';
 import 'share_host.dart';
@@ -36,25 +38,29 @@ class AppShell extends ConsumerWidget {
       shell: shell,
       child: PairingHost(
         child: TransferHost(
-          child: MenuBarHost(
-            child: ShareHost(
-              child: ExitGuard(
-                child: context.isWide
-                    ? Scaffold(
-                        body: Row(
-                          children: [
-                            _Sidebar(current: current, onOpen: open),
-                            Expanded(child: shell),
-                          ],
-                        ),
-                      )
-                    : Scaffold(
-                        body: shell,
-                        bottomNavigationBar: _BottomBar(
-                          current: current,
-                          onOpen: open,
-                        ),
-                      ),
+          child: GroupHost(
+            child: FirstNameHost(
+              child: MenuBarHost(
+                child: ShareHost(
+                  child: ExitGuard(
+                    child: context.isWide
+                        ? Scaffold(
+                            body: Row(
+                              children: [
+                                _Sidebar(current: current, onOpen: open),
+                                Expanded(child: shell),
+                              ],
+                            ),
+                          )
+                        : Scaffold(
+                            body: shell,
+                            bottomNavigationBar: _BottomBar(
+                              current: current,
+                              onOpen: open,
+                            ),
+                          ),
+                  ),
+                ),
               ),
             ),
           ),

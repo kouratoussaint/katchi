@@ -23,7 +23,9 @@ class BagPage extends ConsumerWidget {
     final checked = ref.watch(sendSelectionProvider).checked;
     final actions = ref.watch(sendActionsProvider);
     final target = ref.watch(sendTargetProvider);
+    final group = ref.watch(sendGroupTargetProvider);
     final busy = ref.watch(transferBusyProvider);
+    final direct = group != null || (target != null && !busy);
     final side = context.pageMargin;
     void leave() => context.go(AppDestination.send.path);
     void remove(Iterable<FileItem> items) {
@@ -130,33 +132,31 @@ class BagPage extends ConsumerWidget {
               ],
             ),
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(side, 10, side, 12),
-            child: MaxWidth(
-              460,
-              child: ButtonPair(
-                first: SoftButton(
-                  icon: Icons.add_rounded,
-                  label: 'Ajouter',
-                  onPressed: leave,
-                ),
-                second: FilledButton(
-                  onPressed: actions == null || count == 0
-                      ? null
-                      : target != null && !busy
-                      ? () => sendToDevice(context, ref, target, checked)
-                      : () {
-                          ref.read(playSoundProvider)(KatchiSound.tap);
-                          context.go(AppRoutes.recipient);
-                        },
-                  child: Text(
-                    count == 0
-                        ? 'Continuer'
-                        : target != null && !busy
-                        ? 'Envoyer, ${formatBytes(totalBytes(checked))}'
-                        : 'Continuer, ${formatBytes(totalBytes(checked))}',
-                    textAlign: TextAlign.center,
-                  ),
+          PageFooter(
+            child: ButtonPair(
+              first: SoftButton(
+                icon: Icons.add_rounded,
+                label: 'Ajouter',
+                onPressed: leave,
+              ),
+              second: FilledButton(
+                onPressed: actions == null || count == 0
+                    ? null
+                    : group != null
+                    ? () => sendToGroup(context, ref, group)
+                    : target != null && !busy
+                    ? () => sendToDevice(context, ref, target, checked)
+                    : () {
+                        ref.read(playSoundProvider)(KatchiSound.tap);
+                        context.go(AppRoutes.recipient);
+                      },
+                child: Text(
+                  count == 0
+                      ? 'Continuer'
+                      : direct
+                      ? 'Envoyer, ${formatBytes(totalBytes(checked))}'
+                      : 'Continuer, ${formatBytes(totalBytes(checked))}',
+                  textAlign: TextAlign.center,
                 ),
               ),
             ),

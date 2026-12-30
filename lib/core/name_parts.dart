@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
+
 /// Sépare « iPhone de Marie » en « Marie » et « iPhone ». La personne vient en
 /// premier : c'est elle qu'on cherche, et c'est la fin d'un nom qui se coupe.
 ///
@@ -15,3 +17,18 @@
 // La majuscule distingue « PC de Marie » de « PC de bureau ».
 final _french = RegExp(r"^(\S.*?)\s+(?:de\s+|d[’'])(\p{Lu}.*)$", unicode: true);
 final _english = RegExp(r"^(\S.*?)[’']s\s+(\S.*)$");
+
+/// « Awa » et « Galaxy A14 » donnent « Galaxy A14 d’Awa ». Trop long, c'est le
+/// modèle qui raccourcit : le prénom doit rester entier.
+String nameWithPerson(String person, String model, int maxLength) {
+  final name = person.trim();
+  final first =
+      '${name.characters.first.toUpperCase()}${name.characters.skip(1)}';
+  final vowel = RegExp(r'^[AEIOUYHÀÂÄÉÈÊËÎÏÔÖÙÛÜ]').hasMatch(first);
+  final end = vowel ? ' d’$first' : ' de $first';
+  final room = maxLength - end.characters.length;
+  final short = model.characters.length <= room
+      ? model
+      : model.characters.take(room).toString().trim();
+  return '$short$end';
+}

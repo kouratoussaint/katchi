@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/device.dart';
 import '../../core/models/file_item.dart';
+import '../../core/models/share_group.dart';
 import '../../core/services.dart';
 import '../../design_system/widgets/katchi_icon.dart';
 import '../../storage/media_library.dart';
 import '../../storage/outgoing_files.dart';
 import '../../transfer/protocol/manifest.dart';
 import '../devices/devices_state.dart';
+import '../groups/group_share_state.dart';
+import '../groups/groups_state.dart';
 import '../pairing/pairing_state.dart';
 import '../transfers/transfers_state.dart';
 
@@ -97,26 +100,41 @@ final sendTabProvider = NotifierProvider<SendTabController, SendTab>(
 );
 
 /// Appareil touché sur l'accueil, à qui iront les fichiers choisis ensuite.
-class SendTargetController extends Notifier<String?> {
+class SendTargetController extends Notifier<SendTarget?> {
   @override
-  String? build() => null;
+  SendTarget? build() => null;
 
-  void choose(Device device) => state = device.id;
+  void choose(Device device) => state = (id: device.id, isGroup: false);
+  void chooseGroup(String id) => state = (id: id, isGroup: true);
   void clear() => state = null;
 }
 
+/// Appareil ou groupe choisi avant les fichiers.
+typedef SendTarget = ({String id, bool isGroup});
+
 final sendTargetControllerProvider =
-    NotifierProvider<SendTargetController, String?>(SendTargetController.new);
+    NotifierProvider<SendTargetController, SendTarget?>(
+      SendTargetController.new,
+    );
 
 /// Nul s'il ne répond plus : il faudra alors choisir quelqu'un.
 final sendTargetProvider = Provider<Device?>((ref) {
-  final id = ref.watch(sendTargetControllerProvider);
-  if (id == null) return null;
+  final target = ref.watch(sendTargetControllerProvider);
+  if (target == null || target.isGroup) return null;
   return switch (ref.watch(discoveryProvider)) {
     DiscoveryResults(:final devices) =>
-      devices.where((device) => device.id == id).firstOrNull,
+      devices.where((device) => device.id == target.id).firstOrNull,
     _ => null,
   };
+});
+
+final sendGroupTargetProvider = Provider<ShareGroup?>((ref) {
+  final target = ref.watch(sendTargetControllerProvider);
+  if (target == null || !target.isGroup) return null;
+  return ref
+      .watch(groupsProvider)
+      .where((group) => group.id == target.id)
+      .firstOrNull;
 });
 
 /// Actions d'envoi. Une action absente n'est pas proposée à l'écran.
@@ -125,6 +143,7 @@ class SendActions {
     required this.add,
     required this.toggle,
     required this.sendTo,
+    this.sendToGroup,
     this.uncheck,
     this.scan,
     this.enterCode,
@@ -144,6 +163,10 @@ class SendActions {
   /// Choisit ou retire un fichier, ou un média montré par KATCHI.
   final ValueChanged<FileItem> toggle;
   final ValueChanged<Device> sendTo;
+
+  /// Envoie à tous les membres. Rend faux si un autre partage de groupe est
+  /// encore ouvert.
+  final Future<bool> Function(ShareGroup group)? sendToGroup;
 
   /// Retire plusieurs éléments d'un coup.
   final ValueChanged<Iterable<FileItem>>? uncheck;
@@ -282,6 +305,16 @@ final sendActionsProvider = Provider<SendActions?>((ref) {
         );
   }
 
+  Future<bool> share(ShareGroup group, List<OutgoingItem> items) async {
+    final started = await ref
+        .read(groupShareControllerProvider.notifier)
+        .start(group, items);
+    if (!started) return false;
+    ref.read(sendTargetControllerProvider.notifier).clear();
+    selection.removeAll({for (final item in items) item.item.id});
+    return true;
+  }
+
   /// Relie d'abord l'appareil par [pair], puis lui envoie la sélection.
   Future<void> deliverAfter(
     Future<Device?> Function(PairingController) pair,
@@ -290,7 +323,16 @@ final sendActionsProvider = Provider<SendActions?>((ref) {
     final pairing = ref.read(pairingControllerProvider.notifier);
     final peer = await pair(pairing);
     if (peer == null) return;
+    final joined = switch (ref.read(pairingStateProvider)) {
+      PairingSucceeded(:final group) => group,
+      _ => null,
+    };
     await pairing.closed;
+    // Le code scanné était celui d'un groupe : c'est à lui que ça part.
+    if (joined != null) {
+      await share(joined, items);
+      return;
+    }
     await deliver(peer, items);
   }
 
@@ -306,6 +348,7 @@ final sendActionsProvider = Provider<SendActions?>((ref) {
     toggle: selection.toggle,
     uncheck: selection.uncheck,
     sendTo: (device) => deliver(device, selection.checked),
+    sendToGroup: (group) => share(group, selection.checked),
     scan: (text) => deliverAfter((pairing) => pairing.pairWithQr(text)),
     enterCode: (address, port) =>
         deliverAfter((pairing) => pairing.pairWithAddress(address, port)),

@@ -6,8 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/preferences.dart';
+import '../core/services.dart';
 import '../core/sounds.dart';
 import '../design_system/design_system.dart';
+import '../features/groups/group_share_state.dart';
+import '../features/receive/receive_state.dart';
 import '../features/transfers/transfers_state.dart';
 import 'back_history.dart';
 import 'destinations.dart';
@@ -64,6 +68,11 @@ class _BackButtonHandlerState extends ConsumerState<BackButtonHandler> {
         _started = _current != AppDestination.transfers;
       }
     });
+    ref.listenManual(groupShareProvider, (before, now) {
+      if (before == null && now != null) {
+        _started = _current != AppDestination.transfers;
+      }
+    });
   }
 
   @override
@@ -101,6 +110,10 @@ class _BackButtonHandlerState extends ConsumerState<BackButtonHandler> {
         ref.read(activeTransferProvider) == null &&
         last != null &&
         !identical(last, ref.read(seenResultProvider));
+    final share = ref.read(groupShareProvider);
+    if (share != null && share.isOver) {
+      unawaited(ref.read(groupShareActionsProvider).close());
+    }
     final history = ref.read(backHistoryProvider.notifier);
     if (showsResult) history.clear();
     ref.read(seenResultProvider.notifier).dismiss();
@@ -126,6 +139,14 @@ class _BackButtonHandlerState extends ConsumerState<BackButtonHandler> {
   }
 
   Future<void> _exit() async {
+    // KATCHI reste à l'écoute derrière sa notification : rien ne s'arrête.
+    final standBy = ref.read(standByProvider);
+    final listening =
+        ref.read(groupShareProvider) != null ||
+        ref.read(preferencesProvider).background &&
+            ref.read(receiveControllerProvider.notifier).isRunning;
+    if (standBy != null && listening && await standBy.leave()) return;
+    if (!mounted) return;
     if (await confirmExit(context, ref)) await SystemNavigator.pop();
   }
 

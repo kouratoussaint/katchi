@@ -70,7 +70,7 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
       setState(() => _shown = now);
       _leaving?.cancel();
       // Déjà retenu : il n'y a rien à demander.
-      if (now case PairingSucceeded(trusted: true)) {
+      if (now case PairingSucceeded(trusted: true, group: null)) {
         _leaving = Timer(const Duration(milliseconds: 1100), () {
           if (mounted) _controller.close();
         });
@@ -105,6 +105,19 @@ class _PairingSheetState extends ConsumerState<PairingSheet> {
         retry: retry,
       ),
       final PairingCode state => _EnterCode(state),
+      PairingSucceeded(:final group?) => SheetContent(
+        pose: TchiPose.cheer,
+        title: 'Vous êtes dans ${group.name}\u00A0!',
+        message:
+            'Vous recevrez ses partages, et vous pouvez partager avec tout le '
+            'groupe.',
+        children: [
+          FilledButton(
+            onPressed: _controller.close,
+            child: const Text('D’accord'),
+          ),
+        ],
+      ),
       PairingSucceeded(:final peer, trusted: true) => SheetContent(
         pose: TchiPose.yes,
         title: 'C’est bien ${peer.name}\u00A0!',

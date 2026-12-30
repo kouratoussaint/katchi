@@ -8,6 +8,7 @@ import 'package:katchi/core/menu_bar.dart';
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/core/services.dart';
 import 'package:katchi/core/sounds.dart';
+import 'package:katchi/core/stand_by.dart';
 import 'package:katchi/storage/app_library.dart';
 import 'package:katchi/storage/local_store.dart';
 import 'package:katchi/storage/media_library.dart';
@@ -40,6 +41,8 @@ Future<void> pumpKatchi(
   FakeNetwork? network,
   IncomingShare? share,
   LocalStore? store,
+  StandBy? standBy,
+  String deviceName = 'Téléphone de test',
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -56,7 +59,12 @@ Future<void> pumpKatchi(
         ),
         serviceDiscoveryProvider.overrideWithValue(FakeDiscovery(FakeLan())),
         devicePlatformProvider.overrideWithValue(platform),
-        localStoreProvider.overrideWith((_) => store ?? LocalStore.temporary()),
+        localStoreProvider.overrideWith(
+          (_) =>
+              store ??
+              // La question du premier lancement a son propre test.
+              (LocalStore.temporary()..saveSetting('prénom demandé', 'oui')),
+        ),
         localWifiProvider.overrideWithValue(FakeWifi()),
         bluetoothDiscoveryProvider.overrideWithValue(FakeBluetooth()),
         transferBackgroundProvider.overrideWithValue(FakeBackground()),
@@ -66,7 +74,8 @@ Future<void> pumpKatchi(
         appLibraryProvider.overrideWithValue(apps),
         menuBarProvider.overrideWithValue(menuBar),
         incomingShareProvider.overrideWithValue(share),
-        systemDeviceNameProvider.overrideWith((_) => 'Téléphone de test'),
+        standByProvider.overrideWithValue(standBy),
+        systemDeviceNameProvider.overrideWith((_) => deviceName),
         ...overrides,
       ],
       child: const KatchiApp(),

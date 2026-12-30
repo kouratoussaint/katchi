@@ -80,6 +80,29 @@ class BottomPanel extends StatelessWidget {
   );
 }
 
+/// Boutons sous une liste, alignés comme elle : à gauche sur ordinateur, au
+/// centre sur téléphone.
+class PageFooter extends StatelessWidget {
+  const PageFooter({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      context.pageMargin,
+      10,
+      context.pageMargin,
+      12,
+    ),
+    child: Align(
+      alignment: context.isWide ? Alignment.centerLeft : Alignment.center,
+      heightFactor: 1,
+      child: MaxWidth(460, child: child),
+    ),
+  );
+}
+
 /// Largeur maximale, prise en compte aussi pour mesurer la hauteur : sans
 /// cela, un texte plus étroit que la page dépasserait.
 class MaxWidth extends SingleChildRenderObjectWidget {

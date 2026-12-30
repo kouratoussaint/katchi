@@ -23,6 +23,15 @@ class TrustedPeer {
   final bool auto;
 }
 
+enum GroupState {
+  active,
+
+  /// Quitté ou supprimé ici ; gardé le temps de prévenir les autres.
+  left,
+}
+
+typedef SavedGroup = ({String id, String roster, GroupState state});
+
 /// Historique et appareils de confiance, dans une base SQLite locale. Les noms
 /// des fichiers partagés y sont gardés pour le détail, et disparaissent avec
 /// l'historique. Rien n'en sort.
@@ -117,6 +126,19 @@ class LocalStore {
         BEGIN;
         ALTER TABLE trusted ADD COLUMN auto INTEGER NOT NULL DEFAULT 0;
         PRAGMA user_version = 5;
+        COMMIT;
+      ''');
+    }
+    if (_db.userVersion < 6) {
+      _db.execute('''
+        BEGIN;
+        CREATE TABLE share_groups (
+          position INTEGER PRIMARY KEY,
+          id TEXT NOT NULL UNIQUE,
+          roster TEXT NOT NULL,
+          state TEXT NOT NULL
+        );
+        PRAGMA user_version = 6;
         COMMIT;
       ''');
     }
@@ -283,6 +305,30 @@ class LocalStore {
 
   void forget(String id) =>
       _db.execute('DELETE FROM trusted WHERE id = ?', [id]);
+
+  /// Groupes, dans l'ordre où ils ont été créés ou rejoints. Leur liste signée
+  /// est contrôlée à chaque lecture.
+  List<SavedGroup> groups() => [
+    for (final row in _db.select(
+      'SELECT id, roster, state FROM share_groups ORDER BY position',
+    ))
+      if (GroupState.values.asNameMap()[row['state']] case final state?)
+        (
+          id: row['id'] as String,
+          roster: row['roster'] as String,
+          state: state,
+        ),
+  ];
+
+  void saveGroup(SavedGroup group) => _db.execute(
+    'INSERT INTO share_groups (id, roster, state) VALUES (?, ?, ?) '
+    'ON CONFLICT (id) DO UPDATE SET roster = excluded.roster, '
+    'state = excluded.state',
+    [group.id, group.roster, group.state.name],
+  );
+
+  void removeGroup(String id) =>
+      _db.execute('DELETE FROM share_groups WHERE id = ?', [id]);
 
   String? setting(String key) =>
       _db.select('SELECT value FROM settings WHERE key = ?', [

@@ -61,8 +61,8 @@ class ResultView extends ConsumerWidget {
     final kept = !result.isPartial
         ? null
         : sent
-        ? '${keptCount(result)} sont déjà chez $peer. Réessayez pour envoyer '
-              'le reste.'
+        ? '${keptCount(result)} sont déjà chez $peer\u00A0: seul le reste '
+              'partira.'
         : '${keptCount(result)} sont arrivés, et je les ai gardés.';
     final single = result.items.length == 1 ? result.items.single.place : null;
     void open() => openReceived(context, ref, result.items.single);

@@ -19,11 +19,13 @@ class KatchiApp extends ConsumerWidget {
     return MaterialApp.router(
       title: AppInfo.name,
       debugShowCheckedModeBanner: false,
-      theme: buildKatchiTheme(
-        ref.watch(preferencesProvider.select((p) => p.dark))
-            ? KatchiPalette.night
-            : KatchiPalette.light,
-      ),
+      theme: buildKatchiTheme(),
+      darkTheme: buildKatchiTheme(KatchiPalette.night),
+      themeMode: switch (ref.watch(preferencesProvider.select((p) => p.dark))) {
+        DarkMode.system => ThemeMode.system,
+        DarkMode.on => ThemeMode.dark,
+        DarkMode.off => ThemeMode.light,
+      },
       locale: const Locale('fr'),
       supportedLocales: const [Locale('fr')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

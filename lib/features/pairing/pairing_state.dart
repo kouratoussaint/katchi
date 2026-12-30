@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/device.dart';
+import '../../core/models/share_group.dart';
 import '../../core/services.dart';
 import '../../network/local_wifi.dart';
 import '../../network/pairing/pairing_models.dart';
@@ -10,6 +11,7 @@ import '../../storage/local_store.dart';
 import '../devices/devices_state.dart';
 import '../devices/local_device.dart';
 import '../devices/trusted_state.dart';
+import '../groups/groups_state.dart';
 
 sealed class PairingState {
   const PairingState();
@@ -45,12 +47,15 @@ class PairingCode extends PairingState {
 }
 
 class PairingSucceeded extends PairingState {
-  const PairingSucceeded(this.peer, {this.trusted = false});
+  const PairingSucceeded(this.peer, {this.trusted = false, this.group});
 
   final Device peer;
 
   /// Vrai si l'appareil est déjà de confiance : il n'y a rien à demander.
   final bool trusted;
+
+  /// Groupe qui vient d'être rejoint, s'il s'agissait d'un groupe.
+  final ShareGroup? group;
 }
 
 /// Cet appareil doit d'abord rejoindre le point d'accès de l'autre, et le
@@ -105,9 +110,9 @@ final pairedDevicesProvider =
       PairedDevicesController.new,
     );
 
-/// Identifiants des appareils associés.
+/// Identifiants des appareils reliés, un par un ou par un groupe.
 final pairedIdsProvider = Provider<Set<String>>(
-  (ref) => ref.watch(pairedDevicesProvider).keys.toSet(),
+  (ref) => ref.watch(knownPeersProvider).keys.toSet(),
 );
 
 class _WifiNeeded implements Exception {
@@ -134,13 +139,15 @@ class PairingController extends Notifier<PairingState> {
 
   Future<Device?> pairWithQr(String text) => _run((local) async {
     final payload = QrPayload.parse(text);
-    final client = ref.read(pairingClientProvider);
+    Future<PairedDevice> connect() => payload.group == null
+        ? ref.read(pairingClientProvider).pairWithQr(local, payload)
+        : ref.read(groupsControllerProvider.notifier).join(payload);
     final access = payload.wifi;
-    if (access == null) return client.pairWithQr(local, payload);
+    if (access == null) return connect();
     // Déjà sur ce réseau, ou un autre réseau commun : rien à rejoindre.
     if (await _sharesNetworkWith(payload.addresses)) {
       try {
-        return await client.pairWithQr(local, payload);
+        return await connect();
       } on PairingException catch (error) {
         if (error.failure != PairingFailure.unreachable) rethrow;
       }
@@ -154,8 +161,16 @@ class PairingController extends Notifier<PairingState> {
     } on WifiException {
       throw _WifiNeeded(PairingNeedsWifi(access: access, qrData: text));
     }
-    return client.pairWithQr(local, payload);
-  });
+    return connect();
+  }, group: _groupOf(text));
+
+  static String? _groupOf(String text) {
+    try {
+      return QrPayload.parse(text).group?.$1;
+    } on PairingException {
+      return null;
+    }
+  }
 
   /// Mêmes trois premiers nombres : un indice, vérifié par la connexion.
   Future<bool> _sharesNetworkWith(List<String> addresses) async {
@@ -196,16 +211,27 @@ class PairingController extends Notifier<PairingState> {
 
   /// Appareil relié, ou nul si la tentative échoue ou est abandonnée.
   Future<Device?> _run(
-    Future<PairedDevice> Function(LocalDevice) action,
-  ) async {
+    Future<PairedDevice> Function(LocalDevice) action, {
+    String? group,
+  }) async {
     if (state is PairingConnecting || state is PairingCode) return null;
     final attempt = ++_attempt;
     state = const PairingConnecting();
     try {
       final local = await ref.read(localDeviceProvider.future);
       final paired = await action(local);
-      ref.read(discoveryControllerProvider.notifier).remember(paired);
-      final result = _paired(paired);
+      final PairingSucceeded result;
+      if (group == null) {
+        ref.read(discoveryControllerProvider.notifier).remember(paired);
+        result = _paired(paired);
+      } else {
+        // Être du même groupe suffit : rien de plus à retenir.
+        result = PairingSucceeded(
+          paired.device,
+          trusted: true,
+          group: ref.read(groupsControllerProvider.notifier).find(group),
+        );
+      }
       if (attempt != _attempt) return null;
       _finish(result);
       return paired.device;

@@ -12,6 +12,7 @@ import '../devices/device_peer.dart';
 import '../devices/devices_state.dart';
 import '../devices/nearby_wifi.dart';
 import '../devices/nearby_wifi_card.dart';
+import '../groups/group_strip.dart';
 import '../receive/hotspot_state.dart';
 import '../send/send_state.dart';
 
@@ -144,6 +145,8 @@ class _NearbyState extends ConsumerState<Nearby> {
               ],
             ),
           ),
+        const SizedBox(height: 8),
+        GroupStrip(onGroup: (group) => context.go(AppRoutes.group(group.id))),
       ],
     );
   }

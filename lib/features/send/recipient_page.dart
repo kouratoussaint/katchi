@@ -15,6 +15,8 @@ import '../devices/devices_state.dart';
 import '../devices/discovery_guide.dart';
 import '../devices/nearby_wifi.dart';
 import '../devices/nearby_wifi_card.dart';
+import '../groups/group_strip.dart';
+import '../groups/groups_state.dart';
 import '../receive/hotspot_button.dart';
 import '../receive/hotspot_state.dart';
 import '../pairing/pairing_state.dart';
@@ -185,6 +187,15 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
                     : guide.text,
                 size: context.isShort ? 76 : 96,
               ),
+              // Personne ici et aucun groupe : trouver un réseau d'abord.
+              if (devices.isNotEmpty || ref.watch(groupsProvider).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: GroupStrip(
+                    enabled: checked.isNotEmpty && actions?.sendToGroup != null,
+                    onGroup: (group) => sendToGroup(context, ref, group),
+                  ),
+                ),
             ],
           ),
         ],

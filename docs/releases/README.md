@@ -1,5 +1,18 @@
 # Livraisons et état des plateformes
 
+## 0.13.0 : partage de groupe et réception hors de l'écran, en validation
+
+- **Groupes** : on crée un groupe, on fait scanner son code (tout le monde en même temps s'il le faut), ou on ajoute un appareil visible, qui accepte. Un groupe est gardé, et compte 20 appareils au plus. N'importe quel membre peut partager avec tous.
+- Chaque membre voit la demande, accepte ou refuse. L'expéditeur suit chacun en direct et peut relancer. Les absents et les occupés sont servis à leur tour, tant que le partage reste ouvert. Une demande de groupe attend 10 minutes, au lieu de 2.
+- Le créateur retire quelqu'un ou supprime le groupe ; un membre peut le quitter.
+- **Android** : si la personne recevait, KATCHI reste à l'écoute hors de l'écran, avec une notification et un bouton « Arrêter ». Réglable. Balayer KATCHI des applications récentes l'arrête. Sur iPhone, KATCHI doit rester ouvert.
+- La notification d'une demande propose « Accepter » (Android, Mac).
+- Première ouverture : KATCHI demande le prénom, si le nom de l'appareil ne le contient pas.
+- Écran sombre : automatique au départ, comme le reste de l'appareil.
+- Finitions : message d'échec partiel plus court, appareils près des cercles sur ordinateur, boutons alignés sur la liste, interrupteurs éteints plus visibles.
+- Les partages un à un restent compatibles avec la 0.12.0. Un groupe demande la 0.13.0 sur tous ses appareils ; une version plus ancienne qui scanne son code propose de mettre à jour.
+- À confirmer sur de vrais appareils : combien de téléphones tiennent ensemble sur le Wi-Fi créé par un téléphone. Android en limite souvent le nombre à huit environ. Une box ou un routeur n'a pas cette limite.
+
 ## 0.12.0 : appareils de confiance, validé le 29/12/2026
 
 - Un appareil retenu peut devenir « de confiance » : ses fichiers arrivent sans demander. Réglage dans Réglages et Appareils, ou case à cocher sur la demande.

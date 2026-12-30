@@ -35,7 +35,7 @@ class _RequestSheetState extends ConsumerState<RequestSheet> {
         ref.watch(incomingRequestsProvider).firstOrNull ?? _shown;
     final actions = ref.watch(receiveActionsProvider);
     if (request == null) return const SizedBox.shrink();
-    final IncomingRequest(:sender, :items, :alreadyHere) = request;
+    final IncomingRequest(:sender, :items, :alreadyHere, :group) = request;
     final count = items.length;
     final hidden = count - _previewCount;
     final canTrust = ref
@@ -55,6 +55,9 @@ class _RequestSheetState extends ConsumerState<RequestSheet> {
         pose: TchiPose.offer,
         title: alreadyHere > 0
             ? '${sender.name} vous envoie la suite'
+            : group != null
+            ? '${sender.name} partage $count\u00A0'
+                  '${count < 2 ? 'élément' : 'éléments'} avec $group'
             : '${sender.name} vous envoie $count\u00A0'
                   '${count < 2 ? 'élément' : 'éléments'}',
         message: alreadyHere > 0

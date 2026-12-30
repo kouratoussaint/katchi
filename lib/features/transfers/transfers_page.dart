@@ -9,6 +9,8 @@ import '../../core/models/transfer.dart';
 import '../../core/services.dart';
 import '../../core/sounds.dart';
 import '../../design_system/design_system.dart';
+import '../groups/group_share_state.dart';
+import '../groups/group_share_view.dart';
 import '../history/history_row.dart';
 import '../history/history_state.dart';
 import '../../storage/app_library.dart';
@@ -26,6 +28,7 @@ class TransfersPage extends ConsumerWidget {
     final active = ref.watch(activeTransferProvider);
     final last = ref.watch(lastResultProvider);
     final seen = ref.watch(seenResultProvider);
+    final share = ref.watch(groupShareProvider);
     final (key, view) = active != null
         ? (
             'partage',
@@ -42,6 +45,8 @@ class TransfersPage extends ConsumerWidget {
               actions: ref.watch(transferActionsProvider),
             ),
           )
+        : share != null
+        ? ('groupe', GroupShareView(share: share))
         : ('liste', const _Shares());
     if (MediaQuery.disableAnimationsOf(context)) return view;
     return AnimatedSwitcher(

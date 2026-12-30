@@ -23,15 +23,22 @@ class SourceFile {
 class SendTask extends TransferTask {
   /// [again] désigne un envoi arrêté avant la fin : le destinataire dit alors
   /// où continuer.
-  SendTask({required this.files, this.again, this.blockSize = 1024 * 1024})
-    : assert(blockSize <= MessageChannel.maxData),
-      totalBytes = files.fold(
-        0,
-        (sum, file) => sum + (file.entry.isFolder ? 0 : file.entry.size),
-      );
+  SendTask({
+    required this.files,
+    this.again,
+    this.group,
+    this.blockSize = 1024 * 1024,
+  }) : assert(blockSize <= MessageChannel.maxData),
+       totalBytes = files.fold(
+         0,
+         (sum, file) => sum + (file.entry.isFolder ? 0 : file.entry.size),
+       );
 
   final List<SourceFile> files;
   final String? again;
+
+  /// Groupe avec qui ces fichiers sont partagés.
+  final String? group;
 
   /// Taille des trames de données.
   final int blockSize;
@@ -66,7 +73,11 @@ class SendTask extends TransferTask {
     _sendOffer(channel);
     publish(const TransferUpdate(status: TransferStatus.waitingForApproval));
     final answer = await online(
-      channel.receive(timeout: approvalTimeout + const Duration(seconds: 10)),
+      channel.receive(
+        timeout:
+            (group == null ? approvalTimeout : groupApprovalTimeout) +
+            const Duration(seconds: 10),
+      ),
     );
     checkEnd(answer);
     final token = answer['token'];
@@ -129,6 +140,7 @@ class SendTask extends TransferTask {
       'count': files.length,
       'bytes': totalBytes,
       'again': ?again,
+      'group': ?group,
     });
     var page = <List<Object>>[];
     var length = 0;

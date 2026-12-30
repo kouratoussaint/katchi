@@ -80,16 +80,28 @@ class SettingsPage extends ConsumerWidget {
             },
           ),
           line,
-          toggle(
-            icon: Icons.dark_mode_outlined,
-            title: 'Écran sombre',
-            subtitle: 'Plus doux le soir',
+          _DarkChoice(
             value: preferences.dark,
-            onChanged: (on) {
+            onChanged: (mode) {
               ref.read(playSoundProvider)(KatchiSound.tap);
-              change.setDark(on);
+              change.setDark(mode);
             },
           ),
+          if (ref.watch(standByProvider) != null) ...[
+            line,
+            toggle(
+              icon: Icons.notifications_active_outlined,
+              title: 'Recevoir même hors de l’écran',
+              subtitle:
+                  'Quand vous étiez prêt à recevoir, KATCHI reste joignable '
+                  'derrière une autre application',
+              value: preferences.background,
+              onChanged: (on) {
+                ref.read(playSoundProvider)(KatchiSound.tap);
+                change.setBackground(on);
+              },
+            ),
+          ],
           if (ref.watch(menuBarProvider) != null) ...[
             line,
             toggle(
@@ -194,6 +206,70 @@ class SettingsPage extends ConsumerWidget {
               ),
             ]
           : [mine, gap, trusted, gap, about],
+    );
+  }
+}
+
+/// Écran sombre : suivre le téléphone ou l'ordinateur, ou décider ici.
+class _DarkChoice extends StatelessWidget {
+  const _DarkChoice({required this.value, required this.onChanged});
+
+  final DarkMode value;
+  final ValueChanged<DarkMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.dark_mode_outlined, color: palette.accent),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Écran sombre', style: textTheme.titleSmall),
+                    Text(
+                      value == DarkMode.system
+                          ? 'Comme le reste de cet appareil'
+                          : 'Plus doux le soir',
+                      style: textTheme.bodySmall?.copyWith(color: palette.soft),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<DarkMode>(
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: palette.ink,
+              selectedForegroundColor: KatchiColors.white,
+              selectedBackgroundColor: KatchiColors.blue,
+              side: BorderSide(color: palette.line),
+              textStyle: textTheme.labelLarge,
+              shape: const RoundedRectangleBorder(
+                borderRadius: KatchiRadius.small,
+              ),
+            ),
+            segments: const [
+              ButtonSegment(value: DarkMode.system, label: Text('Auto')),
+              ButtonSegment(value: DarkMode.on, label: Text('Oui')),
+              ButtonSegment(value: DarkMode.off, label: Text('Non')),
+            ],
+            selected: {value},
+            onSelectionChanged: (choice) => onChanged(choice.single),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -27,6 +27,8 @@
     <!-- Transfert qui continue écran éteint ou en arrière-plan. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Reste joignable par les appareils proches, si la personne recevait. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Point d'accès local et connexion à celui d'un autre appareil. La
@@ -128,6 +130,11 @@
             android:name=".TransferService"
             android:exported="false"
             android:foregroundServiceType="dataSync"
+            android:stopWithTask="true" />
+        <service
+            android:name=".StandByService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice"
             android:stopWithTask="true" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

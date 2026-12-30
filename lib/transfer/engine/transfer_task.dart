@@ -42,6 +42,9 @@ const transferIdleTimeout = Duration(seconds: 20);
 const keepAliveEvery = Duration(seconds: 5);
 const approvalTimeout = Duration(minutes: 2);
 
+/// Dans un groupe, tout le monde n'a pas les yeux sur son écran.
+const groupApprovalTimeout = Duration(minutes: 10);
+
 /// Durée de vie d'une session en pause ou interrompue.
 const sessionTimeout = Duration(minutes: 10);
 

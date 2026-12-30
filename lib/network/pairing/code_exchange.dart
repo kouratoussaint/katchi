@@ -11,7 +11,7 @@ import 'pairing_models.dart';
 /// But d'une connexion. Il est signé : une preuve faite pour l'un ne vaut pas
 /// pour l'autre. « saisie » remplace « code », la comparaison des versions
 /// 0.7 et antérieures.
-enum ConnectionMode { qr, saisie, transfer }
+enum ConnectionMode { qr, saisie, transfer, groupe }
 
 /// Temps laissé pour dicter et taper le code.
 const codeTimeout = Duration(minutes: 2);

@@ -22,6 +22,7 @@ import '../../transfer/protocol/manifest.dart';
 import '../devices/devices_state.dart';
 import '../devices/local_device.dart';
 import '../devices/trusted_state.dart';
+import '../groups/groups_state.dart';
 import '../history/history_state.dart';
 import '../pairing/pairing_state.dart';
 
@@ -83,6 +84,11 @@ class TransferController extends Notifier<TransfersState> {
   @override
   TransfersState build() {
     ref.onDispose(() => _task?.cancel());
+    // « Accepter », touché dans la notification.
+    final accepted = ref.watch(notificationsProvider).accepted.listen((id) {
+      if (state.request?.id == id) accept();
+    });
+    ref.onDispose(accepted.cancel);
     return const TransfersState();
   }
 
@@ -136,6 +142,7 @@ class TransferController extends Notifier<TransfersState> {
         // L'autre appareil a oublié l'association : la refaire au besoin.
         if (end.failure == TransferFailure.notPaired) {
           ref.read(pairedDevicesProvider.notifier).remove(peer);
+          ref.read(doubtedProvider.notifier).add(peer.id);
         }
       },
     );
@@ -154,39 +161,22 @@ class TransferController extends Notifier<TransfersState> {
     if (!_free.isCompleted) _free.complete();
   }
 
-  /// [last] est la dernière adresse qui a fonctionné. Après une coupure, la
-  /// recherche peut ne pas avoir encore retrouvé l'appareil.
   Future<MessageChannel> _open(
     Device peer, {
     required ValueChanged<ReachableDevice> onRoute,
     ReachableDevice? last,
   }) async {
-    final paired = ref.read(pairedDevicesProvider)[peer.id];
-    if (paired == null) {
+    final known = ref.read(knownPeersProvider)[peer.id];
+    if (known == null) {
       throw const TransferStopped.failed(TransferFailure.notPaired);
     }
-    final discovery = ref.read(discoveryControllerProvider.notifier);
-    if (last != null && !discovery.isRunning) unawaited(discovery.start());
-    final local = await ref.read(localDeviceProvider.future);
-    // Une adresse peut être périmée si la réception a redémarré entre-temps.
-    for (final route in [...discovery.routes(peer.id), ?last]) {
-      try {
-        final channel = await ref
-            .read(pairingClientProvider)
-            .openTransfer(
-              local,
-              address: route.address,
-              port: route.port,
-              // L'empreinte vérifiée lors de l'association fait foi.
-              expected: paired.fingerprint,
-            );
-        onRoute(route);
-        return channel;
-      } on PairingException {
-        continue;
-      }
-    }
-    throw const TransferStopped.failed(TransferFailure.unreachable);
+    return openPeer(
+      ref,
+      peer,
+      fingerprint: known.fingerprint,
+      onRoute: onRoute,
+      last: last,
+    );
   }
 
   /// Appelé par le serveur pour chaque session entrante authentifiée.
@@ -195,13 +185,18 @@ class TransferController extends Notifier<TransfersState> {
         channel.send({'t': 'error', 'code': reason.name});
 
     final paired = ref.read(pairedDevicesProvider)[peer.device.id];
-    if (paired == null ||
-        !constantTimeEquals(paired.fingerprint, peer.fingerprint)) {
+    final groups = ref.read(groupsControllerProvider.notifier);
+    final linked =
+        paired != null &&
+        constantTimeEquals(paired.fingerprint, peer.fingerprint);
+    if (!linked && !groups.knows(peer)) {
       return refuse(TransferFailure.notPaired);
     }
     final sender = peer.device;
     final trusted = ref.read(trustedPeersProvider.notifier);
-    if (trusted.contains(sender.id) && paired.device.name != sender.name) {
+    if (linked &&
+        trusted.contains(sender.id) &&
+        paired.device.name != sender.name) {
       unawaited(trusted.trust(peer));
       ref.read(pairedDevicesProvider.notifier).add(peer);
     }
@@ -237,6 +232,10 @@ class TransferController extends Notifier<TransfersState> {
       final accepted = Completer<void>();
       final freely = trusted.sendsFreely(peer);
       var items = const <FileItem>[];
+      final group = switch (groups.find(offer['group'])) {
+        final group? when group.contains(sender.id) => group.name,
+        _ => null,
+      };
       final done = current.run(
         channel,
         offer,
@@ -252,13 +251,17 @@ class TransferController extends Notifier<TransfersState> {
               sender: sender,
               items: items,
               alreadyHere: _sizeOf(current.entries.take(current.alreadyKept)),
+              group: group,
             ),
           );
           _notify(
             KatchiNotification.request,
-            '${sender.name} vous envoie des fichiers',
-            '${formatBytes(current.totalBytes - _sizeOf(current.entries.take(current.alreadyKept)))}. Ouvrez KATCHI pour répondre '
-                'dans les 2 minutes.',
+            group == null
+                ? '${sender.name} vous envoie des fichiers'
+                : '${sender.name} partage avec $group',
+            '${formatBytes(current.totalBytes - _sizeOf(current.entries.take(current.alreadyKept)))}. Touchez pour répondre dans '
+            'les ${group == null ? 2 : 10} minutes.',
+            request: '${identityHashCode(current)}',
           );
         },
         onAccepted: accepted.complete,
@@ -360,7 +363,7 @@ class TransferController extends Notifier<TransfersState> {
   }) async {
     final clock = Stopwatch();
     var speed = SpeedMeter();
-    final background = ref.read(transferBackgroundProvider);
+    final activity = ref.read(activityProvider);
     final title = direction == TransferDirection.send
         ? 'Envoi vers ${peer.name}'
         : 'Réception depuis ${peer.name}';
@@ -391,15 +394,13 @@ class TransferController extends Notifier<TransfersState> {
       final step = update.status.index * 1000 + percent;
       if (step != shown) {
         shown = step;
-        unawaited(
-          background.progress(percent, switch (update.status) {
-            TransferStatus.waitingForApproval => 'J’attends sa réponse',
-            TransferStatus.running => '$percent %',
-            TransferStatus.paused => 'En pause, $percent %',
-            TransferStatus.interrupted => 'Ça va reprendre, $percent %',
-            TransferStatus.verifying => 'Je vérifie que tout est là',
-          }),
-        );
+        activity.progress(task, percent, switch (update.status) {
+          TransferStatus.waitingForApproval => 'J’attends sa réponse',
+          TransferStatus.running => '$percent %',
+          TransferStatus.paused => 'En pause, $percent %',
+          TransferStatus.interrupted => 'Ça va reprendre, $percent %',
+          TransferStatus.verifying => 'Je vérifie que tout est là',
+        });
       }
       final running = update.status == TransferStatus.running;
       if (update.transferredBytes > 0) follow(update.transferredBytes);
@@ -443,7 +444,7 @@ class TransferController extends Notifier<TransfersState> {
       );
     }
 
-    unawaited(background.begin(title));
+    activity.begin(task, title);
     show(
       TransferUpdate(
         status: direction == TransferDirection.send
@@ -452,16 +453,13 @@ class TransferController extends Notifier<TransfersState> {
       ),
     );
     final updates = task.updates.listen(show);
-    final awake = ref.read(keepAwakeProvider);
-    unawaited(awake(true));
     var stopped = const TransferStopped(TransferOutcome.completed);
     try {
       await body();
     } on Object catch (error) {
       stopped = task.translate(error);
     }
-    unawaited(awake(false));
-    unawaited(background.end());
+    activity.end(task);
     unawaited(updates.cancel());
     _release();
     if (!ref.mounted) return;
@@ -538,10 +536,51 @@ class TransferController extends Notifier<TransfersState> {
           task.alreadyKept,
         ).takeWhile((item) => item.complete).length;
 
-  void _notify(KatchiNotification kind, String title, String body) {
+  void _notify(
+    KatchiNotification kind,
+    String title,
+    String body, {
+    String? request,
+  }) {
     if (ref.read(appVisibleProvider)()) return;
-    unawaited(ref.read(notificationsProvider).show(kind, title, body));
+    unawaited(
+      ref.read(notificationsProvider).show(kind, title, body, request: request),
+    );
   }
+}
+
+/// Ouvre une session avec un appareil dont l'empreinte est connue.
+///
+/// [last] est la dernière adresse qui a fonctionné. Après une coupure, la
+/// recherche peut ne pas avoir encore retrouvé l'appareil.
+Future<MessageChannel> openPeer(
+  Ref ref,
+  Device peer, {
+  required List<int> fingerprint,
+  required ValueChanged<ReachableDevice> onRoute,
+  ReachableDevice? last,
+}) async {
+  final discovery = ref.read(discoveryControllerProvider.notifier);
+  if (last != null && !discovery.isRunning) unawaited(discovery.start());
+  final local = await ref.read(localDeviceProvider.future);
+  // Une adresse peut être périmée si la réception a redémarré entre-temps.
+  final client = ref.read(pairingClientProvider);
+  for (final route in [...discovery.routes(peer.id), ?last]) {
+    try {
+      final channel = await client.openTransfer(
+        local,
+        address: route.address,
+        port: route.port,
+        // L'empreinte vérifiée lors de l'association fait foi.
+        expected: fingerprint,
+      );
+      onRoute(route);
+      return channel;
+    } on PairingException {
+      continue;
+    }
+  }
+  throw const TransferStopped.failed(TransferFailure.unreachable);
 }
 
 final transferControllerProvider =

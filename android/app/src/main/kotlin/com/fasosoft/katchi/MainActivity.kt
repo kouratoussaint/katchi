@@ -22,6 +22,25 @@ class MainActivity : FlutterActivity() {
             it.register(messenger)
             it.read(intent)
         }
+        val standBy = MethodChannel(messenger, "katchi/standby")
+        StandByService.onStopped = { standBy.invokeMethod("stopped", null) }
+        standBy.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "begin" -> StandByService.begin(
+                        applicationContext,
+                        call.argument("title")!!,
+                        call.argument("text")!!,
+                    )
+                    "end" -> StandByService.end()
+                    "leave" -> moveTaskToBack(true)
+                    else -> return@setMethodCallHandler result.notImplemented()
+                }
+                result.success(null)
+            } catch (error: RuntimeException) {
+                result.error("unavailable", error.message, null)
+            }
+        }
         MethodChannel(messenger, "katchi/background").setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
@@ -52,6 +71,8 @@ class MainActivity : FlutterActivity() {
         share?.close()
         share = null
         TransferService.end()
+        StandByService.onStopped = null
+        StandByService.end()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

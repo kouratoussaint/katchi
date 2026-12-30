@@ -69,6 +69,15 @@ L'association dure jusqu'à la fermeture de l'application, sauf si la personne c
 - Après l'accord, le destinataire crée un jeton aléatoire de 256 bits, valable pour ce transfert et cet appareil seulement, et qui expire après 10 minutes d'inactivité.
 - Chaque fichier est vérifié par SHA-256 avant d'être déclaré reçu.
 
+## 6. Groupes (0.13.0)
+
+- **Liste signée.** Un groupe est une liste d'empreintes, signée par son créateur avec la clé de son appareil. N'importe quel membre la transmet aux autres, personne d'autre ne peut la modifier. Son numéro augmente à chaque changement : une vieille liste ne remplace jamais une plus récente.
+- **Entrer.** Le code affiché par le créateur contient un secret de 16 octets. L'appareil prouve qu'il le connaît, sur une connexion chiffrée où l'identité du créateur est déjà vérifiée. Contrairement au code de Recevoir, il sert à plusieurs personnes : il ne vaut que pendant 10 minutes, seulement tant qu'il est à l'écran, et se bloque après 20 essais faux. Qui voit l'écran peut donc entrer ; le créateur voit chaque arrivée et peut retirer quelqu'un.
+- **Être ajouté.** Seul un appareil déjà relié peut proposer un groupe, et la personne accepte.
+- **Ce que donne un groupe.** Ses membres peuvent s'envoyer une demande sans code, car leur empreinte vient du créateur. Chaque réception demande toujours l'accord de la personne. Être du même groupe ne rend pas un appareil « de confiance ».
+- **Sortir.** Seul le créateur peut retirer quelqu'un ou supprimer le groupe, et cette parole n'est acceptée que sur une connexion avec lui. Un appareil retiré garde l'ancienne liste, donc les noms des membres, jusqu'à ce qu'il revoie le créateur.
+- Deux membres échangent, dès qu'ils se voient, les listes qui manquent à l'autre et l'adresse des membres visibles. Un appareil étranger au groupe n'apprend rien.
+
 ## Vérifications
 
 `test/network` ouvre de vraies connexions TLS locales et vérifie : QR Code réutilisé, expiré ou au secret faux ; invalidation au cinquième essai ; signature d'une autre clé ; intermédiaire qui relaie ou qui se fait passer pour chaque appareil ; refus de chaque côté ; données invalides ; TLS 1.2 ; adresses Internet.
@@ -99,6 +108,7 @@ Compilés sur les quatre cibles.
 | Android, iOS, macOS | Bluetooth | Activation dans Réglages |
 | iOS | Réseau local, service `_katchi._tcp` déclaré, caméra | Première recherche, scan |
 | macOS 15 et plus | Réseau local ; droits réseau client et serveur | Première recherche |
+| Android | Service visible « appareil connecté » | Hors de l'écran, si la personne recevait |
 | Windows | Pare-feu Windows | Première réception |
 | Android 13 et plus, iOS, macOS | Notifications ; un refus ne bloque rien | Première réception ou premier envoi |
 

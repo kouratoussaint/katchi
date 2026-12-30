@@ -19,15 +19,30 @@ typedef TransferHandler = Future<void> Function(
   PairedDevice peer,
 );
 
+/// Reçoit une session de groupe. [knows] dit si l'autre appareil a prouvé qu'il
+/// connaît le secret d'un code affiché ici.
+typedef GroupHandler = Future<void> Function(
+  MessageChannel channel,
+  PairedDevice peer,
+  bool Function(List<int> secret) knows,
+);
+
 /// Côté visible de l'association : répond aux appareils du réseau local.
 class PairingServer {
-  PairingServer._(this._socket, this._local, this._now, this._onTransfer);
+  PairingServer._(
+    this._socket,
+    this._local,
+    this._now,
+    this._onTransfer,
+    this._onGroup,
+  );
 
   static Future<PairingServer> start(
     LocalDevice local, {
     InternetAddress? address,
     DateTime Function() now = DateTime.now,
     TransferHandler? onTransfer,
+    GroupHandler? onGroup,
     List<int> preferredPorts = const [],
   }) async {
     Future<SecureServerSocket> bind(int port) => SecureServerSocket.bind(
@@ -45,7 +60,7 @@ class PairingServer {
       }
     }
     final socket = found ?? await bind(0);
-    final server = PairingServer._(socket, local, now, onTransfer);
+    final server = PairingServer._(socket, local, now, onTransfer, onGroup);
     server.renewInvitation();
     // Un échec TLS concerne une seule connexion : le service continue.
     socket.listen(server._accept, onError: (_) {});
@@ -57,12 +72,14 @@ class PairingServer {
   static int usualPort(List<int> fingerprint) =>
       49152 + (fingerprint[2] * 256 + fingerprint[3]) % 16384;
 
-  static const _maxConnections = 8;
+  /// Assez pour tout un groupe qui scanne le même code au même moment.
+  static const _maxConnections = 24;
 
   final SecureServerSocket _socket;
   final LocalDevice _local;
   final DateTime Function() _now;
   final TransferHandler? _onTransfer;
+  final GroupHandler? _onGroup;
   final _channels = <MessageChannel>{};
   final _codes = StreamController<PendingCode>.broadcast();
   final _paired = StreamController<PairedDevice>.broadcast();
@@ -111,7 +128,7 @@ class PairingServer {
     final channel = MessageChannel(socket);
     _channels.add(channel);
     try {
-      await _serve(channel);
+      await _serve(channel, socket.remoteAddress.address);
     } on PairingException catch (error) {
       try {
         channel.send({'t': 'error', 'code': error.failure.name});
@@ -126,7 +143,7 @@ class PairingServer {
     }
   }
 
-  Future<void> _serve(MessageChannel channel) async {
+  Future<void> _serve(MessageChannel channel, String address) async {
     final nonce = secureRandomBytes(32);
     channel.send({
       't': 'hello',
@@ -180,6 +197,24 @@ class PairingServer {
         return handle(
           channel,
           PairedDevice(device: peer, fingerprint: fingerprint),
+        );
+      case ConnectionMode.groupe:
+        final handle = _onGroup;
+        if (handle == null) {
+          throw const PairingException(PairingFailure.refused);
+        }
+        final mac = proof['mac'] == null ? null : _decode(proof['mac']);
+        channel.trustPeer();
+        return handle(
+          channel,
+          PairedDevice(
+            device: peer,
+            fingerprint: fingerprint,
+            route: (address, usualPort(fingerprint)),
+          ),
+          (secret) =>
+              mac != null &&
+              constantTimeEquals(transcript.qrProof(secret), mac),
         );
     }
     channel.send({'t': 'paired'});

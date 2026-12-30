@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../layout.dart';
@@ -88,12 +90,31 @@ class _RadarState extends State<Radar> with SingleTickerProviderStateMixin {
         ),
         // Positionné, donc sans hauteur imposée : le centre rétrécit au besoin.
         Positioned.fill(child: Center(child: widget.center)),
-        for (final (place, child) in widget.children)
-          Align(
-            alignment: place,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: context.pageMargin),
-              child: _PopIn(key: child.key, child: child),
+        // Près des ondes, même dans une fenêtre très large.
+        if (widget.children.isNotEmpty)
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, box) => Center(
+                child: SizedBox(
+                  width: min(box.maxWidth, max(560, box.maxHeight * 1.7)),
+                  height: box.maxHeight,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      for (final (place, child) in widget.children)
+                        Align(
+                          alignment: place,
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: context.pageMargin,
+                            ),
+                            child: _PopIn(key: child.key, child: child),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
       ],

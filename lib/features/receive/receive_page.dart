@@ -288,7 +288,7 @@ class _Ready extends StatelessWidget {
                   ? 180
                   : 236,
             ),
-            child: Radar(inward: true, center: _QrCode(ready.qrData)),
+            child: Radar(inward: true, center: KatchiQrCode(ready.qrData)),
           ),
         ),
         const SizedBox(height: 8),
@@ -306,10 +306,16 @@ class _Ready extends StatelessWidget {
   }
 }
 
-class _QrCode extends StatelessWidget {
-  const _QrCode(this.data);
+/// Code à scanner, toujours sur fond blanc.
+class KatchiQrCode extends StatelessWidget {
+  const KatchiQrCode(
+    this.data, {
+    super.key,
+    this.label = 'Code à scanner par votre proche',
+  });
 
   final String data;
+  final String label;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -319,7 +325,7 @@ class _QrCode extends StatelessWidget {
       child: AspectRatio(
         aspectRatio: 1,
         child: Semantics(
-          label: 'Code à scanner par votre proche',
+          label: label,
           image: true,
           child: DecoratedBox(
             decoration: const BoxDecoration(

@@ -149,17 +149,20 @@ class ReceiveTask extends TransferTask {
     void Function()? onAccepted,
     bool resumable = true,
   }) => runWith(channel, () async {
+    final approval = offer['group'] is String
+        ? groupApprovalTimeout
+        : approvalTimeout;
     await _readOffer(channel, offer);
     await guard(_findKept(offer['again']));
     onRequest();
 
     // Le prochain message est « start », ou un abandon de l'expéditeur.
     final next = channel.receive(
-      timeout: approvalTimeout + const Duration(seconds: 30),
+      timeout: approval + const Duration(seconds: 30),
     );
     final first = await guard(
       Future.any<Object>([
-        _decision.future.timeout(approvalTimeout, onTimeout: () => false),
+        _decision.future.timeout(approval, onTimeout: () => false),
         next,
       ]),
     );
