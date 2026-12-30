@@ -49,6 +49,9 @@ class HotspotController extends Notifier<HotspotState> {
 
   /// Change à chaque création ou arrêt : une création abandonnée est défaite.
   int _attempt = 0;
+
+  /// Faux une fois qu'un appareil n'a pas vu le Wi-Fi rapide.
+  bool _fast = true;
   Future<void> _last = Future.value();
 
   @override
@@ -83,6 +86,7 @@ class HotspotController extends Notifier<HotspotState> {
           fingerprint: local.identity.fingerprint,
           name: local.name,
         ).access,
+        fast: _fast,
       );
       var added = const <String>[];
       for (var i = 0; i < _attempts && added.isEmpty && !abandoned(); i++) {
@@ -109,6 +113,13 @@ class HotspotController extends Notifier<HotspotState> {
     } on Object {
       if (!abandoned()) state = const HotspotFailed(WifiFailure.failed);
     }
+  }
+
+  /// Recommence en 2,4 GHz, que tous les appareils voient.
+  Future<void> widen() async {
+    _fast = false;
+    await stop();
+    await start();
   }
 
   Future<void> stop() async {
@@ -147,9 +158,14 @@ final canHostWifiProvider = FutureProvider<bool>(
 );
 
 class HotspotActions {
-  const HotspotActions({required this.start, required this.stop});
+  const HotspotActions({
+    required this.start,
+    required this.stop,
+    required this.widen,
+  });
 
   final VoidCallback start;
+  final VoidCallback widen;
   final VoidCallback stop;
 }
 
@@ -157,5 +173,9 @@ class HotspotActions {
 final hotspotActionsProvider = Provider<HotspotActions?>((ref) {
   if (ref.watch(canHostWifiProvider).value != true) return null;
   final controller = ref.watch(hotspotControllerProvider.notifier);
-  return HotspotActions(start: controller.start, stop: controller.stop);
+  return HotspotActions(
+    start: controller.start,
+    stop: controller.stop,
+    widen: controller.widen,
+  );
 });

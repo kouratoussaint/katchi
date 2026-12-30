@@ -205,6 +205,9 @@ class FakeWifi implements LocalWifi {
   final joined = <WifiAccess>[];
   bool hosting = false;
 
+  /// Créations demandées, vrai pour le 5 GHz.
+  final asked = <bool>[];
+
   @override
   Future<bool> canHost() async => hostable;
   @override
@@ -218,11 +221,13 @@ class FakeWifi implements LocalWifi {
   @override
   Future<List<String>> scan() async => around;
   @override
-  Future<WifiAccess> host(WifiAccess wanted) async {
+  Future<WifiAccess> host(WifiAccess wanted, {bool fast = true}) async {
     if (failure case final failure?) throw WifiException(failure);
     hosting = true;
+    asked.add(fast);
     onHost?.call();
-    return keepsName ? wanted : access;
+    final made = keepsName ? wanted : access;
+    return WifiAccess(ssid: made.ssid, passphrase: made.passphrase, fast: fast);
   }
 
   @override

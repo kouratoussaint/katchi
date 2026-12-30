@@ -37,7 +37,7 @@ class WindowsWifi implements LocalWifi {
   }
 
   @override
-  Future<WifiAccess> host(WifiAccess wanted) async =>
+  Future<WifiAccess> host(WifiAccess wanted, {bool fast = true}) async =>
       throw const WifiException(WifiFailure.unsupported);
 
   @override

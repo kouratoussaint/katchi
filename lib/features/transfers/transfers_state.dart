@@ -114,6 +114,7 @@ class TransferController extends Notifier<TransfersState> {
     final task = _task = SendTask(
       files: sources,
       again: again?.$1 == peer.id ? again!.$2 : null,
+      newHash: ref.read(fileHashProvider),
     );
     await _follow(
       task,
@@ -227,6 +228,7 @@ class TransferController extends Notifier<TransfersState> {
       final current = _task = task = _lastReceived = ReceiveTask(
         storage: storage,
         previous: _parts[sender.id],
+        newHash: ref.read(fileHashProvider),
       );
       _lastSender = sender.id;
       final accepted = Completer<void>();

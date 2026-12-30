@@ -179,6 +179,11 @@ class HelpPage extends ConsumerWidget {
           child: const Text('Montrer mon code'),
         ),
         const SizedBox(height: 10),
+        if (access.fast)
+          TextButton(
+            onPressed: actions.widen,
+            child: const Text('L’autre appareil ne le voit pas\u00A0?'),
+          ),
         TextButton(
           onPressed: actions.stop,
           child: const Text('Éteindre ce Wi-Fi'),

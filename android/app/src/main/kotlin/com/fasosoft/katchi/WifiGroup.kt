@@ -28,12 +28,17 @@ class WifiGroup(private val context: Context, private val onStopped: () -> Unit)
     private var ssid = ""
 
     /** Répond nul si ce téléphone n'y arrive pas. */
-    fun open(ssid: String, passphrase: String, done: (Map<String, String>?) -> Unit) {
+    fun open(
+        ssid: String,
+        passphrase: String,
+        fast: Boolean,
+        done: (Map<String, Any>?) -> Unit,
+    ) {
         this.ssid = ssid
         channel = manager?.initialize(context, Looper.getMainLooper(), null)
         if (channel == null) return done(null)
         var answered = false
-        val answer = { access: Map<String, String>? ->
+        val answer = { access: Map<String, Any>? ->
             if (!answered) {
                 answered = true
                 if (access == null) close() else watch()
@@ -43,11 +48,23 @@ class WifiGroup(private val context: Context, private val onStopped: () -> Unit)
         // Certains téléphones ne répondent jamais : ne pas attendre sans fin.
         main.postDelayed({ answer(null) }, PATIENCE)
         try {
-            val config = WifiP2pConfig.Builder()
+            fun config(band: Int) = WifiP2pConfig.Builder()
                 .setNetworkName(ssid)
                 .setPassphrase(passphrase)
+                .setGroupOperatingBand(band)
                 .build()
-            create(config, 5, { answered }, answer)
+            val usual = {
+                create(config(WifiP2pConfig.GROUP_OWNER_BAND_AUTO), 5, { answered }, answer)
+            }
+            if (fast) {
+                // Refusé dans certains pays, ou si la carte sert déjà un Wi-Fi
+                // en 2,4 GHz : la création habituelle prend alors le relais.
+                create(config(WifiP2pConfig.GROUP_OWNER_BAND_5GHZ), 1, { answered }) { access ->
+                    if (access == null) usual() else answer(access)
+                }
+            } else {
+                usual()
+            }
         } catch (error: RuntimeException) {
             Log.w(TAG, "groupe impossible", error)
             answer(null)
@@ -58,7 +75,7 @@ class WifiGroup(private val context: Context, private val onStopped: () -> Unit)
         config: WifiP2pConfig,
         left: Int,
         over: () -> Boolean,
-        answer: (Map<String, String>?) -> Unit,
+        answer: (Map<String, Any>?) -> Unit,
     ) {
         if (over()) return
         manager!!.createGroup(
@@ -92,12 +109,18 @@ class WifiGroup(private val context: Context, private val onStopped: () -> Unit)
         )
     }
 
-    private fun waitForGroup(over: () -> Boolean, answer: (Map<String, String>?) -> Unit) {
+    private fun waitForGroup(over: () -> Boolean, answer: (Map<String, Any>?) -> Unit) {
         if (over()) return
         group { group ->
             val passphrase = group?.passphrase
             if (group?.isGroupOwner == true && passphrase != null) {
-                answer(mapOf("ssid" to group.networkName, "passphrase" to passphrase))
+                answer(
+                    mapOf(
+                        "ssid" to group.networkName,
+                        "passphrase" to passphrase,
+                        "fast" to (group.frequency > 4000),
+                    ),
+                )
             } else {
                 main.postDelayed({ waitForGroup(over, answer) }, 400)
             }

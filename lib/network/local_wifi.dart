@@ -63,7 +63,8 @@ abstract interface class LocalWifi {
   Future<bool> canJoin();
 
   /// Crée un Wi-Fi, nommé comme [wanted] si le système l'accepte.
-  Future<WifiAccess> host(WifiAccess wanted);
+  /// [fast] demande le 5 GHz, que le système peut refuser.
+  Future<WifiAccess> host(WifiAccess wanted, {bool fast = true});
   Future<void> stopHosting();
   Future<void> join(WifiAccess access);
 
@@ -107,14 +108,16 @@ class SystemLocalWifi implements LocalWifi {
   }
 
   @override
-  Future<WifiAccess> host(WifiAccess wanted) async {
+  Future<WifiAccess> host(WifiAccess wanted, {bool fast = true}) async {
     final answer = await _call<Map<Object?, Object?>>('host', {
       'ssid': wanted.ssid,
       'passphrase': wanted.passphrase,
+      'fast': fast,
     });
     return WifiAccess(
       ssid: answer!['ssid']! as String,
       passphrase: answer['passphrase']! as String,
+      fast: answer['fast'] == true,
     );
   }
 
