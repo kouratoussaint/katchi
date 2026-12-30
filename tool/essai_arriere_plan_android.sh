@@ -73,7 +73,9 @@ echo 'ok : quitter laisse KATCHI à l’écoute'
 adb shell cmd statusbar expand-notifications
 sleep 3
 photo 21-notification
-toucher 'Arr[êÊ]ter' || echec 'bouton Arrêter introuvable'
+# Repliée, la notification cache son bouton.
+toucher 'Arr[êÊ]ter' || { toucher 'Expand' && sleep 2 && photo 22-depliee &&
+  toucher 'Arr[êÊ]ter'; } || echec 'bouton Arrêter introuvable'
 attend absente 10 || echec 'Arrêter n’arrête pas'
 adb shell cmd statusbar collapse
 echo 'ok : Arrêter, dans la notification'

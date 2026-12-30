@@ -48,6 +48,10 @@ import '../test/transfer/relay.dart';
 /// réseau. Les deux rôles tournent sur la même machine ; l'essai entre deux
 /// appareils reste à faire à la main.
 /// Lancer : flutter test integration_test -d (macos, windows ou un téléphone)
+/// Comme après la première ouverture : le prénom n'est plus demandé.
+LocalStore _openedBefore() =>
+    LocalStore.temporary()..saveSetting('prénom demandé', 'oui');
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -644,7 +648,12 @@ void main() {
   });
 
   testWidgets('l’application affiche un vrai QR Code', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: KatchiApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [localStoreProvider.overrideWith((_) => _openedBefore())],
+        child: const KatchiApp(),
+      ),
+    );
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Recevoir').first);
     await tester.pump(const Duration(seconds: 1));
@@ -667,7 +676,7 @@ void main() {
       ProviderScope(
         overrides: [
           localNetworkProvider.overrideWithValue(_NewNetworks({...before})),
-          localStoreProvider.overrideWith((_) => LocalStore.temporary()),
+          localStoreProvider.overrideWith((_) => _openedBefore()),
         ],
         child: const KatchiApp(),
       ),
