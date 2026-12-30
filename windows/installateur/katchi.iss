@@ -50,8 +50,14 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [Messages]
 fr.WelcomeLabel1=Bienvenue dans KATCHI
 fr.WelcomeLabel2=Le transfert de fichiers sans frontières.%n%nCet assistant installe [name/ver] sur votre ordinateur. Cela prend moins d'une minute.%n%nVos partages passent d'un appareil à l'autre, sans Internet et sans compte.
+fr.WizardSelectTasks=Retrouver KATCHI
+fr.SelectTasksDesc=KATCHI sera dans le menu Démarrer.
+fr.SelectTasksLabel2=Voulez-vous aussi une icône sur le Bureau ? Cliquez ensuite sur Suivant pour installer KATCHI.
 en.WelcomeLabel1=Welcome to KATCHI
 en.WelcomeLabel2=This wizard installs [name/ver] on your computer. It takes less than a minute.%n%nYour files go straight from one device to the other, without Internet and without an account.
+en.WizardSelectTasks=Finding KATCHI
+en.SelectTasksDesc=KATCHI will be in the Start menu.
+en.SelectTasksLabel2=Would you also like an icon on the desktop? Then click Next to install KATCHI.
 
 [Tasks]
 Name: "bureau"; Description: "{cm:CreateDesktopIcon}"

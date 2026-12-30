@@ -178,7 +178,24 @@ void main() {
     );
     addTearDown(server.close);
     Future<void> send() async {
-      final outgoing = SendTask(files: mergeOutgoing(picked));
+      final files = mergeOutgoing(picked);
+      final outgoing = SendTask(
+        files: accept
+            ? files
+            : [
+                // Assez lent pour être annulé avant la fin.
+                for (final SourceFile(:entry, :open) in files)
+                  SourceFile(
+                    entry: entry,
+                    open: (start) => open(start).asyncMap(
+                      (piece) => Future.delayed(
+                        const Duration(milliseconds: 20),
+                        () => piece,
+                      ),
+                    ),
+                  ),
+              ],
+      );
       final channel = await const PairingClient().openTransfer(
         sender,
         address: (await const SystemLocalNetwork().addresses()).first,

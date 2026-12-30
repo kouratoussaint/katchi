@@ -1,13 +1,17 @@
 # Livraisons et état des plateformes
 
+## 0.16.1 : installateur Windows, en validation
+
+- **Windows : un installateur** (`KATCHI-Windows.exe`), en français ou en anglais, sans droits d'administrateur. Il met à jour par-dessus et se désinstalle depuis les réglages de Windows. Les composants Visual C++ de Microsoft sont fournis avec KATCHI, qui pouvait ne pas s'ouvrir sur un PC sans eux. Non signé : Windows affiche un avertissement au premier lancement. Vérifié en ligne à chaque version : installation, ouverture, mise à jour, désinstallation.
+- Groupes : un départ fait pendant une mise à jour, ou un second départ du même groupe, est maintenant toujours annoncé aux autres.
+- Rien d'autre ne change par rapport à la 0.16.0.
+
 ## 0.16.0 : envoi plus rapide, en validation
 
 - **Chiffrement à l'écart de l'écran.** Dart chiffre par paquets de 8 Kio, avec un aller-retour par paquet dans la boucle de l'isolat. Sur celui de l'affichage, un émulateur Android plafonnait à 5 Mo/s. Chaque connexion a maintenant son isolat, et seules des trames entières en sortent (`lib/network/transport/secure_worker.dart`). Le chiffrement lui-même ne change pas : TLS 1.3, mêmes contrôles d'identité.
 - **Blocs préparés d'avance** : deux à l'envoi, trois à la réception.
 - **Contrôle des fichiers par le système** (SHA-256) sur Android, Mac, iPhone et Windows.
 - **Wi-Fi de KATCHI en 5 GHz** quand le téléphone le permet. Si l'autre appareil ne le voit pas, un bouton de « Besoin d'aide ? » le recrée en 2,4 GHz.
-- Groupes : un départ fait pendant une mise à jour, ou un second départ du même groupe, est maintenant toujours annoncé aux autres.
-- **Windows : un installateur** (`KATCHI-Windows.exe`), en français ou en anglais, sans droits d'administrateur. Il met à jour par-dessus et se désinstalle depuis les réglages de Windows. Les composants Visual C++ de Microsoft sont fournis avec KATCHI, qui ne s'ouvrait pas sur un PC sans eux. Non signé : Windows affiche un avertissement au premier lancement.
 - Compatible avec les versions précédentes, qui restent plus lentes : le gain complet demande la 0.16.0 des deux côtés.
 
 Mesure du 30/12/2026, vraie application en version finale, ancien et nouveau moteur en alternance sur le même émulateur Android, neuf passages chacun, médianes (branche `essai/duel`) : envoi complet 12,3 puis 24,9 Mo/s, réception complète 8,2 puis 23,8 Mo/s. Essais réels en ligne sous Windows : 9 puis 24 Mo/s. Premier point de comparaison réel, avant correction : 7,5 Mo/s d'un Galaxy S22 Ultra vers un Mac, en 5 GHz.
