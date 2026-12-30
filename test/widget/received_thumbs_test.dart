@@ -137,6 +137,8 @@ void main() {
       ]);
       expect(await isLightImage(huge, await huge.length()), isFalse);
     });
+    // Les images du test précédent finissent de se lire ici.
+    await tester.pump(const Duration(seconds: 1));
   });
 }
 
