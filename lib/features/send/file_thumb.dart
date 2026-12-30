@@ -56,7 +56,7 @@ class FileThumb extends ConsumerWidget {
             // Un document se reconnaît à son titre.
             alignment:
                 item.kind.isDocument && item.kind != FileKind.presentation
-                ? Alignment.topCenter
+                ? Alignment.topLeft
                 : Alignment.center,
             film: item.kind == FileKind.video,
             iconSize: iconSize,
