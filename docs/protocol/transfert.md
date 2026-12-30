@@ -11,6 +11,8 @@ Toutes les données passent par la connexion TLS 1.3. Chaque trame commence par 
 | Message JSON | 16 Kio au plus | 64 Kio au plus |
 | Données | Refusées | 4 Mio au plus |
 
+Chaque connexion vit dans son propre isolat, à l'écart de l'affichage : voir `lib/network/transport/secure_worker.dart`. Le format des trames n'a pas changé.
+
 L'expéditeur envoie des blocs de 1 Mio. Mesure du 25/12/2026, les deux côtés sur la même machine à deux cœurs, 2,5 Go : 60 Mo/s en blocs de 256 Kio, 65 en 1 Mio, 58 en 4 Mio. La mémoire reste stable quelle que soit la taille du fichier. Pour mesurer de nouveau : `tool/mesure_transfert.dart`.
 
 ## Déroulé

@@ -8,7 +8,7 @@
 - **Wi-Fi de KATCHI en 5 GHz** quand le téléphone le permet. Si l'autre appareil ne le voit pas, un bouton de « Besoin d'aide ? » le recrée en 2,4 GHz.
 - Compatible avec les versions précédentes, qui restent plus lentes : le gain complet demande la 0.16.0 des deux côtés.
 
-Mesure du 30/12/2026, vraie application en version finale sur émulateur Android, moyenne de deux passages (`tool/mesure_app.dart`, branches `essai/vitesse` et `essai/vitesse-2`) : envoi complet 8,9 puis 17 Mo/s, réception complète 6,9 puis 19 Mo/s. Premier point de comparaison réel, avant correction : 7,5 Mo/s d'un Galaxy S22 Ultra vers un Mac, en 5 GHz.
+Mesure du 30/12/2026, vraie application en version finale, ancien et nouveau moteur en alternance sur le même émulateur Android, neuf passages chacun, médianes (branche `essai/duel`) : envoi complet 12,3 puis 24,9 Mo/s, réception complète 8,2 puis 23,8 Mo/s. Essais réels en ligne sous Windows : 9 puis 24 Mo/s. Premier point de comparaison réel, avant correction : 7,5 Mo/s d'un Galaxy S22 Ultra vers un Mac, en 5 GHz.
 
 ## 0.15.0 : aperçu des fichiers, validé le 30/12/2026
 
