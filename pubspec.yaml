@@ -50,7 +50,6 @@ flutter:
     - assets/branding/katchi_nom.webp
     - assets/tchi/
     - assets/sons/
-    - assets/icones/
     - assets/fonts/OFL-Inter.txt
     - assets/fonts/OFL-Poppins.txt
   fonts:
@@ -62,6 +61,9 @@ flutter:
           weight: 600
         - asset: assets/fonts/Poppins-Bold.ttf
           weight: 700
+    - family: KatchiIcones
+      fonts:
+        - asset: assets/fonts/KatchiIcones.ttf
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Regular.ttf

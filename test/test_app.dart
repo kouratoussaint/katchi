@@ -104,6 +104,9 @@ Future<void> loadFonts() async {
     }
     await loader.load();
   }
+  await (FontLoader(
+    'KatchiIcones',
+  )..addFont(rootBundle.load('assets/fonts/KatchiIcones.ttf'))).load();
 }
 
 /// Retient les sons demandés au lieu de les jouer.

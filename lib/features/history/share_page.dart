@@ -189,7 +189,10 @@ class SharePage extends ConsumerWidget {
                   final here = !sent && item.place != null;
                   return KatchiRow(
                     onTap: here ? () => openReceived(context, ref, item) : null,
-                    leading: IconTile(child: DrawnIcon(fileIcon(file.kind))),
+                    leading: IconTile(
+                      bare: true,
+                      child: DrawnIcon(fileIcon(file.kind), size: 31),
+                    ),
                     title: file.name,
                     subtitle: part != null
                         ? '$part sur ${item.childCount} '
@@ -203,7 +206,7 @@ class SharePage extends ConsumerWidget {
                             onPressed: () =>
                                 forwardReceived(context, ref, item),
                             icon: Icon(
-                              Icons.send_rounded,
+                              KatchiIcons.avion,
                               size: 20,
                               color: context.palette.accent,
                             ),

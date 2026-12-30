@@ -38,8 +38,8 @@ class HistoryRow extends StatelessWidget {
       icon: !done
           ? Icons.close_rounded
           : sent
-          ? Icons.arrow_upward_rounded
-          : Icons.arrow_downward_rounded,
+          ? KatchiIcons.haut
+          : KatchiIcons.bas,
       color: !done
           ? palette.soft
           : sent
@@ -110,8 +110,9 @@ class PartRow extends StatelessWidget {
                 if (onTap != null) ...[
                   const SizedBox(width: 4),
                   Icon(
-                    Icons.chevron_right_rounded,
-                    color: context.palette.soft,
+                    KatchiIcons.chevron,
+                    size: 20,
+                    color: context.palette.ink,
                   ),
                 ],
               ],

@@ -210,7 +210,7 @@ class _MemberRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 48),
         child: Row(
           children: [
-            DeviceBadge(name: device.name, platform: device.platform, size: 42),
+            DeviceBadge(platform: device.platform, size: 42),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

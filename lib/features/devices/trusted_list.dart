@@ -38,7 +38,6 @@ class TrustedList extends ConsumerWidget {
                 child: KatchiRow(
                   padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
                   leading: DeviceBadge(
-                    name: trusted.device.name,
                     platform: trusted.device.platform,
                     size: 42,
                   ),
@@ -52,12 +51,13 @@ class TrustedList extends ConsumerWidget {
                       if (trusted.auto && !large)
                         const StatusChip(
                           'De confiance',
-                          icon: Icons.verified_user_outlined,
+                          icon: KatchiIcons.bouclier,
                         ),
                       const SizedBox(width: 4),
                       Icon(
-                        Icons.chevron_right_rounded,
-                        color: context.palette.soft,
+                        KatchiIcons.chevron,
+                        size: 20,
+                        color: context.palette.ink,
                       ),
                     ],
                   ),

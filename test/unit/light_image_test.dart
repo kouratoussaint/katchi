@@ -10,7 +10,7 @@ void main() {
   test('une image démesurée garde son icône', () async {
     final folder = await Directory.systemTemp.createTemp('katchi');
     addTearDown(() => folder.delete(recursive: true));
-    final small = File('assets/icones/photo_clair.webp');
+    final small = File('assets/tchi/show_fixe.webp');
     expect(await isLightImage(small, await small.length()), isTrue);
     expect(await isLightImage(small, 41000000), isFalse);
 

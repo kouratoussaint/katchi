@@ -61,9 +61,11 @@ class SettingsPage extends ConsumerWidget {
       required String title,
       required String subtitle,
       required VoidCallback onTap,
+      Color? iconColor,
     }) => card(
       KatchiLinkTile(
         icon: icon,
+        iconColor: iconColor,
         title: title,
         subtitle: subtitle,
         onTap: onTap,
@@ -73,8 +75,8 @@ class SettingsPage extends ConsumerWidget {
     final mine = [
       link(
         icon: platform.isMobile
-            ? Icons.smartphone_rounded
-            : Icons.laptop_rounded,
+            ? KatchiIcons.telephone
+            : KatchiIcons.ordinateur,
         title: 'Mon nom pour les autres',
         subtitle: name ?? '…',
         onTap: () async {
@@ -86,7 +88,7 @@ class SettingsPage extends ConsumerWidget {
         },
       ),
       toggle(
-        icon: Icons.volume_up_rounded,
+        icon: KatchiIcons.son,
         title: 'Sons',
         subtitle: 'À chaque étape du partage',
         value: preferences.sounds,
@@ -129,7 +131,7 @@ class SettingsPage extends ConsumerWidget {
           },
         ),
       toggle(
-        icon: Icons.bluetooth_rounded,
+        icon: KatchiIcons.bluetooth,
         title: 'Chercher aussi par Bluetooth',
         subtitle: switch (bluetooth.problem) {
           BluetoothStatus.denied =>
@@ -156,7 +158,8 @@ class SettingsPage extends ConsumerWidget {
           onTap: () => context.go(AppDestination.devices.path),
         ),
       link(
-        icon: Icons.verified_user_outlined,
+        icon: KatchiIcons.bouclier,
+        iconColor: context.palette.ink,
         title: 'Appareils retenus',
         subtitle: switch (ref.watch(trustedDevicesProvider).length) {
           0 => 'Aucun pour le moment',
@@ -166,13 +169,14 @@ class SettingsPage extends ConsumerWidget {
         onTap: () => context.go(AppRoutes.trusted),
       ),
       link(
-        icon: Icons.lock_outline_rounded,
+        icon: KatchiIcons.cadenas,
+        iconColor: context.palette.ink,
         title: 'Confidentialité',
         subtitle: 'Où vont vos fichiers, et ce que KATCHI garde',
         onTap: () => context.go(AppRoutes.privacy),
       ),
       link(
-        icon: Icons.info_outline_rounded,
+        icon: KatchiIcons.info,
         title: 'À propos de KATCHI',
         subtitle: '${AppInfo.name} by ${AppInfo.publisher}, ${AppInfo.version}',
         onTap: () => context.go(AppRoutes.about),
@@ -377,7 +381,7 @@ class _DarkChoice extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.dark_mode_outlined, color: palette.accent),
+              Icon(KatchiIcons.palette, color: palette.ink),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(

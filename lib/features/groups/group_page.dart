@@ -198,11 +198,7 @@ class _GroupPageState extends ConsumerState<GroupPage> {
           children: [
             for (final GroupMember(:device) in group.members)
               KatchiRow(
-                leading: DeviceBadge(
-                  name: device.name,
-                  platform: device.platform,
-                  size: 42,
-                ),
+                leading: DeviceBadge(platform: device.platform, size: 42),
                 title: device.name,
                 subtitle: device.id == myId
                     ? 'Cet appareil'
@@ -242,11 +238,7 @@ class _GroupPageState extends ConsumerState<GroupPage> {
                 children: [
                   for (final device in around)
                     KatchiRow(
-                      leading: DeviceBadge(
-                        name: device.name,
-                        platform: device.platform,
-                        size: 42,
-                      ),
+                      leading: DeviceBadge(platform: device.platform, size: 42),
                       title: device.name,
                       subtitle: _inviting == device.id
                           ? 'J’attends sa réponse…'
@@ -306,7 +298,7 @@ class _GroupPageState extends ConsumerState<GroupPage> {
               width: double.infinity,
               child: FilledButton.icon(
                 onPressed: alone ? null : _share,
-                icon: const Icon(Icons.send_rounded, size: 20),
+                icon: const Icon(KatchiIcons.avion, size: 20),
                 label: Text(
                   alone
                       ? 'Ajoutez d’abord quelqu’un'

@@ -52,8 +52,8 @@ class DevicesPage extends ConsumerWidget {
                     ),
                     child: Icon(
                       ref.watch(devicePlatformProvider).isMobile
-                          ? Icons.smartphone_rounded
-                          : Icons.laptop_rounded,
+                          ? KatchiIcons.telephone
+                          : KatchiIcons.ordinateur,
                       size: wide ? 40 : 30,
                       color: KatchiColors.white,
                     ),
@@ -92,7 +92,7 @@ class DevicesPage extends ConsumerWidget {
               width: double.infinity,
               child: guide.button == null
                   ? SoftButton(
-                      icon: Icons.refresh_rounded,
+                      icon: KatchiIcons.actualiser,
                       iconColor: palette.accent,
                       label: 'Chercher encore',
                       onPressed: search,
@@ -115,11 +115,7 @@ class DevicesPage extends ConsumerWidget {
               child: Surface(
                 child: KatchiRow(
                   padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-                  leading: DeviceBadge(
-                    name: device.name,
-                    platform: device.platform,
-                    size: 42,
-                  ),
+                  leading: DeviceBadge(platform: device.platform, size: 42),
                   title: device.name,
                   subtitle: device.platform.label,
                   trailing: paired.contains(device.id)

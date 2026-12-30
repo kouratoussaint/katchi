@@ -80,7 +80,7 @@ class SendTargetBar extends ConsumerWidget {
           child: Row(
             children: [
               if (device != null)
-                DeviceBadge(name: name, platform: device.platform, size: 30)
+                DeviceBadge(platform: device.platform, size: 30)
               else
                 const GroupBadge(size: 32),
               const SizedBox(width: 8),

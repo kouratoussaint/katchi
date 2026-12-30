@@ -25,7 +25,7 @@ void main() {
         overrides: [
           receivedSourceProvider.overrideWith(
             (_, item) => item.place == 'photo.webp'
-                ? 'assets/icones/photo_clair.webp'
+                ? 'assets/tchi/show_fixe.webp'
                 : null,
           ),
           receivedFileActionsProvider.overrideWithValue(
@@ -67,7 +67,7 @@ void main() {
     );
     // Le vrai fichier reçu, pas une icône.
     final provider = (photo.image as ResizeImage).imageProvider as FileImage;
-    expect(provider.file.path, File('assets/icones/photo_clair.webp').path);
+    expect(provider.file.path, File('assets/tchi/show_fixe.webp').path);
     await tester.tap(find.bySemanticsLabel('Ouvrir photo.webp'));
     expect(opened, ['photo.webp']);
   });

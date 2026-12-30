@@ -45,7 +45,7 @@ class SendSelection {
 
 /// Catégories proposées à l'envoi.
 enum SendTab {
-  all('Tout', KatchiIcon.tout),
+  all('Tout', null),
   photos('Photos', KatchiIcon.photo),
   videos('Vidéos', KatchiIcon.video),
   apps('Applis', KatchiIcon.application),
@@ -56,7 +56,7 @@ enum SendTab {
   const SendTab(this.label, this.icon);
 
   final String label;
-  final KatchiIcon icon;
+  final KatchiIcon? icon;
 
   /// Média que le téléphone sait lister, s'il y en a un.
   MediaKind? get media => switch (this) {

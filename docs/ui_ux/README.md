@@ -37,6 +37,7 @@ Décisions du 30/12/2026, sur les planches du pack v2 :
 - Le logo et l'icône d'application actuels sont gardés, pas ceux du pack.
 - La recherche porte sur les fichiers ajoutés (Mac, Windows) et sur toute la galerie (Android).
 - Les attitudes de la planche qui n'existent pas en 3D (loupe, tablette) sont remplacées par deux attitudes existantes.
+- **Icônes** : celles de la planche, redessinées en tracés par `tool/generer_icones.py` (police `KatchiIcones`). Photos, vidéos, applications et documents en bleu, musique en rose, dossiers en orange, PDF en rouge ; téléphone vert, ordinateur bleu. Le PDF porte les lettres « PDF », pas le signe d'Adobe. Une icône absente de la planche vient de Material, dans le même trait.
 - Mise en forme : fond en léger dégradé, cartes blanches ombrées (`Surface`), étiquettes d'état (`StatusChip`), vagues orange sur l'accueil et la réception.
 - Raccourcis du clavier (Commande sur Mac, Ctrl sur Windows) : 1 à 6 pour les sections, O pour choisir des fichiers, F pour chercher, virgule pour les réglages.
 

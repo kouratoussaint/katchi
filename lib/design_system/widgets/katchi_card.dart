@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../katchi_icons.dart';
+
 import '../palette.dart';
 import 'surface.dart';
 
@@ -27,10 +29,12 @@ class KatchiLinkTile extends StatelessWidget {
     required this.icon,
     required this.title,
     this.subtitle,
+    this.iconColor,
     required this.onTap,
   });
 
   final IconData icon;
+  final Color? iconColor;
   final String title;
   final String? subtitle;
   final VoidCallback onTap;
@@ -41,7 +45,7 @@ class KatchiLinkTile extends StatelessWidget {
     final palette = context.palette;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      leading: Icon(icon, color: palette.accent),
+      leading: Icon(icon, color: iconColor ?? palette.accent),
       title: Text(title, style: textTheme.titleSmall),
       subtitle: subtitle == null
           ? null
@@ -49,7 +53,7 @@ class KatchiLinkTile extends StatelessWidget {
               subtitle!,
               style: textTheme.bodySmall?.copyWith(color: palette.soft),
             ),
-      trailing: Icon(Icons.chevron_right_rounded, color: palette.soft),
+      trailing: Icon(KatchiIcons.chevron, size: 20, color: palette.ink),
       onTap: onTap,
     );
   }

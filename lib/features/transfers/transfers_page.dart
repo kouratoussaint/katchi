@@ -101,9 +101,9 @@ final watchingProvider = NotifierProvider<Watching, bool>(Watching.new);
 /// Partages montrés dans la liste.
 enum ShareFilter {
   all('Tous', null),
-  received('Reçus', Icons.arrow_downward_rounded),
-  sent('Envoyés', Icons.arrow_upward_rounded),
-  active('En cours', Icons.schedule_rounded);
+  received('Reçus', KatchiIcons.recu),
+  sent('Envoyés', KatchiIcons.envoye),
+  active('En cours', KatchiIcons.horloge);
 
   const ShareFilter(this.label, this.icon);
 
@@ -250,7 +250,7 @@ class _Shares extends ConsumerWidget {
                       child: KatchiCard(
                         padding: EdgeInsets.zero,
                         child: KatchiLinkTile(
-                          icon: Icons.widgets_rounded,
+                          icon: KatchiIcons.applis,
                           title: 'Applications reçues',
                           subtitle: switch (apps
                               .where((app) => app.state != AppState.installed)
@@ -399,7 +399,7 @@ class _Running extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PartRow(
-    icon: Icons.sync_rounded,
+    icon: KatchiIcons.enCours,
     color: KatchiColors.orange,
     background: context.palette.dark
         ? context.palette.tint
@@ -437,7 +437,7 @@ class ShowListButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => HeaderButton(
-    icon: Icons.view_list_rounded,
+    icon: KatchiIcons.liste,
     tooltip: 'Voir la liste des partages',
     onPressed: () => ref.read(watchingProvider.notifier).show(list: true),
   );

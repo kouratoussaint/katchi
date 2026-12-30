@@ -158,7 +158,7 @@ class _SendPageState extends ConsumerState<SendPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 HeaderButton(
-                  icon: Icons.search_rounded,
+                  icon: KatchiIcons.chercher,
                   tooltip: 'Chercher un fichier',
                   onPressed: () {
                     if (_searching) return _endSearch();
@@ -168,9 +168,7 @@ class _SendPageState extends ConsumerState<SendPage> {
                 ),
                 const SizedBox(width: 8),
                 HeaderButton(
-                  icon: asList
-                      ? Icons.grid_view_rounded
-                      : Icons.view_list_rounded,
+                  icon: asList ? KatchiIcons.vignettes : KatchiIcons.liste,
                   tooltip: asList ? 'Voir en vignettes' : 'Voir en liste',
                   onPressed: () => setView(!asList),
                 ),
@@ -399,11 +397,18 @@ class _Tab extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(7, 0, 10, 0),
+              padding: EdgeInsets.fromLTRB(
+                tab.icon == null ? 14 : 8,
+                0,
+                tab.icon == null ? 14 : 10,
+                0,
+              ),
               child: Row(
                 children: [
-                  DrawnIcon(tab.icon, size: 20, onAccent: selected),
-                  const SizedBox(width: 5),
+                  if (tab.icon case final icon?) ...[
+                    DrawnIcon(icon, size: 18, onAccent: selected),
+                    const SizedBox(width: 6),
+                  ],
                   // Largeur entière : le texte des onglets suivants reste net.
                   IntrinsicWidth(
                     stepWidth: 2,
@@ -484,7 +489,7 @@ class _SearchField extends StatelessWidget {
         fillColor: palette.card,
         constraints: const BoxConstraints(minHeight: 48),
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        prefixIcon: Icon(Icons.search_rounded, size: 21, color: palette.soft),
+        prefixIcon: Icon(KatchiIcons.chercher, size: 21, color: palette.soft),
         suffixIcon: controller.text.isEmpty
             ? null
             : IconButton(
@@ -545,8 +550,8 @@ class _ViewSwitch extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          option(Icons.grid_view_rounded, 'Voir en vignettes', list: false),
-          option(Icons.view_list_rounded, 'Voir en liste', list: true),
+          option(KatchiIcons.vignettes, 'Voir en vignettes', list: false),
+          option(KatchiIcons.liste, 'Voir en liste', list: true),
         ],
       ),
     );
@@ -997,7 +1002,7 @@ class TypeTitle extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Row(
       children: [
-        DrawnIcon(type.icon, size: 20),
+        DrawnIcon(type.icon ?? KatchiIcon.document, size: 20),
         const SizedBox(width: 6),
         Expanded(
           child: Align(
@@ -1331,7 +1336,14 @@ class FileLine extends StatelessWidget {
               _Check(selected: selected, time: time, outlined: true),
               const SizedBox(width: 14),
               IconTile(
-                child: SizedBox.expand(child: FileThumb(item: item)),
+                bare: true,
+                child: SizedBox.expand(
+                  child: FileThumb(
+                    item: item,
+                    iconSize: 31,
+                    background: Colors.transparent,
+                  ),
+                ),
               ),
             ],
           ),
@@ -1375,7 +1387,7 @@ class _Check extends StatelessWidget {
           borderRadius: BorderRadius.all(Radius.circular(8)),
         ),
         child: const Icon(
-          Icons.check_rounded,
+          KatchiIcons.coche,
           size: 18,
           color: KatchiColors.white,
         ),
@@ -1419,7 +1431,7 @@ class _Bag extends ConsumerWidget {
       height: 48,
       child: ExcludeSemantics(
         child: count == 0
-            ? Icon(Icons.layers_outlined, size: 32, color: palette.accent)
+            ? Icon(KatchiIcons.pile, size: 32, color: palette.accent)
             : Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -1488,7 +1500,7 @@ class _Bag extends ConsumerWidget {
               children: [
                 Text('Continuer'),
                 SizedBox(width: 10),
-                Icon(Icons.arrow_forward_rounded, size: 20),
+                Icon(KatchiIcons.suite, size: 20),
               ],
             ),
     );

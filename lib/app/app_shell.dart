@@ -103,10 +103,7 @@ class _BottomBar extends StatelessWidget {
             for (final item in items)
               NavigationDestination(
                 icon: _DestinationIcon(item: item, icon: item.icon),
-                selectedIcon: _DestinationIcon(
-                  item: item,
-                  icon: item.selectedIcon,
-                ),
+                selectedIcon: _DestinationIcon(item: item, icon: item.icon),
                 label: item.label,
               ),
           ],
@@ -207,7 +204,7 @@ class _SidebarItem extends StatelessWidget {
                     children: [
                       _DestinationIcon(
                         item: item,
-                        icon: selected ? item.selectedIcon : item.icon,
+                        icon: item.icon,
                         size: 21,
                         color: color,
                       ),

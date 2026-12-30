@@ -264,9 +264,16 @@ class _ItemRow extends StatelessWidget {
       child: Row(
         children: [
           IconTile(
+            bare: true,
             child: preview
-                ? SizedBox.expand(child: FileThumb(item: item))
-                : DrawnIcon(fileIcon(item.kind)),
+                ? SizedBox.expand(
+                    child: FileThumb(
+                      item: item,
+                      iconSize: 31,
+                      background: Colors.transparent,
+                    ),
+                  )
+                : DrawnIcon(fileIcon(item.kind), size: 31),
           ),
           const SizedBox(width: 12),
           Expanded(

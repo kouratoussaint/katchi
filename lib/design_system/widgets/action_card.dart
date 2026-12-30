@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../katchi_icons.dart';
+
 import '../colors.dart';
 import '../layout.dart';
 import 'focus_ring.dart';
@@ -7,14 +9,14 @@ import 'focus_ring.dart';
 /// Grande action de l'accueil : « Envoyer » en bleu, « Recevoir » en orange.
 class ActionCard extends StatefulWidget {
   const ActionCard.send({super.key, required this.onTap})
-    : icon = Icons.send_rounded,
+    : icon = KatchiIcons.avion,
       title = 'Envoyer',
       lift = const Offset(0.16, -0.07),
       fill = KatchiColors.blueFill,
       glow = KatchiColors.blue;
 
   const ActionCard.receive({super.key, required this.onTap})
-    : icon = Icons.file_download_outlined,
+    : icon = KatchiIcons.flecheBac,
       title = 'Recevoir',
       lift = const Offset(0, 0.14),
       fill = KatchiColors.orangeFill,
@@ -136,7 +138,7 @@ class _ActionCardState extends State<ActionCard> {
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
-                                Icons.chevron_right_rounded,
+                                KatchiIcons.chevron,
                                 size: wide ? 28 : 21,
                                 color: KatchiColors.white,
                               ),

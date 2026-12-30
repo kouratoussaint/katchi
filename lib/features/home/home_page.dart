@@ -253,7 +253,7 @@ class _Categories extends ConsumerWidget {
                   child: SizedBox.square(
                     dimension: narrow ? 42 : 52,
                     child: Center(
-                      child: DrawnIcon(tab.icon, size: narrow ? 23 : 27),
+                      child: DrawnIcon(tab.icon!, size: narrow ? 23 : 27),
                     ),
                   ),
                 ),

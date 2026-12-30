@@ -24,11 +24,7 @@ class DevicePeer extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final (:title, :model) = splitDeviceName(device.name);
     final detail = model ?? device.platform.label;
-    final badge = DeviceBadge(
-      name: device.name,
-      platform: device.platform,
-      size: asRow ? 46 : 58,
-    );
+    final badge = DeviceBadge(platform: device.platform, size: asRow ? 46 : 58);
     return Semantics(
       button: true,
       enabled: onTap != null,

@@ -105,7 +105,7 @@ class _NearbyState extends ConsumerState<Nearby> {
                         ref.read(playSoundProvider)(KatchiSound.tap);
                         search();
                       },
-                icon: const Icon(Icons.search_rounded, size: 20),
+                icon: const Icon(KatchiIcons.actualiser, size: 20),
                 label: const Text('Chercher'),
               ),
             ],
@@ -118,8 +118,12 @@ class _NearbyState extends ConsumerState<Nearby> {
           if (devices.isEmpty && !ref.watch(nearbyWifiProvider).found)
             Row(
               children: [
-                const IconTile(
-                  child: DrawnIcon(KatchiIcon.telephone, size: 24),
+                IconTile(
+                  child: Icon(
+                    KatchiIcons.antenne,
+                    size: 27,
+                    color: palette.accent,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

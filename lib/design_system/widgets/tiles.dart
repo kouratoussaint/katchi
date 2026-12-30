@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/name_parts.dart';
 import '../../core/format.dart';
 import '../../core/models/device.dart';
 import '../../core/models/file_item.dart';
@@ -72,7 +71,10 @@ class KatchiRow extends StatelessWidget {
 }
 
 KatchiIcon fileIcon(FileKind kind) => switch (kind) {
-  FileKind.folder || FileKind.archive => KatchiIcon.dossier,
+  FileKind.folder || FileKind.archive => KatchiIcon.dossierRange,
+  FileKind.pdf => KatchiIcon.pdf,
+  FileKind.presentation => KatchiIcon.presentation,
+  FileKind.spreadsheet => KatchiIcon.tableau,
   FileKind.image => KatchiIcon.photo,
   FileKind.video => KatchiIcon.video,
   FileKind.audio => KatchiIcon.musique,
@@ -91,78 +93,27 @@ String fileDetail(FileItem item) {
 KatchiIcon deviceIcon(DevicePlatform platform) =>
     platform.isMobile ? KatchiIcon.telephone : KatchiIcon.ordinateur;
 
-/// Pastille d'un appareil : l'initiale de sa personne, et son type.
+/// Pastille d'un appareil : téléphone vert, ordinateur bleu.
 class DeviceBadge extends StatelessWidget {
-  const DeviceBadge({
-    super.key,
-    required this.name,
-    required this.platform,
-    this.size = 58,
-  });
+  const DeviceBadge({super.key, required this.platform, this.size = 58});
 
-  final String name;
   final DevicePlatform platform;
   final double size;
 
-  static const _colors = [
-    Color(0xFF0F7A4D),
-    Color(0xFF6A3FD0),
-    Color(0xFFC2306B),
-    Color(0xFF0B6E8F),
-    Color(0xFFA84A00),
-    Color(0xFF3B4C9B),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final color = _colors[name.codeUnits.fold(0, (a, b) => a + b) % 6];
-    return ExcludeSemantics(
-      child: SizedBox(
-        width: size + 8,
-        height: size + 6,
-        child: Stack(
-          children: [
-            Container(
-              width: size,
-              height: size,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(size * 0.34),
-                border: Border.all(color: Colors.white, width: size * 0.06),
-              ),
-              child: Text(
-                splitDeviceName(name).title.characters.first.toUpperCase(),
-                textScaler: TextScaler.noScaling,
-                style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontWeight: FontWeight.w600,
-                  fontSize: size * 0.4,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: Container(
-                width: size * 0.46,
-                height: size * 0.46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(size * 0.15),
-                ),
-                child: Image.asset(
-                  'assets/icones/${deviceIcon(platform).name}_clair.webp',
-                  width: size * 0.36,
-                  excludeFromSemantics: true,
-                ),
-              ),
-            ),
-          ],
-        ),
+    final palette = context.palette;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: platform.isMobile ? palette.goodTint : palette.tint,
+        // Se détache d'un fond de couleur, disparaît sur une carte.
+        border: Border.all(color: palette.card, width: 2),
+        borderRadius: BorderRadius.circular(size * 0.31),
       ),
+      child: DrawnIcon(deviceIcon(platform), size: size * 0.56),
     );
   }
 }

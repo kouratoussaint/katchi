@@ -75,8 +75,9 @@ class GroupsPage extends ConsumerWidget {
                                 : '${deviceCount(group.members.length)}, créé '
                                       'par ${group.owner.name}',
                             trailing: Icon(
-                              Icons.chevron_right_rounded,
-                              color: context.palette.soft,
+                              KatchiIcons.chevron,
+                              size: 20,
+                              color: context.palette.ink,
                             ),
                             onTap: () => context.go(AppRoutes.group(group.id)),
                           ),

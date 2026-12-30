@@ -1,4 +1,5 @@
 export 'colors.dart';
+export 'katchi_icons.dart';
 export 'layout.dart';
 export 'palette.dart';
 export 'theme.dart';

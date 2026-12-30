@@ -26,7 +26,6 @@ class KatchiPalette extends ThemeExtension<KatchiPalette> {
     this.good = const Color(0xFF0B6B43),
     this.goodTint = const Color(0xFFD9F4E3),
     this.shadow = const Color(0x140A3C91),
-    this.icons = 'clair',
   });
 
   static const light = KatchiPalette(
@@ -55,7 +54,6 @@ class KatchiPalette extends ThemeExtension<KatchiPalette> {
     good: Color(0xFF8DE8B8),
     goodTint: Color(0xFF14463A),
     shadow: Color(0x33000000),
-    icons: 'sombre',
   );
 
   /// Tout ce qui part est bleu.
@@ -103,7 +101,6 @@ class KatchiPalette extends ThemeExtension<KatchiPalette> {
     good: good,
     goodTint: goodTint,
     shadow: shadow,
-    icons: icons,
   );
 
   final bool dark;
@@ -139,7 +136,6 @@ class KatchiPalette extends ThemeExtension<KatchiPalette> {
   final Color shadow;
 
   /// Teinte des icônes dessinées.
-  final String icons;
 
   Gradient get background => LinearGradient(
     begin: Alignment.topCenter,

@@ -70,7 +70,10 @@ class _RequestSheetState extends ConsumerState<RequestSheet> {
             children: [
               for (final item in items.take(_previewCount))
                 KatchiRow(
-                  leading: IconTile(child: DrawnIcon(fileIcon(item.kind))),
+                  leading: IconTile(
+                    bare: true,
+                    child: DrawnIcon(fileIcon(item.kind), size: 31),
+                  ),
                   title: item.name,
                   subtitle: fileDetail(item),
                 ),

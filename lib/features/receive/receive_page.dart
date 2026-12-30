@@ -130,7 +130,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final button = switch (state) {
       // Discret : ici, on attend.
       ReceiveReady() || ReceiveStarting() => SoftButton(
-        icon: Icons.stop_rounded,
+        icon: KatchiIcons.arret,
         iconColor: context.palette.danger,
         label: context.isWide ? 'Arrêter la réception' : 'Arrêter',
         onPressed: actions == null ? null : stop,

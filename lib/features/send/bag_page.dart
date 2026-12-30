@@ -100,8 +100,13 @@ class BagPage extends ConsumerWidget {
                           Divider(height: 1, color: context.palette.line),
                       itemBuilder: (_, i) => KatchiRow(
                         leading: IconTile(
+                          bare: true,
                           child: SizedBox.expand(
-                            child: FileThumb(item: items[i]),
+                            child: FileThumb(
+                              item: items[i],
+                              iconSize: 31,
+                              background: Colors.transparent,
+                            ),
                           ),
                         ),
                         title: items[i].name,
