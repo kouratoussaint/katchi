@@ -43,6 +43,12 @@ Future<void> _until(WidgetTester tester, bool Function() condition) async {
   expect(condition(), isTrue);
 }
 
+/// Un contrôle de présence peut être en cours : lui laisser finir son délai.
+Future<void> _finish(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 30));
+}
+
 Future<ProviderContainer> _listening(
   WidgetTester tester,
   FakeStandBy standBy, {
@@ -114,6 +120,7 @@ void main() {
       tester,
       () => app.read(receiveStateProvider) is ReceiveInactive,
     );
+    await _finish(tester);
   });
 
   for (final (title, allowed, setting) in [
@@ -133,6 +140,7 @@ void main() {
         () => app.read(receiveStateProvider) is ReceiveInactive,
       );
       expect(standBy.calls, hasLength(allowed ? 0 : 1));
+      await _finish(tester);
     });
   }
 
