@@ -1,6 +1,6 @@
 # Livraisons et état des plateformes
 
-## 0.15.0 : aperçu des fichiers, en validation
+## 0.15.0 : aperçu des fichiers, validé le 30/12/2026
 
 - Un fichier montre son contenu à la place d'une icône : première page d'un PDF, image d'une vidéo, pochette d'une musique, première page ou diapositive d'un document. L'icône du type reste à côté du nom, et remplace l'aperçu quand il n'existe pas.
 - Dans Envoyer, la sacoche, le suivi d'un envoi, la fin d'une réception et le détail d'un partage reçu. Un fichier seulement **proposé** garde son icône : rien n'est ouvert avant l'accord.
@@ -8,7 +8,7 @@
 - Word, Excel et PowerPoint sur Android et Windows : seulement si le document contient son propre aperçu.
 - Rien ne change dans les échanges entre appareils : compatible avec la 0.13.0 et la 0.14.0.
 
-## 0.14.0 : nouvelle présentation, en validation
+## 0.14.0 : nouvelle présentation, validé le 30/12/2026
 
 - Tous les écrans suivent le « Concept A » : cartes blanches, dégradés, étiquettes d'état, vagues orange ; clair et sombre, ordinateur et téléphone. Le détail est dans `docs/ui_ux/README.md`.
 - **Envoyer** : recherche par nom, affichage en vignettes ou en liste, résumé de la sélection en bas.
@@ -17,7 +17,7 @@
 - **Ordinateur** : raccourcis du clavier.
 - Compatible avec la 0.13.0 : rien ne change dans les échanges entre appareils.
 
-## 0.13.0 : partage de groupe et réception hors de l'écran, en validation
+## 0.13.0 : partage de groupe et réception hors de l'écran, validé le 30/12/2026
 
 - **Groupes** : on crée un groupe, on fait scanner son code (tout le monde en même temps s'il le faut), ou on ajoute un appareil visible, qui accepte. Un groupe est gardé, et compte 20 appareils au plus. N'importe quel membre peut partager avec tous.
 - Chaque membre voit la demande, accepte ou refuse. L'expéditeur suit chacun en direct et peut relancer. Les absents et les occupés sont servis à leur tour, tant que le partage reste ouvert. Une demande de groupe attend 10 minutes, au lieu de 2.
