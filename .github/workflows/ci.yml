@@ -91,6 +91,23 @@ jobs:
       - name: Créer l'image disque macOS
         if: matrix.cible == 'macOS'
         run: bash tool/creer_dmg_macos.sh build/macos/Build/Products/Release/KATCHI.app KATCHI-macOS.dmg
+      - name: Créer l'installateur Windows
+        if: matrix.cible == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version: ([\d.]+)').Matches[0].Groups[1].Value
+          & $iscc /Qp "/DVersion=$version" windows\installateur\katchi.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Conserver l'installateur Windows
+        if: matrix.cible == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: KATCHI-Windows-installateur
+          path: build/installateur/KATCHI-Windows.exe
+          if-no-files-found: error
+          retention-days: 14
       - name: Conserver le résultat
         if: matrix.resultat != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -127,6 +144,26 @@ jobs:
       - name: Témoin avec Impeller
         continue-on-error: true
         run: bash tool/essai_redimensionnement_macos.sh KATCHI.app temoin
+
+  installation-windows:
+    name: Installation Windows
+    needs: compilation
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: KATCHI-Windows-installateur
+      - shell: powershell
+        run: .\tool\essai_installation_windows.ps1 -Installateur "$PWD\KATCHI-Windows.exe"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: installation-windows
+          path: captures/
+          retention-days: 3
 
   reseau:
     name: Réseau réel ${{ matrix.cible }}

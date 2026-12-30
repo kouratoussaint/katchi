@@ -6,6 +6,7 @@
 - **Blocs préparés d'avance** : deux à l'envoi, trois à la réception.
 - **Contrôle des fichiers par le système** (SHA-256) sur Android, Mac, iPhone et Windows.
 - **Wi-Fi de KATCHI en 5 GHz** quand le téléphone le permet. Si l'autre appareil ne le voit pas, un bouton de « Besoin d'aide ? » le recrée en 2,4 GHz.
+- **Windows : un installateur** (`KATCHI-Windows.exe`), en français ou en anglais, sans droits d'administrateur. Il met à jour par-dessus et se désinstalle depuis les réglages de Windows. Les composants Visual C++ de Microsoft sont fournis avec KATCHI, qui ne s'ouvrait pas sur un PC sans eux. Non signé : Windows affiche un avertissement au premier lancement.
 - Compatible avec les versions précédentes, qui restent plus lentes : le gain complet demande la 0.16.0 des deux côtés.
 
 Mesure du 30/12/2026, vraie application en version finale, ancien et nouveau moteur en alternance sur le même émulateur Android, neuf passages chacun, médianes (branche `essai/duel`) : envoi complet 12,3 puis 24,9 Mo/s, réception complète 8,2 puis 23,8 Mo/s. Essais réels en ligne sous Windows : 9 puis 24 Mo/s. Premier point de comparaison réel, avant correction : 7,5 Mo/s d'un Galaxy S22 Ultra vers un Mac, en 5 GHz.
