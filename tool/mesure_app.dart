@@ -13,11 +13,13 @@ import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/network/pairing/pairing_server.dart';
 import 'package:katchi/security/device_identity.dart';
 import 'package:katchi/storage/android_files.dart';
+import 'package:katchi/storage/android_hash.dart';
 import 'package:katchi/storage/received_files.dart';
 import 'package:katchi/transfer/engine/hash_worker.dart';
 import 'package:katchi/transfer/engine/receive_task.dart';
 import 'package:katchi/transfer/engine/send_task.dart';
 import 'package:katchi/transfer/protocol/manifest.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
@@ -121,6 +123,9 @@ Future<double> _engine(int port, Uint8List expected, int size) async {
         },
       ),
     ],
+    newHash: Platform.isAndroid && ServicesBinding.rootIsolateToken != null
+        ? AndroidHash.start
+        : HashWorker.start,
   ).run(channel);
   return size * 1.048576 / (clock.elapsedMicroseconds / 1e6);
 }
@@ -170,7 +175,7 @@ Future<void> _measure() async {
   }
 
   final block = Uint8List(1 << 20);
-  final hash = await HashWorker.start();
+  final hash = await (Platform.isAndroid ? AndroidHash.start() : HashWorker.start());
   var clock = Stopwatch()..start();
   for (var i = 0; i < 200; i++) {
     await hash.add(block);
