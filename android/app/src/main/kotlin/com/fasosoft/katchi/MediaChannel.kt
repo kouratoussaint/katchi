@@ -113,6 +113,7 @@ class MediaChannel(private val activity: Activity) : MethodChannel.MethodCallHan
                         call.argument("kind")!!,
                         call.argument("offset")!!,
                         call.argument("limit")!!,
+                        call.argument("search") ?: "",
                     ),
                 )
             } catch (error: Exception) {
@@ -135,7 +136,12 @@ class MediaChannel(private val activity: Activity) : MethodChannel.MethodCallHan
         }
     }
 
-    private fun list(kind: String, offset: Int, limit: Int): List<Map<String, Any?>> {
+    private fun list(
+        kind: String,
+        offset: Int,
+        limit: Int,
+        search: String,
+    ): List<Map<String, Any?>> {
         val source = when (kind) {
             "image" -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             "video" -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
@@ -156,18 +162,32 @@ class MediaChannel(private val activity: Activity) : MethodChannel.MethodCallHan
                 "audio" -> " AND ${MediaStore.Audio.Media.IS_MUSIC} != 0"
                 "all" -> " AND ${MediaStore.Files.FileColumns.MEDIA_TYPE} IN ($IMAGE, $AUDIO, $VIDEO)"
                 else -> ""
+            } + if (search.isEmpty()) {
+                ""
+            } else {
+                " AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? ESCAPE '\\'"
             }
+        // Le texte tapé reste une valeur : il ne change jamais la requête.
+        val values = if (search.isEmpty()) {
+            null
+        } else {
+            arrayOf("%${search.replace(Regex("[\\\\%_]")) { "\\" + it.value }}%")
+        }
         val order = "${MediaStore.MediaColumns.DATE_ADDED} DESC, ${MediaStore.MediaColumns._ID} DESC"
         val cursor = if (Build.VERSION.SDK_INT >= 26) {
             val query = Bundle().apply {
                 putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, where)
+                putStringArray(
+                    android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS,
+                    values,
+                )
                 putString(android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER, order)
                 putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, limit)
                 putInt(android.content.ContentResolver.QUERY_ARG_OFFSET, offset)
             }
             resolver.query(source, columns, query, null)
         } else {
-            resolver.query(source, columns, where, null, "$order LIMIT $limit OFFSET $offset")
+            resolver.query(source, columns, where, values, "$order LIMIT $limit OFFSET $offset")
         }
         val found = ArrayList<Map<String, Any?>>()
         cursor?.use {

@@ -162,7 +162,7 @@ class SheetContent extends StatelessWidget {
           Padding(
             padding: EdgeInsets.only(top: above),
             child: Material(
-              color: palette.page,
+              color: palette.card,
               borderRadius: radius,
               clipBehavior: Clip.antiAlias,
               child: SingleChildScrollView(

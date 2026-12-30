@@ -130,7 +130,9 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     final button = switch (state) {
       // Discret : ici, on attend.
       ReceiveReady() || ReceiveStarting() => SoftButton(
-        label: 'Arrêter',
+        icon: Icons.stop_rounded,
+        iconColor: context.palette.danger,
+        label: context.isWide ? 'Arrêter la réception' : 'Arrêter',
         onPressed: actions == null ? null : stop,
       ),
       ReceiveInactive() => FilledButton(
@@ -151,6 +153,7 @@ class _ReceivePageState extends ConsumerState<ReceivePage> {
     return KatchiPage.fill(
       title: state is ReceiveReady ? 'Prêt à recevoir' : 'Recevoir',
       flood: KatchiPalette.receive,
+      waves: PageWaves.bottom,
       action: canHost
           ? HelpButton(onPressed: () => context.go(AppRoutes.receiveHelp))
           : null,
@@ -242,6 +245,17 @@ class _Ready extends StatelessWidget {
     ),
   };
 
+  /// Ce que fait le proche, dans l'ordre.
+  List<(String, String)> get _steps => [
+    ('Votre proche ouvre KATCHI', 'Il touche Envoyer et choisit ses fichiers.'),
+    ready.wifi == null
+        ? ('Il scanne ce code', 'Ou il vous choisit dans la liste.')
+        : (
+            'Il scanne ce code',
+            'Un ordinateur touche «\u00A0Se connecter\u00A0».',
+          ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -249,34 +263,81 @@ class _Ready extends StatelessWidget {
     // Le code cède de la place avant que la consigne ne passe sous les boutons.
     final large = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
     final hosting = ready.wifi != null;
+    final names = Column(
+      children: [
+        if (!hosting || !large)
+          Text(
+            hosting ? 'Mon Wi-Fi :' : 'Vos proches vous voient sous ce nom :',
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium?.copyWith(color: context.palette.soft),
+          ),
+        Text(
+          katchi?.title ?? ready.wifi?.ssid ?? ready.deviceName,
+          textAlign: TextAlign.center,
+          style: textTheme.titleLarge,
+        ),
+        if (ready.wifi case final wifi?)
+          Text(
+            'Mot de passe\u00A0: ${wifi.passphrase}',
+            textAlign: TextAlign.center,
+            style: textTheme.bodyMedium,
+          ),
+      ],
+    );
+    final code = Radar(inward: true, center: KatchiQrCode(ready.qrData));
+    const wifiCard = NearbyWifiCard(
+      padding: EdgeInsets.only(bottom: 8),
+      quiet: true,
+    );
+
+    if (context.isWide) {
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: context.pageMargin),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: MaxWidth(
+                520,
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    text,
+                    textAlign: TextAlign.center,
+                    style: textTheme.bodyLarge,
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 280),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Center(child: Tchi(pose: pose, size: 190)),
+                    ),
+                    Expanded(flex: 5, child: code),
+                    Expanded(flex: 3, child: _StepsCard(_steps)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            names,
+            const SizedBox(height: 12),
+            const Center(child: MaxWidth(460, child: wifiCard)),
+          ],
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: EdgeInsets.symmetric(horizontal: context.pageMargin),
-          child: Column(
-            children: [
-              if (!hosting || !large)
-                Text(
-                  hosting
-                      ? 'Mon Wi-Fi :'
-                      : 'Vos proches vous voient sous ce nom :',
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium,
-                ),
-              Text(
-                katchi?.title ?? ready.wifi?.ssid ?? ready.deviceName,
-                textAlign: TextAlign.center,
-                style: textTheme.titleLarge,
-              ),
-              if (ready.wifi case final wifi?)
-                Text(
-                  'Mot de passe\u00A0: ${wifi.passphrase}',
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium,
-                ),
-            ],
-          ),
+          child: names,
         ),
         const SizedBox(height: 6),
         Expanded(
@@ -288,20 +349,77 @@ class _Ready extends StatelessWidget {
                   ? 180
                   : 236,
             ),
-            child: Radar(inward: true, center: KatchiQrCode(ready.qrData)),
+            child: code,
           ),
         ),
         const SizedBox(height: 8),
         BottomPanel(
           children: [
-            const NearbyWifiCard(
-              padding: EdgeInsets.only(bottom: 8),
-              quiet: true,
-            ),
+            wifiCard,
             TchiGuide(pose: pose, text: text, size: context.isShort ? 76 : 96),
           ],
         ),
       ],
+    );
+  }
+}
+
+class _StepsCard extends StatelessWidget {
+  const _StepsCard(this.steps);
+
+  final List<(String, String)> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return KatchiCard(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, (title, detail)) in steps.indexed) ...[
+            if (i > 0) Divider(height: 24, color: context.palette.line),
+            MergeSemantics(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: KatchiColors.blue,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '${i + 1}',
+                      textScaler: TextScaler.noScaling,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: KatchiColors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: textTheme.titleSmall),
+                        Text(
+                          detail,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: context.palette.soft,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -328,9 +446,10 @@ class KatchiQrCode extends StatelessWidget {
           label: label,
           image: true,
           child: DecoratedBox(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: KatchiColors.white,
-              borderRadius: BorderRadius.all(Radius.circular(26)),
+              borderRadius: const BorderRadius.all(Radius.circular(26)),
+              boxShadow: context.palette.lift,
             ),
             child: Padding(
               padding: const EdgeInsets.all(6),

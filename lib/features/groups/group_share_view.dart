@@ -6,6 +6,7 @@ import '../../core/models/transfer.dart';
 import '../../core/services.dart';
 import '../../design_system/design_system.dart';
 import '../devices/local_device.dart';
+import '../transfers/transfers_page.dart';
 import 'group_share_state.dart';
 
 /// Partage avec un groupe : l'ensemble, puis chacun.
@@ -111,6 +112,7 @@ class GroupShareView extends ConsumerWidget {
 
     return KatchiPage.fill(
       title: over ? share.group.name : 'Partage avec ${share.group.name}',
+      action: over ? null : const ShowListButton(),
       body: Column(
         children: [
           Expanded(
@@ -118,15 +120,21 @@ class GroupShareView extends ConsumerWidget {
               padding: EdgeInsets.symmetric(horizontal: side),
               children: [
                 header,
-                RowList(
-                  children: [
-                    for (final member in share.members)
-                      _MemberRow(
-                        member: member,
-                        totalBytes: share.totalBytes,
-                        onRetry: () => actions.retry(member.device),
-                      ),
-                  ],
+                KatchiCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 2,
+                  ),
+                  child: RowList(
+                    children: [
+                      for (final member in share.members)
+                        _MemberRow(
+                          member: member,
+                          totalBytes: share.totalBytes,
+                          onRetry: () => actions.retry(member.device),
+                        ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
               ],

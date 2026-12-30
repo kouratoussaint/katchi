@@ -25,7 +25,9 @@ import 'package:katchi/network/discovery/bluetooth_discovery.dart';
 import 'package:katchi/features/devices/nearby_wifi.dart';
 import 'package:katchi/network/katchi_wifi.dart';
 import 'package:katchi/network/local_wifi.dart';
+import 'package:katchi/features/send/media_state.dart';
 import 'package:katchi/features/send/send_state.dart';
+import 'package:katchi/features/transfers/transfers_page.dart';
 import 'package:katchi/features/transfers/transfers_state.dart';
 import 'package:katchi/features/transfers/received_apps_state.dart';
 import 'package:katchi/storage/app_library.dart';
@@ -103,6 +105,25 @@ class Scenario {
 void _none() {}
 void _ignore(Object? _) {}
 
+class _AsList extends PreferencesController {
+  @override
+  Preferences build() => const Preferences(asList: true);
+}
+
+class _Looking extends SendSearch {
+  _Looking(this.text);
+
+  final String text;
+
+  @override
+  String build() => text;
+}
+
+class _Elsewhere extends Watching {
+  @override
+  bool build() => false;
+}
+
 class _Dark extends PreferencesController {
   @override
   Preferences build() => const Preferences(dark: DarkMode.on);
@@ -126,9 +147,19 @@ class SampleMedia implements MediaLibrary {
     MediaKind kind, {
     required int offset,
     required int limit,
-  }) async => [
-    for (var i = offset; i < count && i < offset + limit; i++)
-      switch (kind == MediaKind.all ? MediaKind.values[1 + i % 3] : kind) {
+    String search = '',
+  }) async =>
+      _all(kind)
+          .where((item) => matchesSearch(item.file, search))
+          .skip(offset)
+          .take(limit)
+          .toList();
+
+  Iterable<MediaItem> _all(MediaKind kind) sync* {
+    for (var i = 0; i < count; i++) {
+      yield switch (kind == MediaKind.all
+          ? MediaKind.values[1 + i % 3]
+          : kind) {
         MediaKind.all || MediaKind.image => MediaItem(
           uri: 'content://photo/$i',
           name: 'IMG_$i.jpg',
@@ -146,8 +177,9 @@ class SampleMedia implements MediaLibrary {
           bytes: 5100000,
           duration: Duration(seconds: 190 + i),
         ),
-      },
-  ];
+      };
+    }
+  }
 
   @override
   Future<Uint8List?> thumbnail(String uri, int size) async => null;
@@ -642,6 +674,9 @@ final scenarios = [
       'transfert',
       'pause',
       'historique',
+      'historique-en-cours',
+      'retenus',
+      'confidentialite',
       'appareils',
       'point-actif',
       'reglages-bluetooth-refuse',
@@ -809,6 +844,23 @@ final _light = [
   Scenario('envoi', 'Envoyer, fichiers choisis', '/envoyer', [
     sendSelectionProvider.overrideWithValue(_selection),
   ]),
+  Scenario('envoi-liste', 'Envoyer, vue en liste', '/envoyer', [
+    sendSelectionProvider.overrideWithValue(_selection),
+    preferencesProvider.overrideWith(_AsList.new),
+  ]),
+  Scenario('envoi-recherche', 'Envoyer, recherche', '/envoyer', [
+    sendSelectionProvider.overrideWithValue(_selection),
+    sendSearchProvider.overrideWith(() => _Looking('rapport')),
+  ]),
+  Scenario(
+    'envoi-introuvable',
+    'Envoyer, recherche sans résultat',
+    '/envoyer',
+    [
+      sendSelectionProvider.overrideWithValue(_selection),
+      sendSearchProvider.overrideWith(() => _Looking('facture de décembre')),
+    ],
+  ),
   Scenario('envoi-vide', 'Envoyer, rien de choisi', '/envoyer', const []),
   Scenario('envoi-lecture', 'Envoyer, lecture en cours', '/envoyer', [
     sendSelectionProvider.overrideWithValue(const SendSelection(adding: true)),
@@ -1214,6 +1266,30 @@ final _light = [
     ],
   ),
   Scenario('historique', 'Transferts, liste', '/transferts', const []),
+  Scenario(
+    'historique-en-cours',
+    'Transferts, liste pendant un envoi',
+    '/transferts',
+    [
+      activeTransferProvider.overrideWithValue(_active(TransferStatus.running)),
+      watchingProvider.overrideWith(_Elsewhere.new),
+    ],
+  ),
+  Scenario('retenus', 'Appareils retenus', '/reglages/appareils', const []),
+  Scenario(
+    'retenus-aucun',
+    'Appareils retenus, aucun',
+    '/reglages/appareils',
+    const [],
+    empty: true,
+  ),
+  Scenario(
+    'confidentialite',
+    'Confidentialité',
+    '/reglages/confidentialite',
+    const [],
+  ),
+  Scenario('a-propos', 'À propos', '/reglages/a-propos', const []),
   Scenario('rien', 'Premier lancement', '/transferts', const [], empty: true),
   _media(
     'tout',
@@ -1227,6 +1303,14 @@ final _light = [
     const SampleMedia(),
     SendTab.photos,
   ),
+  Scenario('photos-liste', 'Envoyer, photos en liste', '/envoyer', [
+    sendTabProvider.overrideWith(() => _Tab(SendTab.photos)),
+    preferencesProvider.overrideWith(_AsList.new),
+  ], media: const SampleMedia()),
+  Scenario('photos-introuvables', 'Envoyer, photo introuvable', '/envoyer', [
+    sendTabProvider.overrideWith(() => _Tab(SendTab.photos)),
+    sendSearchProvider.overrideWith(() => _Looking('mariage')),
+  ], media: const SampleMedia()),
   _media(
     'videos',
     'Envoyer, quelques vidéos autorisées',

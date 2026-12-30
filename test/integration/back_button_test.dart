@@ -62,14 +62,14 @@ void main() {
     await open(tester, 'Réglages');
     await tester.tap(find.text('Appareils autour de vous'));
     await settle(tester);
-    expect(find.text('Autour de vous'), findsOneWidget);
+    expect(find.text('Besoin d’aide\u00A0?'), findsOneWidget);
 
     await back(tester);
     expect(find.text('Sons'), findsOneWidget);
     await back(tester);
     expect(find.text('Rien ici pour l’instant'), findsOneWidget);
     await back(tester);
-    expect(find.text('Que voulez-vous envoyer\u00A0?'), findsOneWidget);
+    expect(find.text('Envoyer des fichiers'), findsOneWidget);
     await back(tester);
     expect(find.byType(HomeGuide), findsOneWidget);
     expect(find.text(hint), findsNothing);
@@ -83,7 +83,7 @@ void main() {
       await open(tester, 'Réglages');
     }
     await back(tester);
-    expect(find.text('Que voulez-vous envoyer\u00A0?'), findsOneWidget);
+    expect(find.text('Envoyer des fichiers'), findsOneWidget);
     await back(tester);
     expect(find.byType(HomeGuide), findsOneWidget);
   });
@@ -108,7 +108,7 @@ void main() {
     await back(tester);
     expect(find.text('Votre sacoche'), findsOneWidget);
     await back(tester);
-    expect(find.text('Que voulez-vous envoyer\u00A0?'), findsOneWidget);
+    expect(find.text('Envoyer des fichiers'), findsOneWidget);
     await back(tester);
     expect(find.byType(HomeGuide), findsOneWidget);
   });

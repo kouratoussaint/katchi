@@ -96,7 +96,7 @@ class PageFooter extends StatelessWidget {
       12,
     ),
     child: Align(
-      alignment: context.isWide ? Alignment.centerLeft : Alignment.center,
+      alignment: context.isWide ? Alignment.centerRight : Alignment.center,
       heightFactor: 1,
       child: MaxWidth(460, child: child),
     ),

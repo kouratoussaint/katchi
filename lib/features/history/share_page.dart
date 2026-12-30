@@ -115,6 +115,10 @@ class SharePage extends ConsumerWidget {
             padding: EdgeInsets.fromLTRB(side, 4, side, 0),
             sliver: SliverToBoxAdapter(
               child: KatchiCard(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: context.isWide ? 12 : 16,
+                ),
                 child: context.isWide
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,7 +156,12 @@ class SharePage extends ConsumerWidget {
             ),
           for (final MapEntry(key: type, value: files) in groups.entries) ...[
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(side, 14, side, 4),
+              padding: EdgeInsets.fromLTRB(
+                side,
+                context.isWide ? 8 : 14,
+                side,
+                4,
+              ),
               sliver: SliverToBoxAdapter(
                 child: TypeTitle(
                   type: type,
@@ -164,8 +173,8 @@ class SharePage extends ConsumerWidget {
                 ),
               ),
             ),
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: side),
+            SliverSurface(
+              side: side,
               sliver: SliverList.separated(
                 itemCount: files.length,
                 separatorBuilder: (_, _) =>

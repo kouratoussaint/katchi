@@ -23,10 +23,37 @@ class MediaState {
   final bool failed;
 }
 
+/// Texte cherché dans les noms de fichiers.
+class SendSearch extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void look(String text) => state = text.trim();
+}
+
+final sendSearchProvider = NotifierProvider<SendSearch, String>(SendSearch.new);
+
+/// Demande de placer le curseur dans la recherche, venue du clavier. L'écran
+/// Envoyer la prend, même s'il s'ouvre après elle.
+class SearchRequest extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void ask() => state = true;
+  void taken() => state = false;
+}
+
+final searchRequestProvider = NotifierProvider<SearchRequest, bool>(
+  SearchRequest.new,
+);
+
 class MediaController extends Notifier<MediaState> {
   MediaController(this.kind);
 
   final MediaKind kind;
+
+  /// Change à chaque nouvelle recherche : une réponse tardive est ignorée.
+  int _round = 0;
   bool _loading = false;
 
   static const _page = 120;
@@ -34,6 +61,7 @@ class MediaController extends Notifier<MediaState> {
   @override
   MediaState build() {
     unawaited(Future.microtask(refresh));
+    ref.listen(sendSearchProvider, (_, _) => _restart());
     return const MediaState();
   }
 
@@ -48,6 +76,8 @@ class MediaController extends Notifier<MediaState> {
     try {
       final access = await ask(kind);
       if (!ref.mounted) return;
+      _round++;
+      _loading = false;
       state = MediaState(access: access, finished: access == MediaAccess.none);
       await more();
     } on Object {
@@ -55,33 +85,44 @@ class MediaController extends Notifier<MediaState> {
     }
   }
 
+  void _restart() {
+    final access = state.access;
+    if (access == null || access == MediaAccess.none) return;
+    _round++;
+    _loading = false;
+    state = MediaState(access: access);
+    unawaited(more());
+  }
+
   Future<void> more() async {
     if (_loading || state.finished) return;
     _loading = true;
+    final round = _round;
     final MediaState(:access, :items) = state;
+    MediaState next;
     try {
-      final next = await _library.list(
+      final found = await _library.list(
         kind,
         offset: items.length,
         limit: _page,
+        search: ref.read(sendSearchProvider),
       );
-      if (!ref.mounted) return;
-      state = MediaState(
+      next = MediaState(
         access: access,
-        items: [...items, ...next],
-        finished: next.length < _page,
+        items: [...items, ...found],
+        finished: found.length < _page,
       );
     } on Object {
-      if (!ref.mounted) return;
-      state = MediaState(
+      next = MediaState(
         access: access,
         items: items,
         finished: true,
         failed: true,
       );
-    } finally {
-      _loading = false;
     }
+    if (!ref.mounted || round != _round) return;
+    _loading = false;
+    state = next;
   }
 }
 

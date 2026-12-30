@@ -87,7 +87,7 @@ void main() {
     );
     final card = find.byType(ActionCard).last;
     final word = find.descendant(of: card, matching: find.text('Recevoir'));
-    expect(tester.widget<Text>(word).maxLines, 1);
+    expect(tester.widget<Text>(word).softWrap, isFalse);
     expect(
       tester.getRect(word).width,
       lessThanOrEqualTo(tester.getRect(card).width),
@@ -121,7 +121,7 @@ void main() {
       await show(tester, id, size);
       await tester.tap(find.text('Envoyer').last);
       await settle(tester);
-      await tester.tap(find.text('Voir ma sacoche'));
+      await tester.tap(find.text('Continuer'));
       await settle(tester);
       await tester.tap(find.textContaining('Continuer'));
       await settle(tester);

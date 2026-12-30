@@ -7,7 +7,7 @@ import '../../core/models/device.dart';
 import '../../design_system/design_system.dart';
 import '../devices/devices_state.dart';
 
-/// Tchi accueille, montre quoi faire si l'on hésite, puis s'endort.
+/// À droite de sa phrase, Tchi accueille, montre quoi faire si l'on hésite, puis s'endort.
 class HomeGuide extends ConsumerStatefulWidget {
   const HomeGuide({super.key, required this.size});
 
@@ -91,11 +91,42 @@ class _HomeGuideState extends ConsumerState<HomeGuide> {
       ),
       null => (_steps[_step].$2, _steps[_step].$3),
     };
-    return TchiGuide(
-      pose: pose,
-      text: text,
-      size: widget.size,
-      onTouched: () => setState(() => _show(2)),
+    final textTheme = Theme.of(context).textTheme;
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1, 2);
+    return Row(
+      children: [
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 320),
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.centerLeft,
+              children: [...previous, ?current],
+            ),
+            child: Semantics(
+              key: ValueKey(text),
+              liveRegion: true,
+              child: MaxWidth(
+                400,
+                child: Text(
+                  text,
+                  style: context.isWide
+                      ? textTheme.headlineSmall?.copyWith(height: 1.35)
+                      : textTheme.titleMedium?.copyWith(height: 1.4),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Tchi(
+          pose: pose,
+          size: widget.size / scale,
+          onTouched: () => setState(() => _show(2)),
+        ),
+        if (context.isWide) const SizedBox(width: 56),
+      ],
     );
   }
 }

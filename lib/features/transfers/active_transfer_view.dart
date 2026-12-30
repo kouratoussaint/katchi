@@ -8,6 +8,7 @@ import '../../core/services.dart';
 import '../../design_system/design_system.dart';
 import '../devices/local_device.dart';
 import '../send/file_thumb.dart';
+import 'transfers_page.dart';
 import 'transfers_state.dart';
 
 /// Partage en cours. Tout ce qui est affiché vient des mesures du transfert.
@@ -153,6 +154,7 @@ class ActiveTransferView extends ConsumerWidget {
 
     return KatchiPage.fill(
       title: title,
+      action: const ShowListButton(),
       body: Column(
         children: [
           Expanded(
@@ -205,8 +207,8 @@ class ActiveTransferView extends ConsumerWidget {
                     ),
                   ),
                 ),
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: side),
+                SliverSurface(
+                  side: side,
                   sliver: SliverList.separated(
                     itemCount: shares.length,
                     separatorBuilder: (_, _) =>

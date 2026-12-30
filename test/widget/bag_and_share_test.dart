@@ -198,7 +198,7 @@ void main() {
 
     bar._actions.add(MenuBarAction.send);
     await settle(tester);
-    expect(find.text('Que voulez-vous envoyer\u00A0?'), findsOneWidget);
+    expect(find.text('Envoyer des fichiers'), findsOneWidget);
     expect(added, [SendTab.all]);
 
     transfers.show(

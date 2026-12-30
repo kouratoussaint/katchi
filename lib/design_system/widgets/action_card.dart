@@ -10,15 +10,15 @@ class ActionCard extends StatefulWidget {
     : icon = Icons.send_rounded,
       title = 'Envoyer',
       lift = const Offset(0.16, -0.07),
-      background = KatchiColors.blue,
-      foreground = KatchiColors.white;
+      fill = KatchiColors.blueFill,
+      glow = KatchiColors.blue;
 
   const ActionCard.receive({super.key, required this.onTap})
     : icon = Icons.file_download_outlined,
       title = 'Recevoir',
       lift = const Offset(0, 0.14),
-      background = KatchiColors.orange,
-      foreground = KatchiColors.night;
+      fill = KatchiColors.orangeFill,
+      glow = KatchiColors.orange;
 
   final VoidCallback onTap;
   final IconData icon;
@@ -26,8 +26,8 @@ class ActionCard extends StatefulWidget {
 
   /// Élan de l'icône sous le doigt ou la souris.
   final Offset lift;
-  final Color background;
-  final Color foreground;
+  final Gradient fill;
+  final Color glow;
 
   @override
   State<ActionCard> createState() => _ActionCardState();
@@ -39,10 +39,13 @@ class _ActionCardState extends State<ActionCard> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final still = MediaQuery.disableAnimationsOf(context);
     final time = still ? Duration.zero : const Duration(milliseconds: 220);
     final wide = context.isWide;
+    final moving = _pressed || _hovered;
+    // Au moins 18 : en dessous, le blanc sur l'orange ne se lit plus.
+    final style = Theme.of(context).textTheme.titleLarge
+        ?.copyWith(color: KatchiColors.white, height: 1.3);
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -57,62 +60,90 @@ class _ActionCardState extends State<ActionCard> {
                 borderRadius: KatchiRadius.large,
                 boxShadow: [
                   BoxShadow(
-                    color: widget.background.withValues(alpha: 0.22),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
+                    color: widget.glow.withValues(alpha: 0.28),
+                    blurRadius: 18,
+                    offset: const Offset(0, 7),
                   ),
                 ],
               ),
               child: Material(
-                color: widget.background,
-                borderRadius: KatchiRadius.large,
-                child: InkWell(
-                  onTap: widget.onTap,
-                  onHighlightChanged: (on) => setState(() => _pressed = on),
-                  onHover: (on) => setState(() => _hovered = on),
-                  borderRadius: KatchiRadius.large,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: wide ? 28 : 20,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AnimatedSlide(
-                          offset: _pressed || _hovered
-                              ? widget.lift
-                              : Offset.zero,
-                          duration: time,
-                          curve: Curves.easeOutBack,
-                          child: Icon(
-                            widget.icon,
-                            size: wide ? 54 : 42,
-                            color: widget.foreground,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        // Jamais coupé en deux, même en très grands caractères.
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            widget.title,
-                            maxLines: 1,
-                            softWrap: false,
-                            style: textTheme.titleLarge?.copyWith(
-                              fontSize: 17,
-                              color: widget.foreground,
+                type: MaterialType.transparency,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    gradient: widget.fill,
+                    borderRadius: KatchiRadius.large,
+                  ),
+                  child: InkWell(
+                    onTap: widget.onTap,
+                    onHighlightChanged: (on) => setState(() => _pressed = on),
+                    onHover: (on) => setState(() => _hovered = on),
+                    borderRadius: KatchiRadius.large,
+                    child: Padding(
+                      padding: wide
+                          ? const EdgeInsets.fromLTRB(30, 20, 26, 18)
+                          : const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                      child: Row(
+                        crossAxisAlignment: wide
+                            ? CrossAxisAlignment.center
+                            : CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                AnimatedSlide(
+                                  offset: moving ? widget.lift : Offset.zero,
+                                  duration: time,
+                                  curve: Curves.easeOutBack,
+                                  child: Icon(
+                                    widget.icon,
+                                    size: wide ? 48 : 38,
+                                    color: KatchiColors.white,
+                                  ),
+                                ),
+                                SizedBox(height: wide ? 6 : 8),
+                                // Jamais coupé, même en très grands
+                                // caractères.
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    // En grands caractères, un mot lisible
+                                    // vaut mieux que deux lignes réduites.
+                                    MediaQuery.textScalerOf(context).scale(1) >=
+                                            1.3
+                                        ? widget.title
+                                        : '${widget.title}\ndes fichiers',
+                                    softWrap: false,
+                                    style: style,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                        Text(
-                          'des fichiers',
-                          textAlign: TextAlign.center,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: widget.foreground,
+                          AnimatedSlide(
+                            offset: moving
+                                ? const Offset(0.12, 0)
+                                : Offset.zero,
+                            duration: time,
+                            curve: Curves.easeOutBack,
+                            child: Container(
+                              width: wide ? 44 : 30,
+                              height: wide ? 44 : 30,
+                              decoration: const BoxDecoration(
+                                color: Color(0x38FFFFFF),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.chevron_right_rounded,
+                                size: wide ? 28 : 21,
+                                color: KatchiColors.white,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

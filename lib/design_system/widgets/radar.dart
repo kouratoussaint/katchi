@@ -81,9 +81,7 @@ class _RadarState extends State<Radar> with SingleTickerProviderStateMixin {
             builder: (context, _) => CustomPaint(
               painter: _WavePainter(
                 widget.inward ? 1 - _wave.value : _wave.value,
-                context.palette.icons == 'nuit'
-                    ? Colors.white
-                    : context.palette.accent,
+                context.palette.wave,
               ),
             ),
           ),

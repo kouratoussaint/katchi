@@ -179,8 +179,6 @@ class SpeechBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final flood = palette.icons == 'blanc' || palette.icons == 'nuit';
-    final color = flood ? palette.button : palette.tint;
     return AnimatedSwitcher(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -198,17 +196,15 @@ class SpeechBubble extends StatelessWidget {
       ),
       child: CustomPaint(
         key: ValueKey(text),
-        painter: _BubblePainter(color),
+        painter: _BubblePainter(palette.card, palette.line, palette.shadow),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 14, 10),
           child: Semantics(
             liveRegion: true,
             child: Text(
               text,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: flood ? palette.onButton : palette.ink,
-                height: 1.35,
-              ),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: palette.ink, height: 1.35),
             ),
           ),
         ),
@@ -218,28 +214,49 @@ class SpeechBubble extends StatelessWidget {
 }
 
 class _BubblePainter extends CustomPainter {
-  const _BubblePainter(this.color);
+  const _BubblePainter(this.color, this.line, this.shadow);
 
   final Color color;
+  final Color line;
+  final Color shadow;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    canvas.drawRRect(
-      RRect.fromLTRBR(7, 0, size.width, size.height, const Radius.circular(16)),
-      paint,
-    );
     final middle = size.height / 2;
-    canvas.drawPath(
+    final shape = Path.combine(
+      PathOperation.union,
+      Path()..addRRect(
+        RRect.fromLTRBR(
+          7,
+          0,
+          size.width,
+          size.height,
+          const Radius.circular(16),
+        ),
+      ),
       Path()
-        ..moveTo(8, middle - 8)
+        ..moveTo(9, middle - 8)
         ..quadraticBezierTo(0, middle - 1, 0, middle)
-        ..quadraticBezierTo(0, middle + 1, 8, middle + 8)
+        ..quadraticBezierTo(0, middle + 1, 9, middle + 8)
         ..close(),
-      paint,
     );
+    canvas
+      ..drawPath(
+        shape.shift(const Offset(0, 4)),
+        Paint()
+          ..color = shadow
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+      )
+      ..drawPath(shape, Paint()..color = color)
+      ..drawPath(
+        shape,
+        Paint()
+          ..color = line
+          ..style = PaintingStyle.stroke,
+      );
   }
 
   @override
-  bool shouldRepaint(_BubblePainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(_BubblePainter old) =>
+      old.color != color || old.line != line || old.shadow != shadow;
 }

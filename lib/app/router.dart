@@ -31,6 +31,9 @@ abstract final class AppRoutes {
   static const groups = '/groupes';
   static const groupScanner = '/groupes/scanner';
   static String group(String id) => '/groupes/groupe/$id';
+  static const trusted = '/reglages/appareils';
+  static const privacy = '/reglages/confidentialite';
+  static const about = '/reglages/a-propos';
   static const receivedApps = '/transferts/applications';
 
   /// Détail du dernier partage, puis d'un partage de la liste.
@@ -153,5 +156,10 @@ GoRoute _routeFor(AppDestination destination) => switch (destination) {
   AppDestination.settings => GoRoute(
     path: destination.path,
     builder: (context, state) => const SettingsPage(),
+    routes: [
+      _sub('appareils', const TrustedPage()),
+      _sub('confidentialite', const PrivacyPage()),
+      _sub('a-propos', const AboutKatchiPage()),
+    ],
   ),
 };

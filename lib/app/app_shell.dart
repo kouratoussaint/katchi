@@ -13,6 +13,7 @@ import 'group_host.dart';
 import 'menu_bar_host.dart';
 import 'navigation.dart';
 import 'share_host.dart';
+import 'shortcut_host.dart';
 import 'transfer_host.dart';
 
 /// Cadre commun : barre inférieure sur mobile, barre latérale au format large.
@@ -39,26 +40,28 @@ class AppShell extends ConsumerWidget {
       child: PairingHost(
         child: TransferHost(
           child: GroupHost(
-            child: FirstNameHost(
-              child: MenuBarHost(
-                child: ShareHost(
-                  child: ExitGuard(
-                    child: context.isWide
-                        ? Scaffold(
-                            body: Row(
-                              children: [
-                                _Sidebar(current: current, onOpen: open),
-                                Expanded(child: shell),
-                              ],
+            child: ShortcutHost(
+              child: FirstNameHost(
+                child: MenuBarHost(
+                  child: ShareHost(
+                    child: ExitGuard(
+                      child: context.isWide
+                          ? Scaffold(
+                              body: Row(
+                                children: [
+                                  _Sidebar(current: current, onOpen: open),
+                                  Expanded(child: shell),
+                                ],
+                              ),
+                            )
+                          : Scaffold(
+                              body: shell,
+                              bottomNavigationBar: _BottomBar(
+                                current: current,
+                                onOpen: open,
+                              ),
                             ),
-                          )
-                        : Scaffold(
-                            body: shell,
-                            bottomNavigationBar: _BottomBar(
-                              current: current,
-                              onOpen: open,
-                            ),
-                          ),
+                    ),
                   ),
                 ),
               ),
@@ -85,22 +88,29 @@ class _BottomBar extends StatelessWidget {
     );
     return DecoratedBox(
       decoration: BoxDecoration(
+        color: context.palette.card,
         border: Border(top: BorderSide(color: context.palette.line)),
+        boxShadow: context.palette.lift,
       ),
-      child: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (i) => onOpen(items[i]),
-        destinations: [
-          for (final item in items)
-            NavigationDestination(
-              icon: _DestinationIcon(item: item, icon: item.icon),
-              selectedIcon: _DestinationIcon(
-                item: item,
-                icon: item.selectedIcon,
+      child: MediaQuery.withClampedTextScaling(
+        // Un nom ne se coupe jamais en deux : il grandit tant qu'il tient.
+        maxScaleFactor: (MediaQuery.sizeOf(context).width / items.length / 64)
+            .clamp(1, 1.3),
+        child: NavigationBar(
+          selectedIndex: index,
+          onDestinationSelected: (i) => onOpen(items[i]),
+          destinations: [
+            for (final item in items)
+              NavigationDestination(
+                icon: _DestinationIcon(item: item, icon: item.icon),
+                selectedIcon: _DestinationIcon(
+                  item: item,
+                  icon: item.selectedIcon,
+                ),
+                label: item.label,
               ),
-              label: item.label,
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -117,7 +127,11 @@ class _Sidebar extends StatelessWidget {
     return Container(
       width: 228,
       decoration: BoxDecoration(
-        color: context.palette.page,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [context.palette.panel, context.palette.panelEnd],
+        ),
         border: Border(right: BorderSide(color: context.palette.line)),
       ),
       child: Column(
@@ -147,7 +161,6 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
           ),
-          if (MediaQuery.sizeOf(context).height >= 560) const BrandWaves(),
         ],
       ),
     );
@@ -176,35 +189,41 @@ class _SidebarItem extends StatelessWidget {
         child: FocusRing(
           borderRadius: KatchiRadius.small,
           child: Material(
-            color: selected ? KatchiColors.blue : Colors.transparent,
-            borderRadius: KatchiRadius.small,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: KatchiRadius.small,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  children: [
-                    _DestinationIcon(
-                      item: item,
-                      icon: selected ? item.selectedIcon : item.icon,
-                      size: 21,
-                      color: color,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        item.label,
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: color,
-                          fontWeight: FontWeight.w500,
+            type: MaterialType.transparency,
+            child: Ink(
+              decoration: BoxDecoration(
+                gradient: selected ? KatchiColors.blueFill : null,
+                borderRadius: KatchiRadius.small,
+              ),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: KatchiRadius.small,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      _DestinationIcon(
+                        item: item,
+                        icon: selected ? item.selectedIcon : item.icon,
+                        size: 21,
+                        color: color,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          item.label,
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(
+                                color: color,
+                                fontWeight: FontWeight.w500,
+                              ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

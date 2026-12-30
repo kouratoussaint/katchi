@@ -192,30 +192,33 @@ class _GroupPageState extends ConsumerState<GroupPage> {
 
     final members = Section(
       title: 'Dans le groupe (${group.members.length})',
-      child: RowList(
-        children: [
-          for (final GroupMember(:device) in group.members)
-            KatchiRow(
-              leading: DeviceBadge(
-                name: device.name,
-                platform: device.platform,
-                size: 42,
+      child: KatchiCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        child: RowList(
+          children: [
+            for (final GroupMember(:device) in group.members)
+              KatchiRow(
+                leading: DeviceBadge(
+                  name: device.name,
+                  platform: device.platform,
+                  size: 42,
+                ),
+                title: device.name,
+                subtitle: device.id == myId
+                    ? 'Cet appareil'
+                    : device.id == group.owner.id
+                    ? 'A créé le groupe'
+                    : device.platform.label,
+                trailing: !mine || device.id == myId
+                    ? null
+                    : IconButton(
+                        tooltip: 'Retirer ${device.name}',
+                        onPressed: () => _remove(group, device),
+                        icon: const Icon(Icons.close_rounded, size: 21),
+                      ),
               ),
-              title: device.name,
-              subtitle: device.id == myId
-                  ? 'Cet appareil'
-                  : device.id == group.owner.id
-                  ? 'A créé le groupe'
-                  : device.platform.label,
-              trailing: !mine || device.id == myId
-                  ? null
-                  : IconButton(
-                      tooltip: 'Retirer ${device.name}',
-                      onPressed: () => _remove(group, device),
-                      icon: const Icon(Icons.close_rounded, size: 21),
-                    ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
     final around = switch (ref.watch(discoveryProvider)) {
@@ -233,32 +236,37 @@ class _GroupPageState extends ConsumerState<GroupPage> {
               'pour un ordinateur, qui ne peut pas scanner.',
               style: soft,
             )
-          : RowList(
-              children: [
-                for (final device in around)
-                  KatchiRow(
-                    leading: DeviceBadge(
-                      name: device.name,
-                      platform: device.platform,
-                      size: 42,
-                    ),
-                    title: device.name,
-                    subtitle: _inviting == device.id
-                        ? 'J’attends sa réponse…'
-                        : device.platform.label,
-                    trailing: TextButton(
-                      onPressed: _inviting == null ? () => _add(device) : null,
-                      child: Text(
-                        'Ajouter',
-                        semanticsLabel: 'Ajouter ${device.name}',
+          : KatchiCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              child: RowList(
+                children: [
+                  for (final device in around)
+                    KatchiRow(
+                      leading: DeviceBadge(
+                        name: device.name,
+                        platform: device.platform,
+                        size: 42,
+                      ),
+                      title: device.name,
+                      subtitle: _inviting == device.id
+                          ? 'J’attends sa réponse…'
+                          : device.platform.label,
+                      trailing: TextButton(
+                        onPressed: _inviting == null
+                            ? () => _add(device)
+                            : null,
+                        child: Text(
+                          'Ajouter',
+                          semanticsLabel: 'Ajouter ${device.name}',
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
     );
     final entry = _Entry(groupId: group.id, name: group.name);
-    const gap = SizedBox(height: 24);
+    const gap = SizedBox(height: 20);
     final alone = group.members.length < 2;
 
     return KatchiPage.fill(

@@ -192,6 +192,7 @@ class _RecipientPageState extends ConsumerState<RecipientPage> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: GroupStrip(
+                    onCard: false,
                     enabled: checked.isNotEmpty && actions?.sendToGroup != null,
                     onGroup: (group) => sendToGroup(context, ref, group),
                   ),
@@ -231,11 +232,12 @@ class _Bag extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               foregroundDecoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: KatchiColors.white, width: 4),
+                border: Border.all(color: context.palette.card, width: 4),
               ),
               decoration: BoxDecoration(
                 color: context.palette.tint,
                 borderRadius: BorderRadius.circular(22),
+                boxShadow: context.palette.lift,
               ),
               child: items.isEmpty
                   ? null
@@ -254,14 +256,14 @@ class _Bag extends StatelessWidget {
                   alignment: Alignment.center,
                   height: 28,
                   decoration: const BoxDecoration(
-                    color: KatchiColors.orange,
+                    color: KatchiColors.blue,
                     borderRadius: BorderRadius.all(Radius.circular(9)),
                   ),
                   child: Text(
                     '$count',
                     textScaler: TextScaler.noScaling,
                     style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(color: KatchiColors.night, height: 1),
+                        ?.copyWith(color: KatchiColors.white, height: 1),
                   ),
                 ),
               ),

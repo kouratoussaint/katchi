@@ -166,6 +166,7 @@ class HelpPage extends ConsumerWidget {
     return switch (state) {
       HotspotOn(:final access) => [
         WifiCard(name: access.ssid, password: access.passphrase),
+        const SizedBox(height: 8),
         Text(
           'Un ordinateur le trouve tout seul dans KATCHI. Sur iPhone, '
           'choisissez-le dans Réglages, Wi-Fi.',

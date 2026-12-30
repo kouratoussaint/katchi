@@ -18,6 +18,7 @@ export 'widgets/notice.dart';
 export 'widgets/progress.dart';
 export 'widgets/radar.dart';
 export 'widgets/section.dart';
+export 'widgets/surface.dart';
 export 'widgets/sweep.dart';
 export 'widgets/tchi.dart';
 export 'widgets/tiles.dart';

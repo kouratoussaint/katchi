@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../layout.dart';
 import '../palette.dart';
+import 'surface.dart';
 
-/// Bloc teinté à coins arrondis.
+/// Bloc blanc à coins arrondis.
 class KatchiCard extends StatelessWidget {
   const KatchiCard({
     super.key,
@@ -15,10 +15,7 @@ class KatchiCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: context.palette.tint,
-    borderRadius: KatchiRadius.medium,
-    clipBehavior: Clip.antiAlias,
+  Widget build(BuildContext context) => Surface(
     child: Padding(padding: padding, child: child),
   );
 }

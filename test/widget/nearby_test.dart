@@ -58,7 +58,7 @@ void main() {
     await tester.ensureVisible(device);
     await tester.tap(device);
     await settle(tester);
-    expect(find.text('Que voulez-vous envoyer\u00A0?'), findsOneWidget);
+    expect(find.text('Envoyer des fichiers'), findsOneWidget);
     expect(find.textContaining(RegExp('^Pour ')), findsOneWidget);
   });
 

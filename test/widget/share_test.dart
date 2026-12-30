@@ -109,7 +109,7 @@ void main() {
 
   testWidgets('fichier illisible : KATCHI l’explique', (tester) async {
     await open(tester, _Share(['illisible']));
-    expect(find.text('Que voulez-vous envoyer\u00A0?'), findsOneWidget);
+    expect(find.text('Envoyer des fichiers'), findsOneWidget);
     expect(find.textContaining('Je n’arrive pas à lire'), findsOneWidget);
   });
 

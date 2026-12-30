@@ -20,15 +20,18 @@ void main() {
     expect(send.right, lessThan(receive.left));
   });
 
-  testWidgets('le texte du bouton orange est bleu nuit', (tester) async {
+  testWidgets('le texte du bouton orange est blanc, et assez grand', (
+    tester,
+  ) async {
     await pumpKatchi(tester, size: phone);
     final label = tester.widget<Text>(
       find.descendant(
         of: find.byType(ActionCard).at(1),
-        matching: find.text('Recevoir'),
+        matching: find.text('Recevoir\ndes fichiers'),
       ),
     );
-    expect(label.style!.color, KatchiColors.night);
+    expect(label.style!.color, KatchiColors.white);
+    expect(label.style!.fontSize, greaterThanOrEqualTo(18));
   });
 
   testWidgets('l’accueil dit ce que fait KATCHI, sans autre salut', (
@@ -49,7 +52,7 @@ void main() {
     await tester.pumpAndSettle();
     final button = tester.widget<FilledButton>(
       find.ancestor(
-        of: find.text('Choisissez d’abord un fichier'),
+        of: find.text('Continuer'),
         matching: find.bySubtype<FilledButton>(),
       ),
     );

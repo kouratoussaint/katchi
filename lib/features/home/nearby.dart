@@ -82,72 +82,79 @@ class _NearbyState extends ConsumerState<Nearby> {
     final devices = state is DiscoveryResults
         ? state.devices
         : const <Device>[];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  'Appareils à proximité',
-                  style: textTheme.titleMedium,
-                ),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: search == null
-                  ? null
-                  : () {
-                      ref.read(playSoundProvider)(KatchiSound.tap);
-                      search();
-                    },
-              icon: const Icon(Icons.search_rounded, size: 20),
-              label: const Text('Chercher'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        NearbyWifiCard(
-          padding: const EdgeInsets.only(bottom: 10),
-          quiet: devices.isNotEmpty,
-        ),
-        if (devices.isEmpty && !ref.watch(nearbyWifiProvider).found)
+    return KatchiCard(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Row(
             children: [
-              const IconTile(child: DrawnIcon(KatchiIcon.telephone, size: 24)),
-              const SizedBox(width: 12),
               Expanded(
                 child: Semantics(
-                  liveRegion: true,
+                  header: true,
                   child: Text(
-                    _status(state, canHost: canHost),
-                    style: textTheme.bodyMedium?.copyWith(color: palette.soft),
+                    'Appareils à proximité',
+                    style: textTheme.titleMedium,
                   ),
                 ),
               ),
+              TextButton.icon(
+                onPressed: search == null
+                    ? null
+                    : () {
+                        ref.read(playSoundProvider)(KatchiSound.tap);
+                        search();
+                      },
+                icon: const Icon(Icons.search_rounded, size: 20),
+                label: const Text('Chercher'),
+              ),
             ],
-          )
-        else if (devices.isNotEmpty)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final device in devices)
-                  DevicePeer(
-                    key: ValueKey(device.id),
-                    device: device,
-                    width: 112,
-                    onTap: () => _choose(device),
-                  ),
-              ],
-            ),
           ),
-        const SizedBox(height: 8),
-        GroupStrip(onGroup: (group) => context.go(AppRoutes.group(group.id))),
-      ],
+          const SizedBox(height: 4),
+          NearbyWifiCard(
+            padding: const EdgeInsets.only(bottom: 10),
+            quiet: devices.isNotEmpty,
+          ),
+          if (devices.isEmpty && !ref.watch(nearbyWifiProvider).found)
+            Row(
+              children: [
+                const IconTile(
+                  child: DrawnIcon(KatchiIcon.telephone, size: 24),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      _status(state, canHost: canHost),
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: palette.soft,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else if (devices.isNotEmpty)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final device in devices)
+                    DevicePeer(
+                      key: ValueKey(device.id),
+                      device: device,
+                      width: 112,
+                      onTap: () => _choose(device),
+                    ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          GroupStrip(onGroup: (group) => context.go(AppRoutes.group(group.id))),
+        ],
+      ),
     );
   }
 }

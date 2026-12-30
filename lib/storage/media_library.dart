@@ -32,11 +32,13 @@ abstract interface class MediaLibrary {
   Future<MediaAccess> access(MediaKind kind);
   Future<MediaAccess> request(MediaKind kind);
 
-  /// Du plus récent au plus ancien.
+  /// Du plus récent au plus ancien. [search] ne garde que les noms qui le
+  /// contiennent.
   Future<List<MediaItem>> list(
     MediaKind kind, {
     required int offset,
     required int limit,
+    String search = '',
   });
 
   /// Nulle si le téléphone n'en a pas.
@@ -65,11 +67,13 @@ class AndroidMediaLibrary implements MediaLibrary {
     MediaKind kind, {
     required int offset,
     required int limit,
+    String search = '',
   }) async {
     final found = await _media.invokeListMethod<Map<Object?, Object?>>('list', {
       'kind': kind.name,
       'offset': offset,
       'limit': limit,
+      'search': search,
     });
     return [
       for (final item in found!)

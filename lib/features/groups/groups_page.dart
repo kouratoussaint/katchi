@@ -44,6 +44,14 @@ class GroupsPage extends ConsumerWidget {
     return KatchiPage(
       title: 'Mes groupes',
       onBack: () => context.go(AppDestination.home.path),
+      guide: TchiGuide(
+        pose: groups.isEmpty ? TchiPose.show : TchiPose.idle,
+        text: groups.isEmpty
+            ? 'Famille, classe, bureau… Réunissez-les une fois, puis '
+                  'partagez à tous d’un coup.'
+            : 'Choisissez un groupe pour partager ou voir qui en '
+                  'fait partie.',
+      ),
       children: [
         Align(
           alignment: Alignment.centerLeft,
@@ -52,15 +60,6 @@ class GroupsPage extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TchiGuide(
-                  pose: groups.isEmpty ? TchiPose.show : TchiPose.idle,
-                  text: groups.isEmpty
-                      ? 'Famille, classe, bureau… Réunissez-les une fois, puis '
-                            'partagez à tous d’un coup.'
-                      : 'Choisissez un groupe pour partager ou voir qui en '
-                            'fait partie.',
-                ),
-                const SizedBox(height: 12),
                 if (groups.isNotEmpty) ...[
                   KatchiCard(
                     padding: const EdgeInsets.symmetric(horizontal: 14),

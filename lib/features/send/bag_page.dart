@@ -42,6 +42,19 @@ class BagPage extends ConsumerWidget {
     return KatchiPage.fill(
       title: 'Votre sacoche',
       onBack: leave,
+      guide: count == 0
+          ? const TchiGuide(
+              pose: TchiPose.think,
+              text: 'Ma sacoche est vide.',
+              size: 78,
+            )
+          : const TchiGuide(
+              pose: TchiPose.show,
+              text:
+                  'J’ai tout rangé par type. Retirez ce qui est de trop, puis '
+                  'en route\u00A0!',
+              size: 78,
+            ),
       body: Column(
         children: [
           if (count > 0)
@@ -55,30 +68,6 @@ class BagPage extends ConsumerWidget {
           Expanded(
             child: CustomScrollView(
               slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: side),
-                  sliver: SliverToBoxAdapter(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: MaxWidth(
-                        460,
-                        child: count == 0
-                            ? const TchiGuide(
-                                pose: TchiPose.think,
-                                text: 'Ma sacoche est vide.',
-                                size: 84,
-                              )
-                            : TchiGuide(
-                                pose: TchiPose.show,
-                                text:
-                                    'J’ai tout rangé par type. Retirez ce qui '
-                                    'est de trop, puis en route\u00A0!',
-                                size: 84,
-                              ),
-                      ),
-                    ),
-                  ),
-                ),
                 for (final MapEntry(key: type, value: items) in byType(
                   checked,
                 ).entries) ...[
@@ -103,8 +92,8 @@ class BagPage extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  SliverPadding(
-                    padding: EdgeInsets.symmetric(horizontal: side),
+                  SliverSurface(
+                    side: side,
                     sliver: SliverList.separated(
                       itemCount: items.length,
                       separatorBuilder: (_, _) =>
@@ -134,6 +123,7 @@ class BagPage extends ConsumerWidget {
           ),
           PageFooter(
             child: ButtonPair(
+              secondWider: true,
               first: SoftButton(
                 icon: Icons.add_rounded,
                 label: 'Ajouter',

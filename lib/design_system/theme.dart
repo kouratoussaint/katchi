@@ -15,7 +15,7 @@ ThemeData buildKatchiTheme([KatchiPalette palette = KatchiPalette.light]) {
         primary: p.button,
         onPrimary: p.onButton,
         secondary: KatchiColors.orange,
-        // Bleu nuit et non blanc sur l'orange : contraste 6,8:1.
+        // Pour un petit texte. Le blanc demande l'orange foncé et 18 px.
         onSecondary: KatchiColors.night,
         surface: p.page,
         onSurface: p.ink,
@@ -71,7 +71,7 @@ ThemeData buildKatchiTheme([KatchiPalette palette = KatchiPalette.light]) {
     scaffoldBackgroundColor: p.page,
     iconTheme: IconThemeData(color: p.ink),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: p.page,
+      backgroundColor: p.card,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       height: 68,

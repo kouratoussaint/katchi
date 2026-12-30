@@ -72,7 +72,7 @@ void main() {
     await settle(tester);
     expect(find.text('Rapport.pdf'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^IMG_')), findsNothing);
-    await tester.tap(find.text('Voir ma sacoche'));
+    await tester.tap(find.text('Continuer'));
     await settle(tester);
     expect(find.text('Votre sacoche'), findsOneWidget);
     expect(find.textContaining('Photos (1)'), findsOneWidget);

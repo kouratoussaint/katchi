@@ -12,7 +12,14 @@ import 'media_state.dart';
 /// Aperçu d'un fichier choisi sur cet appareil : sa vignette si elle existe,
 /// sinon l'icône de son type.
 class FileThumb extends ConsumerWidget {
-  const FileThumb({super.key, required this.item, this.iconSize = 25});
+  const FileThumb({
+    super.key,
+    required this.item,
+    this.iconSize = 25,
+    this.background,
+  });
+
+  final Color? background;
 
   final FileItem item;
   final double iconSize;
@@ -20,7 +27,7 @@ class FileThumb extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final icon = ColoredBox(
-      color: context.palette.tint,
+      color: background ?? context.palette.tint,
       child: Center(child: DrawnIcon(fileIcon(item.kind), size: iconSize)),
     );
     if (item case InstalledApp(:final package)) {

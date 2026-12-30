@@ -38,7 +38,15 @@ class GroupBadge extends StatelessWidget {
 
 /// Groupes à toucher, puis de quoi en créer un.
 class GroupStrip extends ConsumerWidget {
-  const GroupStrip({super.key, required this.onGroup, this.enabled = true});
+  const GroupStrip({
+    super.key,
+    required this.onGroup,
+    this.enabled = true,
+    this.onCard = true,
+  });
+
+  /// Faux quand les pastilles sont posées sur le fond de l'écran.
+  final bool onCard;
 
   final ValueChanged<ShareGroup> onGroup;
 
@@ -59,6 +67,7 @@ class GroupStrip extends ConsumerWidget {
               semantics:
                   'Groupe ${group.name}, ${deviceCount(group.members.length)}',
               onTap: enabled ? () => onGroup(group) : null,
+              onCard: onCard,
             ),
             const SizedBox(width: 8),
           ],
@@ -66,6 +75,7 @@ class GroupStrip extends ConsumerWidget {
             icon: groups.isEmpty ? Icons.groups_rounded : Icons.add_rounded,
             label: groups.isEmpty ? 'Partager avec un groupe' : 'Groupes',
             semantics: groups.isEmpty ? null : 'Mes groupes, en créer un',
+            onCard: onCard,
             onTap: () {
               ref.read(playSoundProvider)(KatchiSound.tap);
               context.go(AppRoutes.groups);
@@ -82,8 +92,11 @@ class _Chip extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    required this.onCard,
     this.semantics,
   });
+
+  final bool onCard;
 
   final IconData icon;
   final String label;
@@ -101,8 +114,11 @@ class _Chip extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: palette.tint,
-        borderRadius: KatchiRadius.small,
+        color: onCard ? palette.tint : palette.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: KatchiRadius.small,
+          side: BorderSide(color: palette.line),
+        ),
         child: InkWell(
           onTap: onTap,
           borderRadius: KatchiRadius.small,

@@ -37,83 +37,93 @@ class HomePage extends ConsumerWidget {
           : SystemUiOverlayStyle.dark,
       child: Material(
         color: palette.page,
-        child: SafeArea(
-          bottom: false,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              context.pageMargin,
-              wide ? 20 : 12,
-              context.pageMargin,
-              20,
-            ),
-            child: Align(
-              alignment: wide ? Alignment.topLeft : Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: wide
-                      ? KatchiLayout.wideMaxWidth
-                      : KatchiLayout.mobileMaxWidth,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!wide) ...[
-                      Row(
-                        children: [
-                          const KatchiHorizontalLogo(),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: _NameChip(
-                                onTap: () => open(AppDestination.settings),
-                              ),
-                            ),
-                          ),
-                        ],
+        child: DecoratedBox(
+          decoration: BoxDecoration(gradient: palette.background),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (wide) const BrandWaves(PageWaves.top),
+              SafeArea(
+                bottom: false,
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    context.pageMargin,
+                    wide ? 20 : 12,
+                    context.pageMargin,
+                    20,
+                  ),
+                  child: Align(
+                    alignment: wide ? Alignment.topLeft : Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: wide
+                            ? KatchiLayout.wideMaxWidth
+                            : KatchiLayout.mobileMaxWidth,
                       ),
-                      const SizedBox(height: 10),
-                    ],
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: MaxWidth(
-                        480,
-                        child: HomeGuide(
-                          size: wide
-                              ? 146
-                              : short
-                              ? 78
-                              : 118,
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: short ? 8 : 14),
-                    IntrinsicHeight(
-                      child: Row(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: ActionCard.send(
-                              onTap: () => open(AppDestination.send),
+                          if (!wide) ...[
+                            Row(
+                              children: [
+                                const KatchiHorizontalLogo(),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: _NameChip(
+                                      onTap: () =>
+                                          open(AppDestination.settings),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          HomeGuide(
+                            size: wide
+                                ? 150
+                                : short
+                                ? 78
+                                : 112,
+                          ),
+                          SizedBox(
+                            height: wide
+                                ? 0
+                                : short
+                                ? 6
+                                : 10,
+                          ),
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child: ActionCard.send(
+                                    onTap: () => open(AppDestination.send),
+                                  ),
+                                ),
+                                SizedBox(width: wide ? 24 : 14),
+                                Expanded(
+                                  child: ActionCard.receive(
+                                    onTap: () => open(AppDestination.receive),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          SizedBox(width: wide ? 24 : 14),
-                          Expanded(
-                            child: ActionCard.receive(
-                              onTap: () => open(AppDestination.receive),
-                            ),
-                          ),
+                          SizedBox(height: short ? 10 : 16),
+                          const _Categories(),
+                          SizedBox(height: short ? 6 : 16),
+                          const Nearby(),
                         ],
                       ),
                     ),
-                    SizedBox(height: short ? 10 : 18),
-                    const _Categories(),
-                    SizedBox(height: short ? 6 : 18),
-                    const Nearby(),
-                  ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -143,8 +153,11 @@ class _NameChip extends ConsumerWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: context.palette.tint,
-        borderRadius: KatchiRadius.small,
+        color: context.palette.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: KatchiRadius.small,
+          side: BorderSide(color: context.palette.line),
+        ),
         child: InkWell(
           onTap: onTap,
           borderRadius: KatchiRadius.small,
@@ -235,16 +248,21 @@ class _Categories extends ConsumerWidget {
             ),
             child: Column(
               children: [
-                IconTile(
-                  size: narrow ? 42 : 50,
-                  child: DrawnIcon(tab.icon, size: narrow ? 23 : 27),
+                Surface(
+                  radius: BorderRadius.circular(narrow ? 13 : 16),
+                  child: SizedBox.square(
+                    dimension: narrow ? 42 : 52,
+                    child: Center(
+                      child: DrawnIcon(tab.icon, size: narrow ? 23 : 27),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 5),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     switch (tab) {
-                      SendTab.documents => 'Docs',
+                      SendTab.documents when !context.isWide => 'Docs',
                       _ => tab.label,
                     },
                     maxLines: 1,

@@ -1,5 +1,14 @@
 # Livraisons et état des plateformes
 
+## 0.14.0 : nouvelle présentation, en validation
+
+- Tous les écrans suivent le « Concept A » : cartes blanches, dégradés, étiquettes d'état, vagues orange ; clair et sombre, ordinateur et téléphone. Le détail est dans `docs/ui_ux/README.md`.
+- **Envoyer** : recherche par nom, affichage en vignettes ou en liste, résumé de la sélection en bas.
+- **Transferts** : filtres Tous, Reçus, Envoyés, En cours. Pendant un partage, on peut consulter la liste puis revenir au suivi.
+- **Réglages** : pages Appareils retenus, Confidentialité et À propos.
+- **Ordinateur** : raccourcis du clavier.
+- Compatible avec la 0.13.0 : rien ne change dans les échanges entre appareils.
+
 ## 0.13.0 : partage de groupe et réception hors de l'écran, en validation
 
 - **Groupes** : on crée un groupe, on fait scanner son code (tout le monde en même temps s'il le faut), ou on ajoute un appareil visible, qui accepte. Un groupe est gardé, et compte 20 appareils au plus. N'importe quel membre peut partager avec tous.

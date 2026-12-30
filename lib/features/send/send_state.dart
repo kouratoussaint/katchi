@@ -6,6 +6,7 @@ import '../../core/models/file_item.dart';
 import '../../core/models/share_group.dart';
 import '../../core/services.dart';
 import '../../design_system/widgets/katchi_icon.dart';
+import '../../storage/app_library.dart';
 import '../../storage/media_library.dart';
 import '../../storage/outgoing_files.dart';
 import '../../transfer/protocol/manifest.dart';
@@ -86,6 +87,26 @@ Map<SendTab, List<FileItem>> byType(Iterable<FileItem> items) {
     (groups[SendTab.of(item.kind)] ??= []).add(item);
   }
   return {for (final tab in SendTab.values) tab: ?groups[tab]};
+}
+
+/// Vrai si le nom contient ce qui est cherché, sans tenir compte des
+/// majuscules ni des accents.
+bool matchesSearch(FileItem item, String search) {
+  if (search.isEmpty) return true;
+  final name = item is InstalledApp ? item.label : item.name;
+  return _plain(name).contains(_plain(search));
+}
+
+String _plain(String text) {
+  const from = 'àâäáãéèêëíîïìóôöòõúùûüçñ';
+  const to = 'aaaaaeeeeiiiiooooouuuucn';
+  final lower = text.toLowerCase();
+  final plain = StringBuffer();
+  for (var i = 0; i < lower.length; i++) {
+    final at = from.indexOf(lower[i]);
+    plain.write(at < 0 ? lower[i] : to[at]);
+  }
+  return plain.toString();
 }
 
 class SendTabController extends Notifier<SendTab> {

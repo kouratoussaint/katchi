@@ -62,7 +62,12 @@ class KatchiRow extends StatelessWidget {
         ),
       ),
     );
-    return onTap == null ? row : InkWell(onTap: onTap, child: row);
+    if (onTap == null) return row;
+    // Sa propre matière : l'effet du doigt se voit aussi sur une carte.
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(onTap: onTap, child: row),
+    );
   }
 }
 

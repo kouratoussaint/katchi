@@ -12,6 +12,7 @@ class Preferences {
     this.dark = DarkMode.system,
     this.menuBar = true,
     this.background = true,
+    this.asList = false,
   });
 
   final bool sounds;
@@ -23,16 +24,21 @@ class Preferences {
   /// Sur Android : KATCHI reste à l'écoute quand son écran disparaît.
   final bool background;
 
+  /// Fichiers à envoyer en liste, ou en vignettes.
+  final bool asList;
+
   Preferences copyWith({
     bool? sounds,
     DarkMode? dark,
     bool? menuBar,
     bool? background,
+    bool? asList,
   }) => Preferences(
     sounds: sounds ?? this.sounds,
     dark: dark ?? this.dark,
     menuBar: menuBar ?? this.menuBar,
     background: background ?? this.background,
+    asList: asList ?? this.asList,
   );
 }
 
@@ -41,6 +47,7 @@ class PreferencesController extends Notifier<Preferences> {
   static const _dark = 'sombre';
   static const _menuBar = 'barre';
   static const _background = 'écoute';
+  static const _asList = 'liste';
 
   @override
   Preferences build() {
@@ -55,6 +62,7 @@ class PreferencesController extends Notifier<Preferences> {
       },
       menuBar: store?.setting(_menuBar) != 'non',
       background: store?.setting(_background) != 'non',
+      asList: store?.setting(_asList) == 'oui',
     );
   }
 
@@ -71,6 +79,11 @@ class PreferencesController extends Notifier<Preferences> {
           DarkMode.off => 'non',
           DarkMode.system => 'auto',
         });
+  }
+
+  Future<void> setAsList(bool value) async {
+    state = state.copyWith(asList: value);
+    await _save(_asList, value);
   }
 
   Future<void> setBackground(bool value) async {

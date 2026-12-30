@@ -16,10 +16,10 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Calculatrice'));
     await settle(tester);
-    expect(find.text('Voir ma sacoche'), findsOneWidget);
+    expect(find.text('Continuer'), findsOneWidget);
     await tester.tap(find.text('Calculatrice'));
     await settle(tester);
-    expect(find.text('Choisissez d’abord un fichier'), findsOneWidget);
+    expect(find.text('Rien de choisi'), findsOneWidget);
   });
 
   testWidgets('vers un iPhone, KATCHI prévient avant d’envoyer', (

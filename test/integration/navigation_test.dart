@@ -37,7 +37,7 @@ void main() {
     expect(find.text('Appareils à proximité'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Envoyer'));
-    expect(find.text('Que voulez-vous envoyer\u00A0?'), findsOneWidget);
+    expect(find.text('Envoyer des fichiers'), findsOneWidget);
 
     await tapAndCheck(tester, tab('Recevoir'));
     expect(find.textContaining('Pas de Wi-Fi ici'), findsOneWidget);
@@ -52,7 +52,7 @@ void main() {
     await tapAndCheck(tester, tab('Réglages'));
     expect(find.text('Appareils retenus'), findsOneWidget);
     await tapAndCheck(tester, find.text('Appareils autour de vous'));
-    expect(find.text('Autour de vous'), findsOneWidget);
+    expect(find.text('Besoin d’aide\u00A0?'), findsOneWidget);
     await tapAndCheck(tester, find.byTooltip('Retour'));
     expect(find.text('Sons'), findsOneWidget);
 

@@ -55,6 +55,12 @@ void main() {
     await pumpKatchi(tester, size: phone, store: store);
     await tester.tap(find.text('Réglages').last);
     await settle(tester);
+    await tester.ensureVisible(find.text('Appareils retenus'));
+    await settle(tester);
+    await tester.tap(find.text('Appareils retenus'));
+    await settle(tester);
+    await tester.tap(find.text('Téléphone de Awa'));
+    await settle(tester);
     final toggle = find.ancestor(
       of: find.text('Appareil de confiance'),
       matching: find.byType(SwitchListTile),

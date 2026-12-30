@@ -1,12 +1,12 @@
 # Interface et identité visuelle
 
-Référence : dossier technique KATCHI v1 et pack de références visuelles v1.
+Références : dossier technique KATCHI v1, pack de références visuelles v1, puis « Concept A, Dynamique et moderne » (pack UI/UX v2) pour la mise en forme.
 
 ## Décisions validées
 
 - Accueil mobile : « Envoyer » et « Recevoir » côte à côte.
 - Sous les raccourcis de l'accueil : « Appareils à proximité » et « Chercher », à la place des derniers partages (demandé le 25/12/2026).
-- Texte bleu nuit sur l'orange : contraste de 6,8:1, contre 2,4:1 en blanc.
+- Texte **blanc** sur l'orange (décidé le 30/12/2026, à la place du bleu nuit). L'orange y descend jusqu'à #E56A00 et le texte fait au moins 18 px : contraste de 3:1, minimum admis pour un grand texte.
 - Barre inférieure mobile : Accueil, Envoyer, Recevoir, Transferts, Réglages.
 - Icône d'application : symbole du logo sur fond blanc.
 - Le logo PNG fourni est conservé comme source.
@@ -27,6 +27,18 @@ Maquette « KATCHI avec Tchi », validée le 25/12/2026. Logo, nom, signature, c
 - **Fichiers** : sur Android, photos, vidéos et musique s'affichent dans KATCHI, après accord, catégorie par catégorie. Un refus laisse le sélecteur du système. Ailleurs, le sélecteur du système.
 - Un fichier annoncé par l'autre appareil n'est jamais ouvert : les vignettes viennent de fichiers choisis ici ou, à la fin d'une réception, de fichiers acceptés, vérifiés et rangés. Une image de plus de 40 Mo ou de 120 millions de points garde son icône.
 - **Nom des appareils** : la personne d'abord, le modèle en dessous (« Marie », « iPhone »). Un nom écrit autrement reste entier.
+
+## Concept A, 0.14.0
+
+Décisions du 30/12/2026, sur les planches du pack v2 :
+
+- Pas de « Bonjour » avec un prénom : l'accueil dit seulement « Envoyez et recevez vos fichiers en toute simplicité ».
+- Tchi reste sur tous les écrans, listes et historique compris, même là où la planche n'en montre pas.
+- Le logo et l'icône d'application actuels sont gardés, pas ceux du pack.
+- La recherche porte sur les fichiers ajoutés (Mac, Windows) et sur toute la galerie (Android).
+- Les attitudes de la planche qui n'existent pas en 3D (loupe, tablette) sont remplacées par deux attitudes existantes.
+- Mise en forme : fond en léger dégradé, cartes blanches ombrées (`Surface`), étiquettes d'état (`StatusChip`), vagues orange sur l'accueil et la réception.
+- Raccourcis du clavier (Commande sur Mac, Ctrl sur Windows) : 1 à 6 pour les sections, O pour choisir des fichiers, F pour chercher, virgule pour les réglages.
 
 ## Fenêtre d'ordinateur
 
