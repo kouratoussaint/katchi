@@ -615,7 +615,7 @@ void main() {
       channel
         ..send({'t': 'start', 'token': token})
         ..send({'t': 'file', 'i': 0, 'from': 0});
-      await channel.sendData([1, 2, 3], timeout: _patience);
+      await channel.sendData(Uint8List.fromList([1, 2, 3]), timeout: _patience);
       channel.send({
         't': 'end',
         'i': 0,
@@ -632,7 +632,10 @@ void main() {
       channel
         ..send({'t': 'start', 'token': token})
         ..send({'t': 'file', 'i': 0, 'from': 0});
-      await channel.sendData([1, 2, 3, 4], timeout: _patience);
+      await channel.sendData(
+        Uint8List.fromList([1, 2, 3, 4]),
+        timeout: _patience,
+      );
       await finish(channel, end);
     });
 
@@ -661,7 +664,7 @@ void main() {
     );
     final channel = MessageChannel(socket);
     await channel.receive();
-    await channel.sendData([1, 2, 3], timeout: _patience);
+    await channel.sendData(Uint8List.fromList([1, 2, 3]), timeout: _patience);
     await expectLater(channel.receive(), throwsA(isA<ChannelException>()));
     await channel.close();
   });

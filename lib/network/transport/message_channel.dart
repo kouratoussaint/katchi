@@ -1,23 +1,13 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-/// Message reçu illisible, trop long ou connexion fermée trop tôt.
-class ChannelException implements Exception {
-  const ChannelException(this.reason);
+import 'channel_exception.dart';
+import 'frame_socket.dart';
 
-  final String reason;
-
-  @override
-  String toString() => 'ChannelException($reason)';
-}
-
-/// La connexion a cessé de fonctionner. Contrairement aux autres erreurs, un
-/// transfert peut reprendre sur une nouvelle connexion.
-class ConnectionLost extends ChannelException {
-  const ConnectionLost([super.reason = 'connexion perdue']);
-}
+export 'channel_exception.dart';
 
 sealed class Frame {
   const Frame();
@@ -35,65 +25,60 @@ class DataFrame extends Frame {
   final Uint8List bytes;
 }
 
-const oldVersion = 'ancienne version';
+/// Messages et blocs de données échangés avec un autre appareil.
+class MessageChannel implements FrameEvents<Uint8List> {
+  MessageChannel(Socket socket) : this.over(LocalLink(socket));
 
-/// Trames sur la connexion TLS. Format : docs/protocol/transfert.md.
-class MessageChannel {
-  MessageChannel(this._socket) : _input = StreamIterator(_socket) {
-    // Une coupure est signalée à la lecture ; ne pas la laisser remonter seule.
-    unawaited(_socket.done.then((_) {}, onError: (_) {}));
+  MessageChannel.over(this._link) {
+    _link.open(this);
   }
 
-  /// Largement suffisant avant authentification ; empêche un inconnu de
-  /// remplir la mémoire.
-  static const _maxJson = 16 * 1024;
-  static const _maxTrustedJson = 64 * 1024;
-  static const maxData = 4 * 1024 * 1024;
+  static const maxData = maxFrameData;
 
-  static const _json = 1;
-  static const _data = 2;
+  /// Blocs lus d'avance chez un appareil de confiance, et blocs confiés à la
+  /// connexion avant d'attendre : le réseau ne reste jamais sans travail.
+  static const _readAhead = 3;
+  static const _sendAhead = 2;
 
-  final Socket _socket;
-  final StreamIterator<Uint8List> _input;
-  final _buffer = BytesBuilder(copy: false);
-  Future<void> _writes = Future.value();
-  Future<Frame?> _reads = Future.value();
+  final FrameLink _link;
+  final _arrived = Queue<Frame>();
+  final _readers = Queue<Completer<Frame>>();
+  ChannelException? _failure;
+  Completer<void>? _room;
+  int _unsent = 0;
+  bool _writable = true;
   bool _trusted = false;
 
   /// À appeler une fois l'autre appareil authentifié.
-  void trustPeer() => _trusted = true;
+  void trustPeer() {
+    if (_trusted) return;
+    _trusted = true;
+    _link
+      ..trust()
+      ..request(_readAhead);
+  }
 
-  String get remoteAddress => _socket.remoteAddress.address;
+  String get remoteAddress => _link.remoteAddress;
 
-  int get maxJson => _trusted ? _maxTrustedJson : _maxJson;
+  int get maxJson => _trusted ? maxTrustedJson : maxUntrustedJson;
 
   /// Met le message en file ; un échec d'envoi apparaît à la lecture suivante.
   void send(Map<String, Object?> message) {
     final body = utf8.encode(jsonEncode(message));
     if (body.length > maxJson) throw const ChannelException('trop long');
-    unawaited(_write(_json, body).catchError((_) {}));
+    if (_closing == null) _link.write(jsonFrame, body);
   }
 
-  /// Se termine quand le système a pris les données en charge : l'expéditeur
-  /// avance au rythme du réseau, sans accumuler en mémoire.
-  Future<void> sendData(List<int> bytes, {required Duration timeout}) async {
-    try {
-      await _write(_data, bytes).timeout(timeout);
-    } on Object {
-      throw const ConnectionLost();
-    }
-  }
-
-  Future<void> _write(int kind, List<int> body) {
-    // Une seule écriture à la fois : dart:io interdit d'écrire pendant flush.
-    return _writes = _writes.then((_) async {
-      final header = ByteData(5)
-        ..setUint8(0, kind)
-        ..setUint32(1, body.length);
-      _socket.add(header.buffer.asUint8List());
-      _socket.add(body);
-      await _socket.flush();
-    });
+  /// Se termine quand il y a de la place pour le bloc suivant.
+  Future<void> sendData(Uint8List bytes, {required Duration timeout}) async {
+    if (!_writable || _closing != null) throw const ConnectionLost();
+    _unsent++;
+    _link.write(dataFrame, bytes);
+    if (_unsent <= _sendAhead) return;
+    await (_room ??= Completer<void>()).future.timeout(
+      timeout,
+      onTimeout: () => throw const ConnectionLost('délai dépassé'),
+    );
   }
 
   Future<Map<String, Object?>> receive({
@@ -103,95 +88,80 @@ class MessageChannel {
     DataFrame() => throw const ChannelException('données inattendues'),
   };
 
-  Future<Frame> receiveFrame({Duration timeout = const Duration(seconds: 10)}) {
-    final frame = _reads.then((_) => _receive());
-    _reads = frame;
-    return frame.timeout(
+  Future<Frame> receiveFrame({
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    if (_arrived.isNotEmpty) {
+      _link.request(1);
+      return _arrived.removeFirst();
+    }
+    if (_failure case final failure?) throw failure;
+    if (_closing != null) throw const ConnectionLost();
+    final reader = Completer<Frame>();
+    _readers.add(reader);
+    _link.request(1);
+    return reader.future.timeout(
       timeout,
       onTimeout: () => throw const ConnectionLost('délai dépassé'),
     );
   }
 
-  Future<Frame> _receive() async {
-    final header = ByteData.sublistView(await _take(5));
-    final kind = header.getUint8(0);
-    final length = header.getUint32(1);
-    switch (kind) {
-      case _data when _trusted && length <= maxData:
-        return DataFrame(await _take(length));
-      case _json when length <= maxJson:
-        try {
-          return JsonFrame(
-            jsonDecode(utf8.decode(await _take(length)))
-                as Map<String, Object?>,
-          );
-        } on ChannelException {
-          rethrow;
-        } on Object {
-          throw const ChannelException('illisible');
-        }
-      case 0:
-        // Les versions 0.2 et antérieures n'avaient pas de genre de trame.
-        throw const ChannelException(oldVersion);
-      default:
-        throw const ChannelException('trame refusée');
+  @override
+  void onFrame(int kind, Uint8List body) {
+    if (_failure != null) return;
+    final Frame frame;
+    try {
+      frame = kind == dataFrame
+          ? DataFrame(body)
+          : JsonFrame(jsonDecode(utf8.decode(body)) as Map<String, Object?>);
+    } on Object {
+      return onFailure(const ChannelException('illisible'));
+    }
+    if (_readers.isEmpty) {
+      _arrived.add(frame);
+    } else {
+      _readers.removeFirst().complete(frame);
     }
   }
 
-  Future<Uint8List> _take(int length) async {
-    while (_buffer.length < length) {
-      final bool more;
-      try {
-        more = await _input.moveNext();
-      } on Object {
-        throw const ConnectionLost();
-      }
-      if (!more) throw const ConnectionLost('connexion fermée');
-      _buffer.add(_input.current);
+  @override
+  void onSent() {
+    _unsent--;
+    if (_unsent > _sendAhead) return;
+    _room?.complete();
+    _room = null;
+  }
+
+  @override
+  void onWriteFailure() {
+    _writable = false;
+    final room = _room;
+    _room = null;
+    room?.future.ignore();
+    room?.completeError(const ConnectionLost());
+  }
+
+  @override
+  void onFailure(ChannelException error) {
+    _failure ??= error;
+    // Les attentes abandonnées après un délai n'ont plus personne à prévenir.
+    for (final reader in _readers) {
+      reader.future.ignore();
+      reader.completeError(_failure!);
     }
-    final all = _buffer.takeBytes();
-    if (all.length > length) _buffer.add(Uint8List.sublistView(all, length));
-    return Uint8List.sublistView(all, 0, length);
+    _readers.clear();
+    onWriteFailure();
   }
 
   /// Envoie ce qui reste, puis ferme.
-  ///
-  /// Fermer avec des données non lues ferait couper la connexion par le
-  /// système, et l'autre appareil perdrait le dernier message : on lit donc
-  /// jusqu'à ce qu'il ferme à son tour.
-  Future<void> close() => _closing ??= _close();
+  Future<void> close() => _closing ??= _link.close().whenComplete(() {
+    onFailure(const ConnectionLost());
+    _closed.complete();
+  });
 
   Future<void>? _closing;
   final _closed = Completer<void>();
 
   /// Se termine quand cette connexion ne sert plus.
   Future<void> get closed => _closed.future;
-
-  Future<void> _close() async {
-    const patience = Duration(seconds: 3);
-    try {
-      final drained = _drain();
-      await _writes.timeout(patience);
-      await _socket.flush();
-      unawaited(_socket.close().then((_) {}, onError: (_) {}));
-      await drained.timeout(patience);
-    } on Object {
-      // Déjà fermée par l'autre appareil.
-    }
-    _socket.destroy();
-    _closed.complete();
-  }
-
-  Future<void> _drain() async {
-    try {
-      await _reads;
-    } on Object {
-      // La dernière lecture s'est achevée sur une erreur, déjà signalée.
-    }
-    try {
-      while (await _input.moveNext()) {}
-    } on Object {
-      // Connexion coupée.
-    }
-  }
 }

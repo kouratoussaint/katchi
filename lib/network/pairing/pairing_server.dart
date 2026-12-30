@@ -9,6 +9,7 @@ import '../../security/handshake.dart';
 import '../local_network.dart';
 import '../wifi_access.dart';
 import '../transport/message_channel.dart';
+import '../transport/secure_worker.dart';
 import 'code_exchange.dart';
 import 'pairing_models.dart';
 
@@ -45,25 +46,14 @@ class PairingServer {
     GroupHandler? onGroup,
     List<int> preferredPorts = const [],
   }) async {
-    Future<SecureServerSocket> bind(int port) => SecureServerSocket.bind(
-      address ?? InternetAddress.anyIPv4,
-      port,
-      local.identity.serverContext(),
+    final socket = await SecureListener.bind(
+      local.identity,
+      address: address ?? InternetAddress.anyIPv4,
+      ports: preferredPorts,
     );
-    SecureServerSocket? found;
-    for (final port in preferredPorts) {
-      try {
-        found = await bind(port);
-        break;
-      } on SocketException {
-        // Déjà pris, par exemple par une autre application.
-      }
-    }
-    final socket = found ?? await bind(0);
     final server = PairingServer._(socket, local, now, onTransfer, onGroup);
     server.renewInvitation();
-    // Un échec TLS concerne une seule connexion : le service continue.
-    socket.listen(server._accept, onError: (_) {});
+    unawaited(socket.listen(server._accept));
     return server;
   }
 
@@ -75,7 +65,7 @@ class PairingServer {
   /// Assez pour tout un groupe qui scanne le même code au même moment.
   static const _maxConnections = 24;
 
-  final SecureServerSocket _socket;
+  final SecureListener _socket;
   final LocalDevice _local;
   final DateTime Function() _now;
   final TransferHandler? _onTransfer;
@@ -86,6 +76,7 @@ class PairingServer {
   final _ended = StreamController<PairingFailure>.broadcast();
   PendingCode? _pending;
   bool _asking = false;
+  bool _closing = false;
 
   late PairingInvitation invitation;
 
@@ -110,7 +101,8 @@ class PairingServer {
 
   Future<void> close() async {
     _pending?.cancel();
-    await _socket.close();
+    _closing = true;
+    _socket.close();
     await Future.wait([
       for (final channel in {..._channels}) channel.close(),
     ]);
@@ -119,16 +111,16 @@ class PairingServer {
     await _ended.close();
   }
 
-  Future<void> _accept(SecureSocket socket) async {
-    if (_channels.length >= _maxConnections ||
-        !isLocalAddress(socket.remoteAddress.address)) {
-      socket.destroy();
+  Future<void> _accept(MessageChannel channel) async {
+    if (_closing ||
+        _channels.length >= _maxConnections ||
+        !isLocalAddress(channel.remoteAddress)) {
+      await channel.close();
       return;
     }
-    final channel = MessageChannel(socket);
     _channels.add(channel);
     try {
-      await _serve(channel, socket.remoteAddress.address);
+      await _serve(channel, channel.remoteAddress);
     } on PairingException catch (error) {
       try {
         channel.send({'t': 'error', 'code': error.failure.name});

@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import '../../core/models/device.dart';
-import '../../security/device_identity.dart';
 import '../../security/handshake.dart';
 import '../local_network.dart';
 import '../transport/message_channel.dart';
+import '../transport/secure_worker.dart';
 import 'code_exchange.dart';
 import 'pairing_models.dart';
 
@@ -131,6 +130,25 @@ class PairingClient {
     }
   }
 
+  static Future<SecureConnection> _reach(
+    String address,
+    int port,
+    List<int>? expected,
+  ) async {
+    try {
+      return await connectSecurely(
+        address,
+        port,
+        expected: expected,
+        timeout: _connectTimeout,
+      );
+    } on WrongCertificate {
+      throw const PairingException(PairingFailure.wrongIdentity);
+    } on Object {
+      throw const PairingException(PairingFailure.unreachable);
+    }
+  }
+
   Future<_Connection> _connect(
     String address,
     int port, {
@@ -139,32 +157,11 @@ class PairingClient {
     if (!isLocalAddress(address) || !isValidPort(port)) {
       throw const PairingException(PairingFailure.unreachable);
     }
-    Uint8List? fingerprint;
-    var mismatch = false;
-    final SecureSocket socket;
-    try {
-      socket = await SecureSocket.connect(
-        address,
-        port,
-        context: SecurityContext(withTrustedRoots: false)
-          ..minimumTlsProtocolVersion = TlsProtocolVersion.tls1_3,
-        timeout: _connectTimeout,
-        // Toujours appelé : aucun certificat n'est reconnu d'avance. Sans
-        // empreinte attendue, l'identité reste à confirmer par le code.
-        onBadCertificate: (certificate) {
-          final seen = certificateFingerprint(certificate.der);
-          fingerprint = seen;
-          if (expected == null) return true;
-          mismatch = !constantTimeEquals(expected, seen);
-          return !mismatch;
-        },
-      ).timeout(_connectTimeout * 2);
-    } on Object {
-      throw PairingException(
-        mismatch ? PairingFailure.wrongIdentity : PairingFailure.unreachable,
-      );
-    }
-    final channel = MessageChannel(socket);
+    final SecureConnection(:channel, :fingerprint) = await _reach(
+      address,
+      port,
+      expected,
+    );
     try {
       final hello = await channel.receive(timeout: _connectTimeout);
       if (hello['t'] != 'hello' || hello['v'] != protocolVersion) {
@@ -174,8 +171,8 @@ class PairingClient {
         channel: channel,
         commit: _decode(hello['commit']),
         peer: ReachableDevice(
-          device: parsePeer(hello, fingerprint!),
-          fingerprint: fingerprint!,
+          device: parsePeer(hello, fingerprint),
+          fingerprint: fingerprint,
           address: address,
           port: port,
         ),
