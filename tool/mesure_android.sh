@@ -3,7 +3,7 @@
 adb install build/app/outputs/flutter-apk/app-release.apk
 adb logcat -c
 adb shell monkey -p com.fasosoft.katchi -c android.intent.category.LAUNCHER 1 >/dev/null
-for _ in $(seq 80); do
+for _ in $(seq 60); do
   sleep 5
   adb logcat -d | grep -q "MESURE fin" && break
 done

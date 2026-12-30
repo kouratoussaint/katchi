@@ -1,7 +1,7 @@
 name: Mesure de vitesse
 on:
   push:
-    branches: ["essai/vitesse"]
+    branches: ["essai/vitesse*"]
 permissions:
   contents: read
 env:
