@@ -1,7 +1,7 @@
 name: Mesure de vitesse
 on:
   push:
-    branches: ["essai/vitesse*"]
+    branches: ["essai/duel"]
 permissions:
   contents: read
 env:
@@ -15,7 +15,13 @@ jobs:
       - run: |
           git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - run: flutter pub get --enforce-lockfile && flutter build apk --release --target-platform android-x64 -t tool/mesure_app.dart
+      - run: |
+          construire() { flutter build apk --release --target-platform android-x64 -t tool/mesure_app.dart "$@" && mv build/app/outputs/flutter-apk/app-release.apk "$NOM.apk"; }
+          flutter pub get --enforce-lockfile
+          NOM=nouveau construire
+          NOM=nouveau-dart construire --dart-define=DART=true
+          git fetch --quiet --depth 1 origin essai/vitesse && git worktree add ../ancien FETCH_HEAD
+          cd ../ancien && flutter pub get --enforce-lockfile && NOM=ancien construire && mv ancien.apk "$GITHUB_WORKSPACE"
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -25,13 +31,3 @@ jobs:
           arch: x86_64
           target: google_apis
           script: bash tool/mesure_android.sh
-  macos:
-    runs-on: macos-15-intel
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: |
-          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - run: flutter pub get --enforce-lockfile && flutter build macos --release -t tool/mesure_app.dart
-      - run: (build/macos/Build/Products/Release/KATCHI.app/Contents/MacOS/KATCHI 2>&1 | tee mesure.txt) & for i in $(seq 60); do sleep 5; grep -q "MESURE fin" mesure.txt && break; done; grep MESURE mesure.txt

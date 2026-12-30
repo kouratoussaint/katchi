@@ -2,17 +2,14 @@
 // flutter build <cible> --release -t tool/mesure_app.dart
 // ignore_for_file: avoid_print
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:katchi/core/models/device.dart';
 import 'package:katchi/network/pairing/pairing_client.dart';
 import 'package:katchi/network/pairing/pairing_models.dart';
 import 'package:katchi/network/pairing/pairing_server.dart';
 import 'package:katchi/security/device_identity.dart';
-import 'package:katchi/storage/android_files.dart';
 import 'package:katchi/storage/android_hash.dart';
 import 'package:katchi/storage/received_files.dart';
 import 'package:katchi/transfer/engine/hash_worker.dart';
@@ -33,36 +30,6 @@ Future<void> main() async {
   }
   print('MESURE fin');
   if (Platform.isMacOS) exit(0);
-}
-
-Future<void> _serve(List<Object> a) async {
-  final reply = a[0] as SendPort;
-  final server = await SecureServerSocket.bind(
-    '127.0.0.1',
-    0,
-    SecurityContext()
-      ..useCertificateChainBytes(utf8.encode(a[1] as String))
-      ..usePrivateKeyBytes(utf8.encode(a[2] as String)),
-  );
-  reply.send(server.port);
-  server.listen((socket) => socket.listen((_) {}, onDone: socket.destroy));
-}
-
-Future<double> _send(int port, int size) async {
-  final socket = await SecureSocket.connect(
-    '127.0.0.1',
-    port,
-    onBadCertificate: (_) => true,
-  );
-  final block = Uint8List(1 << 20);
-  final clock = Stopwatch()..start();
-  for (var i = 0; i < size; i++) {
-    socket.add(block);
-    await socket.flush();
-  }
-  final speed = size * 1.048576 / (clock.elapsedMicroseconds / 1e6);
-  socket.destroy();
-  return speed;
 }
 
 /// Autre appareil, avec le vrai moteur, dans un isolat à part.
@@ -123,7 +90,10 @@ Future<double> _engine(int port, Uint8List expected, int size) async {
         },
       ),
     ],
-    newHash: Platform.isAndroid && ServicesBinding.rootIsolateToken != null
+    newHash:
+        Platform.isAndroid &&
+            ServicesBinding.rootIsolateToken != null &&
+            !const bool.fromEnvironment('DART')
         ? AndroidHash.start
         : HashWorker.start,
   ).run(channel);
@@ -143,26 +113,7 @@ Future<void> _measure() async {
   void tell(String what, double speed) =>
       print('MESURE $what : ${speed.toStringAsFixed(1)} Mo/s');
 
-  final identity = await DeviceIdentity.generate();
-  final pem = jsonDecode(identity.serialize()) as Map<String, dynamic>;
-  final port = ReceivePort();
-  await Isolate.spawn(_serve, [
-    port.sendPort,
-    pem['cert'] as String,
-    pem['key'] as String,
-  ]);
-  final server = await port.first as int;
-  for (var round = 0; round < 2; round++) {
-    tell('envoi chiffré, fil de l\'écran', await _send(server, 100));
-    tell('envoi chiffré, à part', await Isolate.run(() => _send(server, 200)));
-    final clock = Stopwatch()..start();
-    await Future.wait([
-      for (var i = 0; i < 3; i++) Isolate.run(() => _send(server, 100)),
-    ]);
-    tell(
-      'envoi chiffré, trois à part',
-      300 * 1.048576 / (clock.elapsedMicroseconds / 1e6),
-    );
+  for (var round = 0; round < 3; round++) {
     final answer = ReceivePort();
     await Isolate.spawn(_other, answer.sendPort);
     final (far, print1) = await answer.first as (int, Uint8List);
@@ -172,38 +123,6 @@ Future<void> _measure() async {
     final (at, seen) = (here.port, me.identity.fingerprint);
     tell('RÉCEPTION COMPLÈTE', await _elsewhere(at, seen));
     await here.close();
-  }
-
-  final block = Uint8List(1 << 20);
-  final hash = await (Platform.isAndroid ? AndroidHash.start() : HashWorker.start());
-  var clock = Stopwatch()..start();
-  for (var i = 0; i < 200; i++) {
-    await hash.add(block);
-  }
-  await hash.finish();
-  tell('contrôle SHA-256', 200 * 1.048576 / (clock.elapsedMicroseconds / 1e6));
-  hash.stop();
-
-  if (Platform.isAndroid) {
-    final batch = await const MediaStoreReceivedFiles().begin(300 << 20);
-    final name = 'mesure ${DateTime.now().millisecondsSinceEpoch}.bin';
-    final output = await batch.createFile(name);
-    clock = Stopwatch()..start();
-    for (var i = 0; i < 300; i++) {
-      await output.write(block);
-    }
-    tell(
-      'écriture Android',
-      300 * 1.048576 / (clock.elapsedMicroseconds / 1e6),
-    );
-    await output.keep();
-    await batch.close();
-    clock = Stopwatch()..start();
-    var read = 0;
-    await for (final part in readAndroidDocument(batch.places[name]!)) {
-      read += part.length;
-    }
-    tell('lecture Android', read / 1e6 / (clock.elapsedMicroseconds / 1e6));
   }
 }
 
